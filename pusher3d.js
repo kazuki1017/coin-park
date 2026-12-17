@@ -37,10 +37,10 @@ const Pusher3D = (() => {
     // カメラの位置は、ここだけ変えれば調整できる
     // 視点のプリセット。pos=カメラの位置 / look=見る先 / sway=ゆらぎの強さ
     const VIEWS = {
-      angle: { label: '斜め', fov: 44, pos: [0, 360, 780], look: [0, 40, 190], sway: 1 },
-      top: { label: '真上', fov: 44, pos: [0, 740, 238], look: [0, 0, 208], sway: 0.15 },
-      front: { label: '手前', fov: 52, pos: [0, 150, 640], look: [0, 22, 170], sway: 1 },
-      side: { label: '横', fov: 44, pos: [-560, 280, 250], look: [0, 10, 200], sway: 0.5 },
+      angle: { label: '斜め', fov: 44, pos: [0, 410, 900], look: [0, 40, 232], sway: 1 },
+      top: { label: '真上', fov: 44, pos: [0, 830, 290], look: [0, 0, 250], sway: 0.15 },
+      front: { label: '手前', fov: 52, pos: [0, 170, 760], look: [0, 22, 210], sway: 1 },
+      side: { label: '横', fov: 44, pos: [-660, 310, 300], look: [0, 10, 250], sway: 0.5 },
     };
     let viewName = 'angle';
     const cur = { fov: VIEWS.angle.fov, pos: [...VIEWS.angle.pos], look: [...VIEWS.angle.look], sway: 1 };
@@ -215,11 +215,11 @@ const Pusher3D = (() => {
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(-140, 420, 320);
-    sun.target.position.set(0, 0, 190);
+    sun.target.position.set(0, 0, 230);
     sun.castShadow = true;
     sun.shadow.mapSize.set(small ? 1024 : 1536, small ? 1024 : 1536);
     sun.shadow.camera.left = -240; sun.shadow.camera.right = 240;
-    sun.shadow.camera.top = 330; sun.shadow.camera.bottom = -230;
+    sun.shadow.camera.top = 420; sun.shadow.camera.bottom = -300;
     sun.shadow.camera.near = 50; sun.shadow.camera.far = 1000;
     sun.shadow.bias = -0.0006;
     scene.add(sun, sun.target);
@@ -382,7 +382,7 @@ const Pusher3D = (() => {
     scene.add(guide);
 
     /* ───── コイン（種類ごとに1つのメッシュで、まとめて描く） ───── */
-    const CAP = 280;
+    const CAP = 560;
     const K = {};
     for (const v of [1, 3, 10]) {
       const p = PAL[v];

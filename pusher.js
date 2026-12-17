@@ -1,21 +1,21 @@
 'use strict';
 
 (() => {
-  const W = 360, H = 420, TRAY = 44, R = 14;
+  const W = 360, H = 500, TRAY = 44, R = 14;
   // 表示用：物理は真上から見た W×H の世界で計算し、描画のときだけ遠近をつける
   const SW = 360, T0 = 96, D = 225, SH = T0 + D + TRAY;   // 画面サイズ / 台の奥の位置 / 台の奥行き(画面上)
   const ZD = 26;                                          // デッキの高さ
   const RATIO = D / (0.75 * H);                           // コインの楕円の縦横比
   const GUTTER_Y = H - 76;           // これより手前の左右は壁なし（OUTポケット）
-  const FRONT_MIN = 64, FRONT_BASE = 170, PUSH_SPEED = 78; // px/s
-  const MAX_COINS = 240;
+  const FRONT_MIN = 130, FRONT_BASE = 236, PUSH_SPEED = 78; // px/s
+  const MAX_COINS = 380;
   // 物理の定数（長さの単位は 0.1cm。コインの直径は 28 = 2.8cm、重力は 981cm/s²）
   const G = 9810;                    // 重力
   const MU_FLOOR = 0.30;             // コインと台の摩擦
   const MU_PLATE = 0.38;             // コインと板の摩擦
   const MU_COIN = 0.25;              // コイン同士の摩擦
   const E_COIN = 0.2;                // コイン同士の反発
-  const LV_STEP = 4.5, MAX_LV = 2;   // 積み重なりの1段の高さ（コインの厚み）と、最大の段数
+  const LV_STEP = 4.5, MAX_LV = 4;   // 積み重なりの1段の高さ（コインの厚み）と、最大の段数
   const PUSH_PERIOD = 2.7;           // 板が1往復する秒数
   const POT_START = 100;
   const KEY = 'coinpark.pusher';
@@ -146,7 +146,7 @@
     // デッキの上にも、最初から少し載せておく
     const deck = [];
     let tries = 0;
-    while (deck.length < 18 && tries++ < 2000) {
+    while (deck.length < 40 && tries++ < 4000) {
       const x = R + Math.random() * (W - R * 2);
       const y = R + Math.random() * (FRONT_MIN - R);
       if (deck.every((c) => Math.hypot(c.x - x, c.y - y) > R * 2 + 1)) {
@@ -156,6 +156,18 @@
       }
     }
     coins = coins.concat(deck);
+    // 最初から、コインが重なった山を作っておく
+    const heaps = [];
+    for (const [pool, n] of [[coins.filter((c) => !c.deck), 30], [deck, 14]]) {
+      for (let k = 0; k < n; k++) {
+        const base = pool[Math.floor(Math.random() * pool.length)];
+        const c = newCoin(base.x + (Math.random() - 0.5) * R, base.y + (Math.random() - 0.5) * R, Math.random() < 0.1 ? 3 : 1);
+        c.deck = base.deck;
+        c.lv = 1; c.hz = LV_STEP;
+        heaps.push(c);
+      }
+    }
+    coins = coins.concat(heaps);
     warmUp(20);
   }
 
@@ -455,7 +467,7 @@
         const d = Math.sqrt(d2) || 0.001;
         const nx = dx / d, ny = dy / d;
         const pen = minD - d;
-        if (jam && pen > 2.2) jam.push(a, b, nx, ny);      // 何度解いても離れられない＝押し合いで詰まっている
+        if (jam && pen > 0.55) jam.push(a, b, nx, ny);      // 何度解いても離れられない＝押し合いで詰まっている
         // 押す力は前（手前の台の側）へ伝わりやすい：後ろのコインは動かされにくく、前のコインが押し出される
         const fa = ny > 0.35 ? 0.25 : ny < -0.35 ? 0.75 : 0.5;
         a.x -= nx * pen * fa; a.y -= ny * pen * fa;
@@ -490,7 +502,7 @@
 
   // 積み重なり：支えのあるコインは下のコインの速度に引かれ、支えを失ったコインは1段落ちる
   function updateSupport(layer, h) {
-    const lows = [[], [], []];
+    const lows = Array.from({ length: MAX_LV + 1 }, () => []);
     for (const c of layer) lows[c.lv].push(c);
     for (let lv = 1; lv <= MAX_LV; lv++) {
       for (const c of lows[lv]) {
@@ -506,8 +518,8 @@
         c.hasSup = true;
         c.supVx = vx / n; c.supVy = vy / n;
         const dist = Math.hypot(sx / n, sy / n);
-        if (dist > R * 0.7) {                                     // 端に乗っていると、外へ滑り落ちる
-          const a = G * 0.1 * (dist / R - 0.7);
+        if (dist > R * 0.9) {                                     // 端に乗っていると、外へ滑り落ちる
+          const a = G * 0.05 * (dist / R - 0.9);
           c.vx -= (sx / n / dist) * a * h;
           c.vy -= (sy / n / dist) * a * h;
         }
@@ -552,7 +564,7 @@
     const jam = [];
     for (let it = 0; it < 4; it++) {
       for (const layer of [deck, plat]) {
-        const groups = [[], [], []];                   // 同じ段のコイン同士だけがぶつかる
+        const groups = Array.from({ length: MAX_LV + 1 }, () => []);   // 同じ段のコイン同士だけがぶつかる
         for (const c of layer) groups[c.lv].push(c);
         for (const g of groups) if (g.length > 1) collide(g, it === 3 ? jam : null);
       }
@@ -581,7 +593,7 @@
         const ddx = other.x - climber.x, ddy = other.y - climber.y;
         const dd = Math.hypot(ddx, ddy) || 0.001;
         if (dd > R * 1.05) { climber.x += (ddx / dd) * (dd - R * 1.05); climber.y += (ddy / dd) * (dd - R * 1.05); }
-        climber.lv++; climber.cd = 0.35; dbg.climbs++;
+        climber.lv++; climber.cd = 0.22; dbg.climbs++;
       }
     }
 
@@ -659,6 +671,13 @@
       if (g.t >= 0.3) {
         const c = newCoin(g.x, R + 8, g.v);
         c.deck = true;
+        let top = -1;                                         // 落ちた先にコインの山があれば、その上に乗る
+        for (const o of coins) {
+          if (!o.deck || o.fall) continue;
+          const ox = o.x - c.x, oy = o.y - c.y;
+          if (ox * ox + oy * oy < R * R * 1.44 && o.lv > top) top = o.lv;
+        }
+        if (top >= 0) { c.lv = Math.min(MAX_LV, top + 1); c.hz = c.lv * LV_STEP + 9; }
         coins.push(c);
         g.done = true;
       }
@@ -1257,7 +1276,7 @@
     const res = {
       inserted: stats.ins - s0.ins, won: stats.won - s0.won, jackpots: stats.jp - s0.jp, pile: coins.length,
       deck: coins.filter((c) => c.deck && !c.fall).length,
-      lv1: coins.filter((c) => c.lv === 1).length, lv2: coins.filter((c) => c.lv === 2).length,
+      lvs: Array.from({ length: MAX_LV + 1 }, (_, l) => coins.filter((c) => c.lv === l && !c.fall).length),
     };
     res.rtp = +(res.won / Math.max(1, res.inserted)).toFixed(3);
     res.dbg = { ...dbg };
