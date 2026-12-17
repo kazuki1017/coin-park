@@ -1,0 +1,1040 @@
+'use strict';
+
+(() => {
+  const W = 360, H = 420, TRAY = 44, R = 14;
+  // 表示用：物理は真上から見た W×H の世界で計算し、描画のときだけ遠近をつける
+  const SW = 360, T0 = 96, D = 225, SH = T0 + D + TRAY;   // 画面サイズ / 台の奥の位置 / 台の奥行き(画面上)
+  const ZD = 14;                                          // デッキの高さ
+  const RATIO = D / (0.75 * H);                           // コインの楕円の縦横比
+  const GUTTER_Y = H - 76;           // これより手前の左右は壁なし（OUTポケット）
+  const FRONT_MIN = 44, FRONT_BASE = 160, PUSH_SPEED = 78; // px/s
+  const MAX_COINS = 130;
+  const POT_START = 100;
+  const KEY = 'coinpark.pusher';
+  const COMBO_WINDOW = 1.2;          // 秒。この間隔以内に落ち続けるとコンボ
+
+  // パワーアップ：cost=必要コイン / dur=効果秒数 / unlock=解放レベル
+  const POWERS = {
+    stroke: { cost: 25, dur: 20, unlock: 2 },
+    shower: { cost: 12, dur: 0, unlock: 3 },
+    lucky: { cost: 30, dur: 25, unlock: 5 },
+  };
+
+  const cv = $('#pusherCv');
+  const ctx = setupCanvas(cv, SW, SH);
+  const dropBtn = $('#dropBtn');
+  const autoBtn = $('#autoBtn');
+  const resetBtn = $('#resetBtn');
+  const msg = $('#pusherMsg');
+  const potEl = $('#jpPot');
+  const jpMsg = $('#jpMsg');
+  const banner = $('#feverBanner');
+  const bigWinEl = $('#bigWin');
+  const bigWinTitle = $('#bigWinTitle');
+  const bigWinSub = $('#bigWinSub');
+  const reels = $$('.reel');
+  const stIn = $('#stIn'), stWon = $('#stWon'), stNet = $('#stNet'), stJp = $('#stJp');
+  const powerBtns = $$('.power[data-power]');
+  const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const SYMS = ['🍒', '🔔', '⭐', '7️⃣', '🍀'];
+  // ジャックポットポケットに入るたびに1回抽選
+  const OUTCOMES = [
+    { id: 'none', w: 91.7 },
+    { id: 'cherry', w: 5, sym: '🍒', prize: 2 },
+    { id: 'bell', w: 2, sym: '🔔', prize: 6 },
+    { id: 'star', w: 0.8, sym: '⭐', prize: 15, fever: 6 },
+    { id: 'seven', w: 0.5, sym: '7️⃣', prize: 'pot', fever: 15 },
+  ];
+
+  let front = FRONT_MIN, dir = 1, clock = 0;
+  let coins = [], incoming = [], popups = [], particles = [];
+  let dropX = W / 2;
+  let auto = false, autoT = 0;
+  let feverT = 0, feverSpawn = 0, feverNote = 0, shake = 0, flash = 0, saveT = 0, pwT = 0;
+  let pot = POT_START;
+  let stats = { ins: 0, won: 0, jp: 0 };
+  let power = { stroke: 0, lucky: 0 };
+  let combo = 0, comboT = 0, comboPop = 0;
+  let jpQueue = 0, spinning = false, simulating = false;
+  let raf = 0, last = 0, holdTimer = 0, lastDrop = 0, bigTimer = 0;
+  const dbg = { slot: 0, entries: 0, outs: 0, fever: 0, feverCoins: 0, combo: 0 };
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const sAt = (y) => 0.6 + 0.3 * (y / H);                 // 横方向の拡大率（奥0.6 → 手前0.9）
+  const syAt = (y) => { const t = y / H; return T0 + D * (0.6 * t + 0.15 * t * t) / 0.75; };
+  const proj = (x, y, z = 0) => {
+    const k = sAt(y);
+    return { x: SW / 2 + (x - W / 2) * k, y: syAt(y) - z * k, s: k };
+  };
+  const newCoin = (x, y, v) => ({ x, y, vx: 0, vy: 0, v, pop: 0, fall: 0, kind: '', dx: 0 });
+  const sfx = (name, arg) => { if (!simulating) Sfx[name](arg); };
+  const buzz = (p) => { if (!simulating) Haptics.buzz(p); };
+  const prog = (ev, n = 1) => { if (!simulating) Progress.event(ev, n); };
+  const xp = (n) => { if (!simulating) Progress.addXp(n); };
+
+  const frontMax = () => FRONT_BASE + (power.stroke > 0 ? 45 : 0);
+  const jpX0 = () => (power.lucky > 0 ? 95 : 135);
+  const jpX1 = () => (power.lucky > 0 ? 265 : 225);
+
+  function say(text) { if (!simulating) msg.textContent = text; }
+
+  /* ───── 台の初期化・保存 ───── */
+  function randomValue() {
+    const r = Math.random();
+    return r < 0.04 ? 10 : r < 0.16 ? 3 : 1;
+  }
+
+  function initTable() {
+    coins = []; incoming = [];
+    let tries = 0;
+    while (coins.length < 44 && tries++ < 4000) {
+      const x = R + Math.random() * (W - R * 2);
+      const y = FRONT_BASE + R + 6 + Math.random() * (H - FRONT_BASE - R * 2 - 16);
+      if (coins.every((c) => Math.hypot(c.x - x, c.y - y) > R * 2 + 1)) coins.push(newCoin(x, y, randomValue()));
+    }
+  }
+
+  function load() {
+    const s = store.get(KEY, null);
+    if (!s || !Array.isArray(s.coins)) return false;
+    const list = s.coins
+      .filter((a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite))
+      .slice(0, MAX_COINS)
+      .map(([x, y, v]) => newCoin(clamp(x, R, W - R), clamp(y, FRONT_MIN + R, H - R), [1, 3, 10].includes(v) ? v : 1));
+    if (list.length < 10) return false;
+    coins = list;
+    if (Number.isFinite(s.pot)) pot = Math.max(POT_START, s.pot);
+    if (s.stats) stats = { ins: +s.stats.ins || 0, won: +s.stats.won || 0, jp: +s.stats.jp || 0 };
+    return true;
+  }
+
+  function save() {
+    if (simulating) return;
+    const r1 = (n) => Math.round(n * 10) / 10;
+    const onTable = coins.filter((c) => !c.fall).map((c) => [r1(c.x), r1(c.y), c.v]);
+    const pending = incoming.map((g) => [r1(g.x), r1(front + R + 2), g.v]);
+    store.set(KEY, { coins: onTable.concat(pending), pot: r1(pot), stats });
+  }
+
+  /* ───── 表示の更新 ───── */
+  const renderPot = () => { potEl.textContent = Math.floor(pot).toLocaleString('ja-JP'); };
+
+  function renderStats() {
+    if (simulating) return;
+    const net = stats.won - stats.ins;
+    stIn.textContent = stats.ins.toLocaleString('ja-JP');
+    stWon.textContent = stats.won.toLocaleString('ja-JP');
+    stNet.textContent = (net > 0 ? '+' : '') + net.toLocaleString('ja-JP');
+    stNet.style.color = net > 0 ? 'var(--ok)' : net < 0 ? 'var(--danger)' : '';
+    stJp.textContent = stats.jp;
+  }
+
+  function setJp(text, cls = '') {
+    jpMsg.textContent = text;
+    jpMsg.className = 'jp-msg ' + cls;
+  }
+
+  function renderPowers() {
+    if (simulating) return;
+    for (const b of powerBtns) {
+      const name = b.dataset.power;
+      const p = POWERS[name];
+      const locked = Progress.level < p.unlock;
+      const remain = power[name] || 0;
+      b.classList.toggle('locked', locked);
+      b.classList.toggle('active', remain > 0);
+      b.setAttribute('aria-disabled', String(locked));
+      $('.pw-cost', b).textContent = locked ? `Lv${p.unlock}` : `${p.cost}`;
+      $('.pw-bar i', b).style.width = remain > 0 ? `${Math.min(100, (remain / p.dur) * 100)}%` : '0%';
+    }
+  }
+
+  function bigWin(title, sub) {
+    if (simulating) return;
+    bigWinTitle.textContent = title;
+    bigWinSub.textContent = sub;
+    bigWinEl.hidden = false;
+    bigWinEl.classList.remove('show');
+    void bigWinEl.offsetWidth; // アニメーションを再始動
+    bigWinEl.classList.add('show');
+    clearTimeout(bigTimer);
+    bigTimer = setTimeout(() => { bigWinEl.hidden = true; }, 2200);
+  }
+
+  /* ───── パーティクル ───── */
+  function burst(x, y, n, colors, speed = 120, life = 0.7, g = 260) {
+    if (simulating || particles.length > 260) return;
+    const o = proj(x, y);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = speed * (0.4 + Math.random() * 0.8);
+      particles.push({
+        x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.3, g,
+        life: life * (0.6 + Math.random() * 0.6), max: life, size: 2 + Math.random() * 3,
+        color: colors[Math.floor(Math.random() * colors.length)], rot: 0, vr: 0, shape: 'c',
+      });
+    }
+  }
+
+  function confetti(n = 60) {
+    if (simulating || reduceMotion) return;
+    const colors = ['#ffd45a', '#ff5fc4', '#7ff3ff', '#7c9cff', '#ffffff'];
+    for (let i = 0; i < n && particles.length < 300; i++) {
+      particles.push({
+        x: Math.random() * SW, y: -10 - Math.random() * 40,
+        vx: (Math.random() - 0.5) * 60, vy: 40 + Math.random() * 120, g: 160,
+        life: 2.4, max: 2.4, size: 4 + Math.random() * 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10, shape: 'r',
+      });
+    }
+  }
+
+  /* ───── コイン投入・パワーアップ ───── */
+  function drop(free = false) {
+    const now = performance.now();
+    if (!simulating && now - lastDrop < 110) return;
+    if (coins.length + incoming.length >= MAX_COINS) { say('台がいっぱいです。少し待ってね。'); return; }
+    if (!free && !Wallet.spend(1)) {
+      say('コインが足りません。コイントスやコインキャッチで稼ごう！');
+      setAuto(false);
+      return;
+    }
+    lastDrop = now;
+    stats.ins++;
+    pot += 0.07;
+    renderPot();
+    incoming.push({ x: dropX, t: 0, v: 1 });
+    // たまに上から追加のボーナスコインが降ってくる
+    if (Math.random() < 0.01) {
+      incoming.push({ x: R + Math.random() * (W - R * 2), t: -0.15, v: Math.random() < 0.2 ? 10 : 3, bonus: true });
+      say('✨ ボーナスコインが降ってきた！');
+    }
+    sfx('drop');
+    prog('drop');
+    xp(1);
+    renderStats();
+  }
+
+  function shower(n = 10) {
+    for (let i = 0; i < n; i++) {
+      if (coins.length + incoming.length >= MAX_COINS) break;
+      incoming.push({ x: R + Math.random() * (W - R * 2), t: -i * 0.18, v: 1 });
+    }
+  }
+
+  function usePower(name) {
+    const p = POWERS[name];
+    if (Progress.level < p.unlock) { Toast.show(`レベル${p.unlock}で解放されます`); return; }
+    if (name === 'shower' && coins.length + incoming.length + 10 > MAX_COINS) { say('台がいっぱいです。'); return; }
+    if (!Wallet.spend(p.cost)) { say('コインが足りません。'); return; }
+    Sfx.power();
+    buzz(20);
+    if (name === 'shower') {
+      shower(10);
+      say('🌧 コインシャワー！');
+    } else {
+      power[name] = Math.min(60, power[name] + p.dur);
+      say(name === 'stroke' ? '🔧 ロングストローク！ プッシャーが長く動きます' : '🍀 ラッキータイム！ JPポケット拡大＆抽選アップ');
+    }
+    renderPowers();
+  }
+
+  function startFever(sec) {
+    feverT += sec;
+    feverSpawn = 0;
+    dbg.fever++;
+    if (!simulating) {
+      banner.hidden = false;
+      flash = 0.8;
+    }
+    prog('fever');
+    xp(10);
+  }
+
+  /* ───── ジャックポット抽選（スロット） ───── */
+  function rollOutcome() {
+    const boost = power.lucky > 0 ? 3 : 1;
+    const ws = OUTCOMES.map((o) => (o.id === 'none' ? o.w : o.w * boost));
+    let r = Math.random() * ws.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < OUTCOMES.length; i++) { if ((r -= ws[i]) < 0) return OUTCOMES[i]; }
+    return OUTCOMES[0];
+  }
+
+  function enqueueJp() {
+    if (simulating) { applyOutcome(rollOutcome()); return; }
+    jpQueue++;
+    if (!spinning) nextSpin();
+  }
+
+  function nextSpin() {
+    if (jpQueue <= 0) { spinning = false; return; }
+    spinning = true;
+    jpQueue--;
+    const o = rollOutcome();
+    if (jpQueue > 4) { // 溜まりすぎたら演出を省いて結果だけ反映
+      applyOutcome(o);
+      setTimeout(nextSpin, 250);
+      return;
+    }
+    runSlot(o, () => { applyOutcome(o); setTimeout(nextSpin, 800); });
+  }
+
+  function missSymbols() {
+    const pick = () => SYMS[Math.floor(Math.random() * SYMS.length)];
+    let a = pick(), b = pick(), c = pick();
+    if (Math.random() < 0.25) b = a;              // リーチ目風
+    while (a === b && b === c) c = pick();
+    return [a, b, c];
+  }
+
+  function runSlot(outcome, done) {
+    const final = outcome.id === 'none' ? missSymbols() : [outcome.sym, outcome.sym, outcome.sym];
+    const stopped = [false, false, false];
+    setJp('JP チャンス！', 'hit');
+    reels.forEach((r) => r.classList.add('spin'));
+    const iv = setInterval(() => {
+      reels.forEach((r, i) => { if (!stopped[i]) r.textContent = SYMS[Math.floor(Math.random() * SYMS.length)]; });
+    }, 70);
+    [900, 1350, 1800].forEach((ms, i) => setTimeout(() => {
+      stopped[i] = true;
+      reels[i].textContent = final[i];
+      reels[i].classList.remove('spin');
+      Sfx.tick();
+      if (i === 2) { clearInterval(iv); done(); }
+    }, ms));
+  }
+
+  function applyOutcome(o) {
+    const prize = o.prize === 'pot' ? Math.floor(pot) : (o.prize || 0);
+    if (prize) {
+      Wallet.add(prize);
+      stats.won += prize;
+      dbg.slot += prize;
+      prog('won', prize);
+      prog('payout', prize);
+      xp(5);
+      if (o.prize === 'pot') { pot = POT_START; stats.jp++; renderPot(); prog('jackpot'); xp(30); }
+    }
+    if (o.fever) startFever(o.fever);
+    if (!simulating) {
+      if (o.id === 'none') {
+        setJp('ハズレ… 次のチャンスへ');
+      } else {
+        setJp(`${o.sym}${o.sym}${o.sym}  +${prize.toLocaleString('ja-JP')} コイン！` + (o.fever ? `  FEVER ${o.fever}秒！` : ''), 'hit');
+        if (o.id === 'seven') {
+          Sfx.jackpot();
+          bigWin('JACKPOT!', `+${prize.toLocaleString('ja-JP')} コイン`);
+          confetti(90);
+          buzz([60, 40, 60, 40, 140]);
+        } else if (o.id === 'star') {
+          Sfx.jackpot();
+          bigWin('BIG WIN!', `+${prize} コイン ＆ FEVER`);
+          confetti(50);
+          buzz([40, 30, 80]);
+        } else {
+          Sfx.win();
+          buzz(30);
+        }
+        shake = o.fever ? 0.6 : 0.25;
+        flash = Math.max(flash, o.fever ? 0.9 : 0.4);
+      }
+    }
+    renderStats();
+  }
+
+  /* ───── 物理 ───── */
+  function collide(list) {
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        const dx = b.x - a.x;
+        if (dx > 2 * R || dx < -2 * R) continue;
+        const dy = b.y - a.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= 4 * R * R) continue;
+        const d = Math.sqrt(d2) || 0.001;
+        const nx = dx / d, ny = dy / d;
+        const half = (2 * R - d) / 2;
+        a.x -= nx * half; a.y -= ny * half;
+        b.x += nx * half; b.y += ny * half;
+        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+        if (rv < 0) {
+          const imp = -rv * 0.6;
+          a.vx -= imp * nx; a.vy -= imp * ny;
+          b.vx += imp * nx; b.vy += imp * ny;
+        }
+      }
+    }
+  }
+
+  function settle(c) {
+    const inJp = c.x >= jpX0() && c.x <= jpX1();
+    c.fall = 0.001;
+    c.kind = inJp ? 'jp' : 'pay';
+    Wallet.add(c.v);
+    stats.won += c.v;
+    popups.push({ x: c.x, y: H + 22, text: `+${c.v}`, t: 0, color: '#f5c242' });
+    burst(c.x, H - 4, c.v >= 3 ? 10 : 4, c.v >= 10 ? ['#ff5a6e', '#ffd3d8'] : ['#f5c242', '#fff1b0'], 90, 0.5);
+    sfx('coin');
+    prog('won', c.v);
+    xp(c.v);
+
+    // コンボ：短い間隔で続けて落ちるほど加算。6コンボごとにボーナス
+    combo = comboT > 0 ? combo + 1 : 1;
+    comboT = COMBO_WINDOW;
+    comboPop = 1;
+    if (combo >= 2) sfx('combo', combo);
+    if (combo > dbg.combo) dbg.combo = combo;
+    prog('combo', combo);
+    if (combo >= 6 && combo % 6 === 0) {
+      const bonus = 1;
+      Wallet.add(bonus);
+      stats.won += bonus;
+      prog('won', bonus);
+      popups.push({ x: W / 2, y: H - 40, text: `COMBO BONUS +${bonus}`, t: 0, color: '#3ddc97' });
+      buzz(25);
+    }
+
+    if (c.v >= 10) {
+      shake = 0.35;
+      flash = Math.max(flash, 0.5);
+      say('🎉 赤い大コイン！ +10 コイン');
+      prog('bigCoin');
+      prog('payout', 10);
+      buzz([30, 30, 60]);
+    } else if (c.v >= 3) {
+      buzz(15);
+    }
+    if (inJp) { dbg.entries++; prog('jpEntry'); xp(3); enqueueJp(); }
+    renderStats();
+  }
+
+  function lose(c) {
+    c.fall = 0.001;
+    c.kind = 'out';
+    c.dx = c.x < W / 2 ? -1 : 1;
+    dbg.outs++;
+    popups.push({ x: clamp(c.x, 20, W - 20), y: H - 6, text: 'OUT', t: 0, color: '#ff8a9a' });
+  }
+
+  function step(h) {
+    const fm = frontMax();
+    front += dir * PUSH_SPEED * h;
+    if (front >= fm) { front = fm; dir = -1; }
+    else if (front <= FRONT_MIN) { front = FRONT_MIN; dir = 1; }
+    const pusherV = dir > 0 ? PUSH_SPEED : 0;
+
+    const live = coins.filter((c) => !c.fall);
+    const damp = Math.exp(-4 * h);
+    for (const c of live) {
+      c.x += c.vx * h; c.y += c.vy * h;
+      c.vx *= damp; c.vy *= damp;
+    }
+    for (let it = 0; it < 3; it++) {
+      collide(live);
+      for (const c of live) {
+        if (c.y < GUTTER_Y) {
+          if (c.x < R) { c.x = R; c.vx = Math.abs(c.vx) * 0.3; }
+          else if (c.x > W - R) { c.x = W - R; c.vx = -Math.abs(c.vx) * 0.3; }
+        }
+        if (c.y - R < front) { c.y = front + R; if (c.vy < pusherV) c.vy = pusherV; }
+      }
+    }
+
+    for (const c of live) {
+      if (c.y > H) settle(c);
+      else if (c.y >= GUTTER_Y && (c.x < 3 || c.x > W - 3)) lose(c);
+    }
+  }
+
+  function update(dt) {
+    clock += dt;
+    step(dt / 2);
+    step(dt / 2);
+
+    for (const g of incoming) {
+      g.t += dt;
+      if (g.t >= 0.28) {
+        const c = newCoin(g.x, front + R + 2, g.v);
+        c.pop = g.bonus ? 0.25 : 0.15;
+        coins.push(c);
+        g.done = true;
+      }
+    }
+    incoming = incoming.filter((g) => !g.done);
+
+    for (const c of coins) {
+      if (c.pop > 0) c.pop = Math.max(0, c.pop - dt);
+      if (c.fall) {
+        c.fall += dt;
+        if (c.kind === 'out') { c.x += c.dx * 140 * dt; c.y += 110 * dt; }
+        else c.y += 170 * dt;
+      }
+    }
+    coins = coins.filter((c) => c.fall < 0.45);
+
+    popups.forEach((p) => { p.t += dt; });
+    popups = popups.filter((p) => p.t < 0.9);
+    shake = Math.max(0, shake - dt);
+    flash = Math.max(0, flash - dt * 2);
+    comboPop = Math.max(0, comboPop - dt * 4);
+    if (comboT > 0) { comboT -= dt; if (comboT <= 0) { comboT = 0; combo = 0; } }
+
+    if (particles.length) {
+      for (const p of particles) {
+        p.vy += p.g * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.rot += p.vr * dt;
+        p.life -= dt;
+      }
+      particles = particles.filter((p) => p.life > 0 && p.y < SH + 20);
+    }
+
+    if (feverT > 0) {
+      feverT -= dt;
+      feverSpawn -= dt;
+      if (feverSpawn <= 0) {
+        feverSpawn = 0.5;
+        sfx('feverTick', feverNote++);
+        if (coins.length + incoming.length < MAX_COINS) {
+          dbg.feverCoins++;
+          incoming.push({ x: R + Math.random() * (W - R * 2), t: 0, v: Math.random() < 0.1 ? 3 : 1 });
+        }
+      }
+      if (feverT <= 0) { feverT = 0; if (!simulating) { banner.hidden = true; setJp(''); } }
+    }
+
+    for (const k of ['stroke', 'lucky']) {
+      if (power[k] > 0) { power[k] -= dt; if (power[k] <= 0) { power[k] = 0; renderPowers(); } }
+    }
+    pwT += dt;
+    if (pwT > 0.25) { pwT = 0; renderPowers(); }
+
+    if (auto) {
+      autoT -= dt;
+      if (autoT <= 0) {
+        autoT = 0.7;
+        if (Wallet.get() < 1) setAuto(false); else drop();
+      }
+    }
+
+    saveT += dt;
+    if (saveT > 4) { saveT = 0; save(); }
+  }
+
+  /* ───── 描画（擬似3D） ───── */
+  const PAL = {
+    1: { t0: '#f2fffb', t1: '#a8e0d4', t2: '#5aa39a', edge: '#2b6b66', label: '' },
+    3: { t0: '#d4ffdb', t1: '#4fd36b', t2: '#1f8a3a', edge: '#0f5a24', label: '3' },
+    10: { t0: '#ffd6f0', t1: '#ff5fc4', t2: '#b0207f', edge: '#6a0f4c', label: '10' },
+  };
+
+  // 台の上のコイン：銀緑の市松模様。3・10 は厚みのあるチップ
+  function pileCoin(x, y, k, v, scale = 1, alpha = 1) {
+    const p = PAL[v] || PAL[1];
+    const rx = R * k * scale, ry = rx * RATIO;
+    const th = (v >= 3 ? 5 : 3.4) * k * scale;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.beginPath(); ctx.ellipse(x + 1.5, y + th + 1.5, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = p.edge;
+    ctx.beginPath(); ctx.ellipse(x, y + th, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(x - rx, y, rx * 2, th);
+    const g = ctx.createRadialGradient(x - rx * 0.3, y - ry * 0.3, rx * 0.1, x, y, rx);
+    g.addColorStop(0, p.t0); g.addColorStop(0.55, p.t1); g.addColorStop(1, p.t2);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,.3)';
+    ctx.fillRect(x - rx, y - ry, rx, ry);
+    ctx.fillRect(x, y, rx, ry);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(0,0,0,.28)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.74, ry * 0.74, 0, 0, Math.PI * 2); ctx.stroke();
+    if (p.label) {
+      ctx.translate(x, y);
+      ctx.scale(1, RATIO);
+      ctx.fillStyle = 'rgba(0,0,0,.55)';
+      ctx.font = `800 ${Math.round(rx * 0.95)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.label, 0, 1);
+    }
+    ctx.restore();
+  }
+
+  function poly(g, pts) {
+    g.beginPath();
+    pts.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)));
+    g.closePath();
+  }
+
+  // 動かない部分（壁・枠・床・受け皿）は一度だけ描いて使い回す
+  let bgCanvas = null;
+  function buildBackground() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    bgCanvas = document.createElement('canvas');
+    bgCanvas.width = SW * dpr;
+    bgCanvas.height = SH * dpr;
+    const g = bgCanvas.getContext('2d');
+    g.scale(dpr, dpr);
+
+    // 壁：青い六角パネル
+    const wall = g.createLinearGradient(0, 0, 0, SH);
+    wall.addColorStop(0, '#1b4fd8'); wall.addColorStop(0.5, '#0f2f9e'); wall.addColorStop(1, '#091a63');
+    g.fillStyle = wall;
+    g.fillRect(0, 0, SW, SH);
+    const hs = 30, hh = hs * Math.sqrt(3) / 2;
+    g.strokeStyle = 'rgba(150,190,255,.28)';
+    g.lineWidth = 2;
+    for (let r = -1; r < SH / (hh * 2) + 1; r++) {
+      for (let q = -1; q < SW / (hs * 1.5) + 1; q++) {
+        const cx = q * hs * 1.5, cy = r * hh * 2 + (q % 2 ? hh : 0);
+        g.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (Math.PI / 3) * k;
+          const px = cx + hs * 0.92 * Math.cos(a), py = cy + hs * 0.92 * Math.sin(a);
+          if (k) g.lineTo(px, py); else g.moveTo(px, py);
+        }
+        g.closePath();
+        g.fillStyle = (q + r) % 3 === 0 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,40,.12)';
+        g.fill();
+        g.stroke();
+      }
+    }
+    const lamp = g.createRadialGradient(SW / 2, 0, 10, SW / 2, 0, 230);
+    lamp.addColorStop(0, 'rgba(255,255,255,.4)');
+    lamp.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = lamp;
+    g.fillRect(0, 0, SW, SH);
+
+    // 床（下段のプラットフォーム）
+    poly(g, [proj(0, 0), proj(W, 0), proj(W, H), proj(0, H)]);
+    const fl = g.createLinearGradient(0, T0, 0, T0 + D);
+    fl.addColorStop(0, '#3a0d52'); fl.addColorStop(1, '#190733');
+    g.fillStyle = fl;
+    g.fill();
+    g.strokeStyle = 'rgba(255,120,220,.10)';
+    g.lineWidth = 1;
+    for (let y = 40; y < H; y += 40) {
+      const a = proj(0, y), b = proj(W, y);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    }
+    for (const x of [W / 3, (2 * W) / 3]) {
+      const a = proj(x, 0), b = proj(x, H);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    }
+
+    // OUT ポケット（左右の前面）
+    for (const [xa, xb] of [[0, 16], [W - 16, W]]) {
+      poly(g, [proj(xa, GUTTER_Y), proj(xb, GUTTER_Y), proj(xb, H), proj(xa, H)]);
+      g.fillStyle = 'rgba(255,70,110,.25)';
+      g.fill();
+      g.fillStyle = 'rgba(255,170,190,.9)';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      ['O', 'U', 'T'].forEach((ch, i) => {
+        const m = proj((xa + xb) / 2, GUTTER_Y + 22 + i * 16);
+        g.font = `800 ${Math.round(9 * m.s)}px system-ui, sans-serif`;
+        g.fillText(ch, m.x, m.y);
+      });
+    }
+
+    // 側壁（青い板 + マゼンタのレール）
+    for (const side of [0, 1]) {
+      const x0 = side ? W : 0, out = side ? 6 : -6;
+      const b0 = proj(x0, 0), b1 = proj(x0, GUTTER_Y);
+      const t0 = proj(x0 + out, 0, 24), t1 = proj(x0 + out, GUTTER_Y, 24);
+      const wg = g.createLinearGradient(0, T0, 0, T0 + D);
+      wg.addColorStop(0, '#2c62e8'); wg.addColorStop(1, '#1236a8');
+      poly(g, [b0, b1, t1, t0]);
+      g.fillStyle = wg;
+      g.fill();
+      g.strokeStyle = '#ff49b8'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(t0.x, t0.y); g.lineTo(t1.x, t1.y); g.stroke();
+      g.strokeStyle = '#7ff3ff'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(b0.x, b0.y); g.lineTo(b1.x, b1.y); g.stroke();
+    }
+
+    // 前面のふち + 受け皿
+    const fy = syAt(H);
+    g.fillStyle = '#ffd45a';
+    g.fillRect(proj(0, H).x - 2, fy - 1, proj(W, H).x - proj(0, H).x + 4, 5);
+    const tr = g.createLinearGradient(0, fy + 4, 0, SH);
+    tr.addColorStop(0, '#120a2e'); tr.addColorStop(1, '#05030f');
+    g.fillStyle = tr;
+    g.fillRect(0, fy + 4, SW, SH - fy - 4);
+    g.strokeStyle = '#7ff3ff'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, fy + 4); g.lineTo(SW, fy + 4); g.stroke();
+    g.fillStyle = 'rgba(190,200,255,.55)';
+    g.font = '700 12px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('P A Y O U T', SW / 2, (fy + SH) / 2 + 4);
+
+    // 上の枠（マゼンタの斜め枠 + リベット）
+    g.beginPath();
+    g.rect(0, 0, SW, T0 + 4);
+    g.moveTo(42, 12); g.lineTo(SW - 42, 12); g.lineTo(SW - 16, T0 - 8); g.lineTo(16, T0 - 8); g.closePath();
+    const bz = g.createLinearGradient(0, 0, 0, T0);
+    bz.addColorStop(0, '#ff7ad6'); bz.addColorStop(1, '#b0227f');
+    g.fillStyle = bz;
+    g.fill('evenodd');
+    g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(42, 12); g.lineTo(SW - 42, 12); g.lineTo(SW - 16, T0 - 8); g.lineTo(16, T0 - 8); g.closePath(); g.stroke();
+    g.strokeStyle = 'rgba(70,0,70,.55)'; g.lineWidth = 3;
+    g.strokeRect(1.5, 1.5, SW - 3, T0 + 1);
+    g.fillStyle = '#cfd6e8';
+    for (let i = 0; i <= 5; i++) {
+      const t = i / 5;
+      const y = 12 + (T0 - 20) * t;
+      const xl = 42 + (16 - 42) * t;
+      g.beginPath(); g.arc(xl - 7, y, 2.2, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(SW - xl + 7, y, 2.2, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  function tablePath() {
+    poly(ctx, [proj(0, 0), proj(W, 0), proj(W, H), proj(0, H)]);
+  }
+
+  function drawJpZone() {
+    const lucky = power.lucky > 0, x0 = jpX0(), x1 = jpX1();
+    const glow = 0.5 + 0.25 * Math.sin(clock * 4) + (feverT > 0 || lucky ? 0.2 : 0);
+    const rgb = lucky ? '61,255,170' : '255,214,90';
+    const a = proj(x0, H - 30), d = proj(x0, H);
+    const g = ctx.createLinearGradient(0, a.y, 0, d.y);
+    g.addColorStop(0, `rgba(${rgb},0)`);
+    g.addColorStop(1, `rgba(${rgb},${glow})`);
+    poly(ctx, [a, proj(x1, H - 30), proj(x1, H), d]);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${rgb},.9)`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(proj(x1, H).x, proj(x1, H).y); ctx.stroke();
+    const m = proj((x0 + x1) / 2, H - 11);
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.scale(1, 0.8);
+    ctx.font = `900 ${Math.round(11 * m.s)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = lucky ? `rgba(200,255,230,${0.6 + glow * 0.4})` : `rgba(255,241,176,${0.6 + glow * 0.4})`;
+    ctx.fillText(lucky ? 'LUCKY JACKPOT' : 'JACKPOT', 0, 0);
+    ctx.restore();
+  }
+
+  // デッキ上に積んである飾りのコイン（デッキと一緒に動く）
+  const DECOR = Array.from({ length: 36 }, (_, i) => ({
+    x: 14 + (((i * 97) % 100) / 100) * (W - 28),
+    f: (i * 0.618) % 1,
+    n: 1 + (i % 3),
+  }));
+
+  function drawDeck() {
+    const f = front;
+    const a = proj(0, 0, ZD), b = proj(W, 0, ZD), c = proj(W, f, ZD), d = proj(0, f, ZD);
+    const tg = ctx.createLinearGradient(0, a.y, 0, d.y);
+    tg.addColorStop(0, '#1a2a72'); tg.addColorStop(1, '#3a58c0');
+    poly(ctx, [a, b, c, d]);
+    ctx.fillStyle = tg;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(160,200,255,.18)';
+    ctx.lineWidth = 1;
+    for (let y = 18; y < f; y += 22) {
+      const l = proj(0, y, ZD), r = proj(W, y, ZD);
+      ctx.beginPath(); ctx.moveTo(l.x, l.y); ctx.lineTo(r.x, r.y); ctx.stroke();
+    }
+
+    // 電飾
+    const speed = feverT > 0 ? 12 : 3;
+    for (let i = 0, x = 14; x < W; i++, x += 26) {
+      const p = proj(x, 4, ZD);
+      const on = (i + Math.floor(clock * speed)) % 3 === 0;
+      ctx.fillStyle = on ? (feverT > 0 ? '#ff7ac8' : '#fff1a0') : 'rgba(255,255,255,.16)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2.3, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 飾りのコインとチップの柱
+    const decor = DECOR.map((q) => ({ x: q.x, y: 12 + q.f * Math.max(8, f - 34), n: q.n })).sort((m, n) => m.y - n.y);
+    for (const q of decor) {
+      const p = proj(q.x, q.y, ZD);
+      for (let i = 0; i < q.n; i++) pileCoin(p.x, p.y - i * 3.4 * p.s, p.s * 0.92, 1);
+    }
+    for (const [x, v, n] of [[34, 10, 7], [W - 34, 3, 6]]) {
+      const p = proj(x, Math.max(16, f * 0.5), ZD);
+      const th = (v >= 3 ? 5 : 3.4) * p.s;
+      for (let i = 0; i < n; i++) pileCoin(p.x, p.y - i * th, p.s, v);
+    }
+
+    // せり上がった前面（ネオンの縁）
+    const f0 = proj(0, f), f1 = proj(W, f);
+    const rg = ctx.createLinearGradient(0, d.y, 0, f0.y);
+    rg.addColorStop(0, '#2a55d0'); rg.addColorStop(1, '#0d1f78');
+    poly(ctx, [d, c, f1, f0]);
+    ctx.fillStyle = rg;
+    ctx.fill();
+    const neon = feverT > 0 ? `rgba(255,90,170,${0.75 + 0.25 * Math.sin(clock * 10)})` : power.stroke > 0 ? '#5dffb0' : '#7ff3ff';
+    ctx.strokeStyle = '#ff5fc4';
+    ctx.lineWidth = 2;
+    const my0 = d.y + (f0.y - d.y) * 0.35, my1 = c.y + (f1.y - c.y) * 0.35;
+    ctx.beginPath(); ctx.moveTo(d.x, my0); ctx.lineTo(c.x, my1); ctx.stroke();
+    ctx.fillStyle = 'rgba(220,230,255,.7)';
+    for (let x = 18; x < W; x += 36) {
+      const p = proj(x, f, ZD * 0.35);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.save();
+    ctx.shadowColor = neon;
+    ctx.shadowBlur = 9;
+    ctx.strokeStyle = neon;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(f0.x, f0.y); ctx.lineTo(f1.x, f1.y); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    for (const p of particles) {
+      ctx.globalAlpha = clamp(p.life / (p.max * 0.5), 0, 1);
+      ctx.fillStyle = p.color;
+      if (p.shape === 'r') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function draw() {
+    ctx.save();
+    if (shake > 0 && !reduceMotion) {
+      const m = 7 * Math.min(1, shake * 3);
+      ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+    }
+    ctx.fillStyle = '#0b1a63';
+    ctx.fillRect(-10, -10, SW + 20, SH + 20);
+    if (!bgCanvas) buildBackground();
+    ctx.drawImage(bgCanvas, 0, 0, SW, SH);
+
+    if (feverT > 0) {
+      tablePath();
+      ctx.fillStyle = `rgba(255,60,140,${0.1 + 0.06 * Math.sin(clock * 8)})`;
+      ctx.fill();
+    }
+    drawJpZone();
+    drawDeck();
+
+    // 台の上のコイン（奥から手前の順）
+    const live = coins.filter((c) => !c.fall).sort((m, n) => m.y - n.y);
+    for (const c of live) {
+      const p = proj(c.x, c.y);
+      pileCoin(p.x, p.y, p.s, c.v, 1 + c.pop * 2.5);
+    }
+    for (const c of coins) {
+      if (!c.fall) continue;
+      const p = proj(c.x, c.y);
+      const q = Math.min(1, c.fall / 0.45);
+      pileCoin(p.x, p.y, p.s, c.v, 1 - q * 0.4, 1 - q);
+    }
+
+    // 投入ガイドと、つまんでいるコイン
+    const g0 = proj(dropX, 14, ZD), g1 = proj(dropX, front, ZD);
+    ctx.strokeStyle = 'rgba(255,255,255,.4)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(g0.x, g0.y); ctx.lineTo(g1.x, g1.y); ctx.stroke();
+    ctx.setLineDash([]);
+    pileCoin(g0.x, g0.y - 8 * g0.s, g0.s * 0.85, 1, 1, 0.9);
+
+    // 投入中のコイン（デッキから滑り落ちる）
+    for (const g of incoming) {
+      if (g.t < 0) continue;
+      const e = Math.min(1, g.t / 0.28) ** 2;
+      const yy = 8 + (front + R + 2 - 8) * e;
+      const p = proj(g.x, yy, (ZD + 30) * (1 - e));
+      pileCoin(p.x, p.y, p.s, g.v, 1.15 - 0.15 * e);
+    }
+
+    drawParticles();
+
+    ctx.font = '800 17px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    for (const p of popups) {
+      const q = proj(p.x, p.y);
+      ctx.globalAlpha = 1 - p.t / 0.9;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,.6)';
+      ctx.strokeText(p.text, q.x, q.y - p.t * 30);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, q.x, q.y - p.t * 30);
+    }
+    ctx.globalAlpha = 1;
+
+    // コンボ表示（上の窓の中）
+    if (combo >= 2) {
+      const k = 1 + comboPop * 0.35;
+      ctx.save();
+      ctx.translate(SW - 34, 56);
+      ctx.scale(k, k);
+      ctx.textAlign = 'right';
+      ctx.font = `900 ${Math.min(30, 15 + combo * 2)}px system-ui, sans-serif`;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0,0,40,.7)';
+      ctx.strokeText(`${combo} COMBO`, 0, 0);
+      ctx.fillStyle = combo >= 10 ? '#ff7ac8' : combo >= 6 ? '#7ff3ff' : '#fff1a0';
+      ctx.fillText(`${combo} COMBO`, 0, 0);
+      ctx.restore();
+    }
+
+    if (feverT > 0) {
+      tablePath();
+      ctx.strokeStyle = `rgba(255,90,170,${0.6 + 0.4 * Math.sin(clock * 10)})`;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+    if (flash > 0) {
+      ctx.fillStyle = `rgba(255,255,255,${Math.min(0.5, flash * 0.4)})`;
+      ctx.fillRect(0, 0, SW, SH);
+    }
+    ctx.restore();
+  }
+
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (t - last) / 1000);
+    last = t;
+    update(dt);
+    draw();
+  }
+
+  /* ───── 操作 ───── */
+  function setAuto(on) {
+    auto = on;
+    autoT = 0;
+    autoBtn.setAttribute('aria-pressed', String(on));
+  }
+
+  // 画面上の位置を、台の世界の x に戻す（遠近の分を補正）
+  function pointerToX(e) {
+    const rect = cv.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * SW;
+    const py = ((e.clientY - rect.top) / rect.height) * SH;
+    const u = clamp((py - T0) / D, 0, 1);
+    const t = (-0.6 + Math.sqrt(0.36 + 0.45 * u)) / 0.3;
+    return clamp((px - SW / 2) / (0.6 + 0.3 * t) + W / 2, R, W - R);
+  }
+
+  function stopHold() { clearInterval(holdTimer); holdTimer = 0; }
+
+  cv.addEventListener('pointermove', (e) => { dropX = pointerToX(e); });
+  cv.addEventListener('pointerdown', (e) => { dropX = pointerToX(e); drop(); });
+
+  dropBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    drop();
+    stopHold();
+    holdTimer = setInterval(drop, 180); // 押しっぱなしで連続投入
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => dropBtn.addEventListener(ev, stopHold));
+  dropBtn.addEventListener('click', (e) => { if (e.detail === 0) drop(); }); // キーボード操作
+
+  autoBtn.addEventListener('click', () => setAuto(!auto));
+  powerBtns.forEach((b) => b.addEventListener('click', () => usePower(b.dataset.power)));
+  resetBtn.addEventListener('click', () => {
+    if (!confirm('台のコインを最初の状態に戻します。（手持ちのコインは変わりません）')) return;
+    initTable();
+    pot = POT_START;
+    renderPot();
+    save();
+    say('台をリセットしました。');
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!cv.offsetParent) return;
+    if (e.key === ' ' && e.target === document.body) { e.preventDefault(); drop(); }
+    if (e.key === 'ArrowLeft') { dropX = clamp(dropX - 14, R, W - R); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { dropX = clamp(dropX + 14, R, W - R); e.preventDefault(); }
+    const idx = ['1', '2', '3'].indexOf(e.key);
+    if (idx >= 0 && e.target === document.body) usePower(['stroke', 'shower', 'lucky'][idx]);
+  });
+  window.addEventListener('pagehide', save);
+
+  Wallet.onChange((n) => { dropBtn.disabled = n < 1; });
+  dropBtn.disabled = Wallet.get() < 1;
+  Progress.onChange(renderPowers);
+
+  if (!load()) initTable();
+  renderPot();
+  renderStats();
+  renderPowers();
+
+  /* ───── 調整用：画面なしで高速シミュレーション ───── */
+  function sim(seconds, rate, warmup = 0, opts = {}) {
+    const snap = JSON.stringify({ coins, incoming, front, dir, pot, stats, feverT, power, combo, comboT });
+    const before = Wallet.get();
+    const wasAuto = auto;
+    auto = false;
+    simulating = true;
+    power = { stroke: opts.stroke ? 1e9 : 0, lucky: opts.lucky ? 1e9 : 0 };
+    combo = 0; comboT = 0;
+    const dt = 1 / 60;
+    let acc = 0;
+    const run = (secs) => {
+      for (let t = 0; t < secs; t += dt) {
+        acc += dt * rate;
+        while (acc >= 1) { acc -= 1; dropX = R + Math.random() * (W - R * 2); drop(true); }
+        update(dt);
+      }
+    };
+    run(warmup);
+    const s0 = { ...stats };
+    Object.keys(dbg).forEach((k) => { dbg[k] = 0; });
+    run(seconds);
+    const res = {
+      inserted: stats.ins - s0.ins, won: stats.won - s0.won, jackpots: stats.jp - s0.jp, pile: coins.length,
+    };
+    res.rtp = +(res.won / Math.max(1, res.inserted)).toFixed(3);
+    res.dbg = { ...dbg };
+    const s = JSON.parse(snap);
+    coins = s.coins; incoming = s.incoming; front = s.front; dir = s.dir;
+    pot = s.pot; stats = s.stats; feverT = s.feverT; power = s.power; combo = s.combo; comboT = s.comboT;
+    popups = []; particles = [];
+    simulating = false;
+    auto = wasAuto;
+    Wallet.add(before - Wallet.get());
+    renderPot();
+    return res;
+  }
+
+  registerGame('pusher', {
+    show() {
+      last = performance.now();
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(frame);
+      renderPowers();
+    },
+    hide() {
+      stopHold();
+      setAuto(false);
+      save();
+      cancelAnimationFrame(raf);
+    },
+    sim,
+    startFever,
+    shower,
+  });
+})();

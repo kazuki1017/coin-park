@@ -1,0 +1,49 @@
+'use strict';
+
+(() => {
+  const tabs = $$('.tab');
+  const muteBtn = $('#mute');
+  let current = null;
+
+  function select(name) {
+    if (!Games[name] || name === current) return;
+    if (current) Games[current].hide();
+    current = name;
+    tabs.forEach((t) => {
+      const on = t.dataset.game === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', String(on));
+    });
+    $$('.game').forEach((g) => g.classList.toggle('active', g.id === `game-${name}`));
+    Games[name].show();
+    try { history.replaceState(null, '', `#${name}`); } catch { /* file:// などで失敗しても無視 */ }
+  }
+
+  tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.game)));
+  window.App = { select };
+
+  const vibBtn = $('#vib');
+  if (Haptics.supported) {
+    const renderVib = () => { vibBtn.textContent = Haptics.on ? '📳' : '📴'; vibBtn.setAttribute('aria-pressed', String(!Haptics.on)); };
+    vibBtn.hidden = false;
+    vibBtn.addEventListener('click', () => { Haptics.toggle(); renderVib(); });
+    renderVib();
+  }
+
+  const renderMute = () => {
+    muteBtn.textContent = Sfx.on ? '🔊' : '🔇';
+    muteBtn.setAttribute('aria-pressed', String(!Sfx.on));
+  };
+  muteBtn.addEventListener('click', () => { Sfx.toggle(); renderMute(); });
+  renderMute();
+
+  // ページ非表示中はゲームループを止める
+  document.addEventListener('visibilitychange', () => {
+    if (!current) return;
+    if (document.hidden) Games[current].hide();
+    else { const n = current; current = null; select(n); }
+  });
+
+  const initial = location.hash.slice(1);
+  select(Object.hasOwn(Games, initial) ? initial : 'pusher');
+})();

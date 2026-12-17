@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>COIN PARK - コインゲーム広場</title>
+<meta name="description" content="コインプッシャー・コイントス・コインキャッチが遊べるコインゲームサイト。ミッションやレベルアップも。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <h1 class="logo"><span class="coin-icon"></span>COIN PARK</h1>
+  <div class="wallet">
+    <span class="coin-icon sm"></span>
+    <span id="coinCount" class="count">0</span>
+    <button id="rescue" class="ghost" hidden>+50 もらう</button>
+    <button id="vib" class="ghost icon" aria-label="振動切り替え" hidden>📳</button>
+    <button id="mute" class="ghost icon" aria-label="サウンド切り替え">🔊</button>
+  </div>
+  <div class="lvrow" aria-label="レベル">
+    <b id="lvNum">Lv 1</b>
+    <span class="bar"><i id="xpBar"></i></span>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="ゲーム選択">
+  <button class="tab" role="tab" data-game="pusher">コインプッシャー</button>
+  <button class="tab" role="tab" data-game="toss">コイントス</button>
+  <button class="tab" role="tab" data-game="catch">コインキャッチ</button>
+  <button class="tab" role="tab" data-game="quest">ミッション</button>
+</nav>
+
+<main>
+  <!-- ───── コイントス ───── -->
+  <section class="game" id="game-toss">
+    <p class="lead">表か裏かを当てよう。当たれば賭けたコインが2倍！連勝するとボーナスも付きます。</p>
+
+    <div class="stage">
+      <div class="coin-wrap" id="coinWrap">
+        <div class="coin3d" id="coin3d">
+          <div class="face front"><span>表</span></div>
+          <div class="face back"><span>裏</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="streak">連勝 <b id="streak">0</b><span id="streakBonus" class="bonus"></span></div>
+
+    <div class="row pick" role="group" aria-label="表か裏か">
+      <button class="seg active" data-pick="front">表</button>
+      <button class="seg" data-pick="back">裏</button>
+    </div>
+
+    <div class="row bets" role="group" aria-label="賭けるコイン">
+      <button class="chip active" data-bet="10">10</button>
+      <button class="chip" data-bet="50">50</button>
+      <button class="chip" data-bet="100">100</button>
+      <button class="chip" data-bet="all">全部</button>
+    </div>
+
+    <button class="primary" id="flipBtn">コインを投げる（<span id="betLabel">10</span>）</button>
+    <p id="tossMsg" class="msg" aria-live="polite">表か裏を選んで、コインを投げよう。</p>
+    <div class="history" id="history" aria-label="直近の結果"></div>
+  </section>
+
+  <!-- ───── コインキャッチ ───── -->
+  <section class="game" id="game-catch">
+    <p class="lead">30秒間、落ちてくるコインをカゴでキャッチ！爆弾に当たると減点。獲得点数がそのままコインになります。</p>
+    <div class="hud">
+      <div>スコア <b id="catchScore">0</b></div>
+      <div>のこり <b id="catchTime">30</b>秒</div>
+      <div>ベスト <b id="catchBest">0</b></div>
+    </div>
+    <div class="canvas-box">
+      <canvas id="catchCv"></canvas>
+      <div class="overlay" id="catchOverlay">
+        <h2 id="catchTitle">コインキャッチ</h2>
+        <p id="catchResult">マウス / 指でカゴを動かそう（← → キーも使えます）<br>🪙 +1　🥈 +3　🏅 +10　💣 −5</p>
+        <button class="primary" id="catchStart">スタート</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───── コインプッシャー ───── -->
+  <section class="game" id="game-pusher">
+    <div class="jp-panel">
+      <div class="jp-pot"><span>JACKPOT</span><b id="jpPot">100</b></div>
+      <div class="reels" aria-label="ジャックポット抽選">
+        <div class="reel">7️⃣</div><div class="reel">7️⃣</div><div class="reel">7️⃣</div>
+      </div>
+    </div>
+    <div id="jpMsg" class="jp-msg" aria-live="polite"></div>
+
+    <div class="canvas-box wide">
+      <canvas id="pusherCv"></canvas>
+      <div class="banner" id="feverBanner" hidden>FEVER!</div>
+      <div class="bigwin" id="bigWin" hidden><b id="bigWinTitle"></b><span id="bigWinSub"></span></div>
+    </div>
+
+    <div class="row controls">
+      <button class="primary" id="dropBtn">コインを入れる（1）</button>
+      <button class="seg toggle" id="autoBtn" aria-pressed="false">オート</button>
+    </div>
+
+    <div class="powers" aria-label="パワーアップ">
+      <button class="power" data-power="stroke" title="プッシャーが長く動く（20秒）［1キー］">
+        <span class="pw-ico">🔧</span><span class="pw-name">ロング<br>ストローク</span><span class="pw-cost">25</span><span class="pw-bar"><i></i></span>
+      </button>
+      <button class="power" data-power="shower" title="コインが10枚降ってくる［2キー］">
+        <span class="pw-ico">🌧</span><span class="pw-name">コイン<br>シャワー</span><span class="pw-cost">12</span><span class="pw-bar"><i></i></span>
+      </button>
+      <button class="power" data-power="lucky" title="JPポケット拡大＆抽選アップ（25秒）［3キー］">
+        <span class="pw-ico">🍀</span><span class="pw-name">ラッキー<br>タイム</span><span class="pw-cost">30</span><span class="pw-bar"><i></i></span>
+      </button>
+      <button class="power wheel" data-open-wheel title="ラッキーホイール">
+        <span class="pw-ico">🎡</span><span class="pw-name">ホイール</span><span class="pw-cost">🎫 <b class="wheel-tickets">0</b></span>
+      </button>
+    </div>
+    <p id="pusherMsg" class="msg" aria-live="polite">画面をタップして位置を決め、コインを投入しよう。</p>
+
+    <div class="stats">
+      <div>投入 <b id="stIn">0</b></div>
+      <div>獲得 <b id="stWon">0</b></div>
+      <div>収支 <b id="stNet">0</b></div>
+      <div>JP <b id="stJp">0</b>回</div>
+    </div>
+
+    <details class="howto">
+      <summary>遊び方</summary>
+      <ul>
+        <li>コインを投入すると、動く板（プッシャー）が台の上のコインを前へ押し出します。</li>
+        <li>前面から落ちたコインがそのまま獲得に。銀貨は3枚分、赤い大コインは10枚分です。</li>
+        <li>前面中央の <b>JACKPOT</b> ポケットに入るとスロット抽選！当たるとコインがもらえます。</li>
+        <li>⭐⭐⭐ 以上が揃うと <b>FEVER</b>。しばらくコインが自動で降ってきます。7️⃣7️⃣7️⃣ が揃えばジャックポット総取り！</li>
+        <li>左右の <b>OUT</b> に落ちたコインは戻りません。台の状態は自動保存されます。</li>
+        <li>短い間隔で続けて落とすと<b>コンボ</b>。6コンボごとにボーナスコインがもらえます。</li>
+        <li><b>パワーアップ</b>はコインを払って使います（レベルで解放。キーボードの1・2・3でも使えます）。</li>
+        <li>投入ボタンは押しっぱなしで連続投入できます（スペースキーでも可）。</li>
+      </ul>
+      <button class="ghost" id="resetBtn">台をリセット</button>
+    </details>
+  </section>
+
+  <!-- ───── ミッション・成長 ───── -->
+  <section class="game" id="game-quest">
+    <div class="q-level">
+      <div class="q-lv"><span>LEVEL</span><b id="questLv">Lv 1</b></div>
+      <div class="q-xp">
+        <span class="bar"><i id="questXp"></i></span>
+        <small id="questXpText">0 / 40 XP</small>
+        <small id="nextUnlock"></small>
+      </div>
+      <button class="primary small" data-open-wheel>🎡 ホイール <span class="tk">🎫<b id="ticketCount">0</b></span></button>
+    </div>
+    <p class="lead">遊ぶと経験値がたまり、レベルが上がるとコインとホイールのチケットがもらえます。</p>
+
+    <h2 class="q-h">今日のミッション</h2>
+    <ul class="missions" id="missionList"></ul>
+
+    <h2 class="q-h">実績</h2>
+    <ul class="achs" id="achList"></ul>
+
+    <h2 class="q-h">記録</h2>
+    <div class="recs" id="recList"></div>
+  </section>
+</main>
+
+<div class="modal" id="wheelModal" role="dialog" aria-modal="true" aria-labelledby="wheelTitle" hidden>
+  <div class="modal-card">
+    <h2 id="wheelTitle">ラッキーホイール</h2>
+    <div class="wheel-wrap">
+      <div class="wheel-pointer" aria-hidden="true"></div>
+      <canvas id="wheelCv"></canvas>
+    </div>
+    <p id="wheelResult" class="msg" aria-live="polite"></p>
+    <div class="row">
+      <button class="primary" id="wheelSpin">回す（🎫 <b id="wheelTickets">0</b>）</button>
+      <button class="seg" id="wheelClose">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<footer>
+  このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
+</footer>
+
+<script src="main.js"></script>
+<script src="progress.js"></script>
+<script src="toss.js"></script>
+<script src="catch.js"></script>
+<script src="pusher.js"></script>
+<script src="wheel.js"></script>
+<script src="boot.js"></script>
+</body>
+</html>
