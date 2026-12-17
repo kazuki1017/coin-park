@@ -67,7 +67,7 @@
     const k = sAt(y);
     return { x: SW / 2 + (x - W / 2) * k, y: syAt(y) - z * k, s: k };
   };
-  const newCoin = (x, y, v) => ({ x, y, vx: 0, vy: 0, v, pop: 0, fall: 0, kind: '', dx: 0 });
+  const newCoin = (x, y, v) => ({ x, y, vx: 0, vy: 0, v, pop: 0, fall: 0, kind: '', dx: 0, deck: false, z: 0 });
   const sfx = (name, arg) => { if (!simulating) Sfx[name](arg); };
   const buzz = (p) => { if (!simulating) Haptics.buzz(p); };
   const prog = (ev, n = 1) => { if (!simulating) Progress.event(ev, n); };
@@ -88,20 +88,38 @@
   function initTable() {
     coins = []; incoming = [];
     let tries = 0;
-    while (coins.length < 44 && tries++ < 4000) {
+    while (coins.length < 72 && tries++ < 8000) {
       const x = R + Math.random() * (W - R * 2);
-      const y = FRONT_BASE + R + 6 + Math.random() * (H - FRONT_BASE - R * 2 - 16);
+      const u = 1 - Math.pow(Math.random(), 1.8);            // 手前（払い出し口に近い側）に多めに置く
+      const y = FRONT_BASE + R + 6 + u * (H - FRONT_BASE - R * 2 - 10);
       if (coins.every((c) => Math.hypot(c.x - x, c.y - y) > R * 2 + 1)) coins.push(newCoin(x, y, randomValue()));
     }
+    // デッキの上にも、最初から少し載せておく
+    const deck = [];
+    tries = 0;
+    while (deck.length < 18 && tries++ < 2000) {
+      const x = R + Math.random() * (W - R * 2);
+      const y = R + Math.random() * (FRONT_MIN - R);
+      if (deck.every((c) => Math.hypot(c.x - x, c.y - y) > R * 2 + 1)) {
+        const c = newCoin(x, y, Math.random() < 0.15 ? 3 : 1);
+        c.deck = true;
+        deck.push(c);
+      }
+    }
+    coins = coins.concat(deck);
   }
 
   function load() {
     const s = store.get(KEY, null);
     if (!s || !Array.isArray(s.coins)) return false;
     const list = s.coins
-      .filter((a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite))
+      .filter((a) => Array.isArray(a) && (a.length === 3 || a.length === 4) && a.slice(0, 3).every(Number.isFinite))
       .slice(0, MAX_COINS)
-      .map(([x, y, v]) => newCoin(clamp(x, R, W - R), clamp(y, FRONT_MIN + R, H - R), [1, 3, 10].includes(v) ? v : 1));
+      .map(([x, y, v, d]) => {
+        const c = newCoin(clamp(x, R, W - R), d === 1 ? clamp(y, R, H - R) : clamp(y, FRONT_MIN + R, H - R), [1, 3, 10].includes(v) ? v : 1);
+        c.deck = d === 1;
+        return c;
+      });
     if (list.length < 10) return false;
     coins = list;
     if (Number.isFinite(s.pot)) pot = Math.max(POT_START, s.pot);
@@ -112,8 +130,8 @@
   function save() {
     if (simulating) return;
     const r1 = (n) => Math.round(n * 10) / 10;
-    const onTable = coins.filter((c) => !c.fall).map((c) => [r1(c.x), r1(c.y), c.v]);
-    const pending = incoming.map((g) => [r1(g.x), r1(front + R + 2), g.v]);
+    const onTable = coins.filter((c) => !c.fall).map((c) => [r1(c.x), r1(c.y), c.v, c.deck ? 1 : 0]);
+    const pending = incoming.map((g) => [r1(g.x), R + 4, g.v, 1]);
     store.set(KEY, { coins: onTable.concat(pending), pot: r1(pot), stats });
   }
 
@@ -427,15 +445,23 @@
     else if (front <= FRONT_MIN) { front = FRONT_MIN; dir = 1; }
     const pusherV = dir > 0 ? PUSH_SPEED : 0;
 
-    const live = coins.filter((c) => !c.fall);
+    const deck = [], plat = [];
+    for (const c of coins) { if (!c.fall) (c.deck ? deck : plat).push(c); }
     const damp = Math.exp(-4 * h);
-    for (const c of live) {
+    for (const c of deck) c.vy += 90 * h;   // デッキはわずかに前下がり：コインがゆっくり前へ流れる
+    for (const c of deck.concat(plat)) {
       c.x += c.vx * h; c.y += c.vy * h;
       c.vx *= damp; c.vy *= damp;
     }
     for (let it = 0; it < 3; it++) {
-      collide(live);
-      for (const c of live) {
+      collide(deck);
+      collide(plat);
+      for (const c of deck) {              // デッキの上：左右と奥は壁
+        if (c.x < R) { c.x = R; c.vx = Math.abs(c.vx) * 0.3; }
+        else if (c.x > W - R) { c.x = W - R; c.vx = -Math.abs(c.vx) * 0.3; }
+        if (c.y < R) { c.y = R; c.vy = Math.abs(c.vy) * 0.3; }
+      }
+      for (const c of plat) {
         if (c.y < GUTTER_Y) {
           if (c.x < R) { c.x = R; c.vx = Math.abs(c.vx) * 0.3; }
           else if (c.x > W - R) { c.x = W - R; c.vx = -Math.abs(c.vx) * 0.3; }
@@ -444,7 +470,11 @@
       }
     }
 
-    for (const c of live) {
+    // デッキの前縁を越えたコインは、下の台へ落ちる
+    for (const c of deck) {
+      if (c.y > front) { c.deck = false; c.z = ZD; c.y = front + R; c.vy = Math.max(c.vy, 30); }
+    }
+    for (const c of plat) {
       if (c.y > H) settle(c);
       else if (c.y >= GUTTER_Y && (c.x < 3 || c.x > W - 3)) lose(c);
     }
@@ -458,7 +488,8 @@
     for (const g of incoming) {
       g.t += dt;
       if (g.t >= 0.28) {
-        const c = newCoin(g.x, front + R + 2, g.v);
+        const c = newCoin(g.x, R + 4, g.v);
+        c.deck = true;
         c.pop = g.bonus ? 0.25 : 0.15;
         coins.push(c);
         g.done = true;
@@ -468,6 +499,7 @@
 
     for (const c of coins) {
       if (c.pop > 0) c.pop = Math.max(0, c.pop - dt);
+      if (c.z > 0) c.z = Math.max(0, c.z - 220 * dt);
       if (c.fall) {
         c.fall += dt;
         if (c.kind === 'out') { c.x += c.dx * 140 * dt; c.y += 110 * dt; }
@@ -730,13 +762,6 @@
     ctx.restore();
   }
 
-  // デッキ上に積んである飾りのコイン（デッキと一緒に動く）
-  const DECOR = Array.from({ length: 36 }, (_, i) => ({
-    x: 14 + (((i * 97) % 100) / 100) * (W - 28),
-    f: (i * 0.618) % 1,
-    n: 1 + (i % 3),
-  }));
-
   function drawDeck() {
     const f = front;
     const a = proj(0, 0, ZD), b = proj(W, 0, ZD), c = proj(W, f, ZD), d = proj(0, f, ZD);
@@ -761,16 +786,11 @@
       ctx.beginPath(); ctx.arc(p.x, p.y, 2.3, 0, Math.PI * 2); ctx.fill();
     }
 
-    // 飾りのコインとチップの柱
-    const decor = DECOR.map((q) => ({ x: q.x, y: 12 + q.f * Math.max(8, f - 34), n: q.n })).sort((m, n) => m.y - n.y);
-    for (const q of decor) {
-      const p = proj(q.x, q.y, ZD);
-      for (let i = 0; i < q.n; i++) pileCoin(p.x, p.y - i * 3.4 * p.s, p.s * 0.92, 1);
-    }
-    for (const [x, v, n] of [[34, 10, 7], [W - 34, 3, 6]]) {
-      const p = proj(x, Math.max(16, f * 0.5), ZD);
-      const th = (v >= 3 ? 5 : 3.4) * p.s;
-      for (let i = 0; i < n; i++) pileCoin(p.x, p.y - i * th, p.s, v);
+    // デッキの上のコイン（奥から手前の順）
+    const onDeck = coins.filter((c) => c.deck && !c.fall).sort((m, n) => m.y - n.y);
+    for (const c of onDeck) {
+      const p = proj(c.x, c.y, ZD);
+      pileCoin(p.x, p.y, p.s, c.v, 1 + c.pop * 2.5);
     }
 
     // せり上がった前面（ネオンの縁）
@@ -838,9 +858,9 @@
     drawDeck();
 
     // 台の上のコイン（奥から手前の順）
-    const live = coins.filter((c) => !c.fall).sort((m, n) => m.y - n.y);
+    const live = coins.filter((c) => !c.fall && !c.deck).sort((m, n) => m.y - n.y);
     for (const c of live) {
-      const p = proj(c.x, c.y);
+      const p = proj(c.x, c.y, c.z);
       pileCoin(p.x, p.y, p.s, c.v, 1 + c.pop * 2.5);
     }
     for (const c of coins) {
@@ -850,22 +870,21 @@
       pileCoin(p.x, p.y, p.s, c.v, 1 - q * 0.4, 1 - q);
     }
 
-    // 投入ガイドと、つまんでいるコイン
-    const g0 = proj(dropX, 14, ZD), g1 = proj(dropX, front, ZD);
+    // 投入口：奥の壁のそばで、つまんだコインを上から落とす
+    const g0 = proj(dropX, 14, ZD + 30), g1 = proj(dropX, R + 4, ZD);
     ctx.strokeStyle = 'rgba(255,255,255,.4)';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(g0.x, g0.y); ctx.lineTo(g1.x, g1.y); ctx.stroke();
     ctx.setLineDash([]);
-    pileCoin(g0.x, g0.y - 8 * g0.s, g0.s * 0.85, 1, 1, 0.9);
+    pileCoin(g0.x, g0.y, g0.s * 0.85, 1, 1, 0.9);
 
-    // 投入中のコイン（デッキから滑り落ちる）
+    // 投入中のコイン（上からデッキへ落ちる）
     for (const g of incoming) {
       if (g.t < 0) continue;
       const e = Math.min(1, g.t / 0.28) ** 2;
-      const yy = 8 + (front + R + 2 - 8) * e;
-      const p = proj(g.x, yy, (ZD + 30) * (1 - e));
-      pileCoin(p.x, p.y, p.s, g.v, 1.15 - 0.15 * e);
+      const p = proj(g.x, 14 + (R + 4 - 14) * e, ZD + 30 * (1 - e));
+      pileCoin(p.x, p.y, p.s, g.v, 1.1 - 0.1 * e);
     }
 
     drawParticles();
