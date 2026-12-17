@@ -9,6 +9,7 @@
   const GUTTER_Y = H - 76;           // これより手前の左右は壁なし（OUTポケット）
   const FRONT_MIN = 64, FRONT_BASE = 170, PUSH_SPEED = 78; // px/s
   const MAX_COINS = 130;
+  const DECK_GRIP = 0.6;             // 板が前へ出るとき、デッキのコインが運ばれる割合
   const POT_START = 100;
   const KEY = 'coinpark.pusher';
   const COMBO_WINDOW = 1.2;          // 秒。この間隔以内に落ち続けるとコンボ
@@ -441,6 +442,7 @@
 
   function step(h) {
     const fm = frontMax();
+    const front0 = front;
     front += dir * PUSH_SPEED * h;
     if (front >= fm) { front = fm; dir = -1; }
     else if (front <= FRONT_MIN) { front = FRONT_MIN; dir = 1; }
@@ -449,7 +451,9 @@
     const deck = [], plat = [];
     for (const c of coins) { if (!c.fall) (c.deck ? deck : plat).push(c); }
     const damp = Math.exp(-4 * h);
-    for (const c of deck) c.vy += 90 * h;   // デッキはわずかに前下がり：コインがゆっくり前へ流れる
+    // デッキのコインは、板が前へ出るときだけ板に乗って運ばれる（少し滑る）。引っ込むときはその場に残る。
+    const carried = (front - front0) * DECK_GRIP;
+    if (carried > 0) for (const c of deck) c.y += carried;
     for (const c of deck.concat(plat)) {
       c.x += c.vx * h; c.y += c.vy * h;
       c.vx *= damp; c.vy *= damp;
