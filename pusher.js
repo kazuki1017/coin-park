@@ -8,7 +8,8 @@
   const RATIO = D / (0.75 * H);                           // コインの楕円の縦横比
   const GUTTER_Y = H - 76;           // これより手前の左右は壁なし（OUTポケット）
   const FRONT_MIN = 64, FRONT_BASE = 170, PUSH_SPEED = 78; // px/s
-  const MAX_COINS = 180;
+  const MAX_COINS = 240;
+  const OVERLAP_K = 0.84;            // コイン同士が近づける限界（2R に対する割合）。これより近いと押し返す
   const DECK_GRIP = 1;               // 板の動きにデッキのコインがついていく割合（1 = 板に乗って往復）
   const POT_START = 100;
   const KEY = 'coinpark.pusher';
@@ -73,6 +74,8 @@
   const proj = (x, y, z = 0) => (view3d ? view3d.project(x, y, z) : projFlat(x, y, z));
   function dropView3d() {            // 3D が使えなくなったら、擬似3Dの表示に戻す
     view3d = null;
+    const bar = $('#viewBar');
+    if (bar) bar.hidden = true;
     if (glCv) glCv.hidden = true;
     cv.classList.remove('overlay');
   }
@@ -84,6 +87,25 @@
     }
   }
   if (view3d) { glCv.hidden = false; cv.classList.add('overlay'); } else if (glCv) { glCv.hidden = true; }
+
+  // 視点の切り替え（3D のときだけ）
+  const viewBar = $('#viewBar');
+  const viewBtns = $$('#viewBar [data-view]');
+  function setView(name) {
+    if (!view3d || !view3d.setView(name)) return;
+    viewBtns.forEach((b) => {
+      const on = b.dataset.view === name;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    store.set('coinpark.view', name);
+  }
+  viewBtns.forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+  if (viewBar) viewBar.hidden = !view3d;
+  if (view3d) {
+    const saved = store.get('coinpark.view', 'angle');
+    setView(view3d.views.some((v) => v.id === saved) ? saved : 'angle');
+  }
   const newCoin = (x, y, v) => ({ x, y, vx: 0, vy: 0, v, pop: 0, fall: 0, kind: '', dx: 0, deck: false, z: 0 });
   const sfx = (name, arg) => { if (!simulating) Sfx[name](arg); };
   const buzz = (p) => { if (!simulating) Haptics.buzz(p); };
@@ -105,7 +127,7 @@
   function initTable() {
     coins = []; incoming = [];
     // 手前の台：払い出し口の側から、コインを詰めて並べる（板に押されたらすぐ流れ出す）
-    const pitch = R * 2 + 2, rowH = pitch * 0.87;
+    const pitch = R * 2 * 0.9, rowH = pitch * 0.87;
     for (let row = 0, y = H - R - 6; y > FRONT_BASE + 24; row++, y -= rowH) {
       for (let x = R + (row % 2 ? pitch / 2 : 0); x <= W - R; x += pitch) {
         coins.push(newCoin(x + (Math.random() - 0.5) * 2, y + (Math.random() - 0.5) * 2, randomValue()));
@@ -401,19 +423,20 @@
   /* ───── 物理 ───── */
   function collide(list) {
     list.sort((p, q) => p.x - q.x);            // x 順に並べて、近いものだけを調べる（コインが多くても軽い）
+    const minD = 2 * R * OVERLAP_K;            // 少し重なる（上に乗り上げる）ところまで近づける
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j];
         const dx = b.x - a.x;
-        if (dx > 2 * R + 4) break;
-        if (dx < -2 * R) continue;
+        if (dx > minD + 4) break;
+        if (dx < -minD) continue;
         const dy = b.y - a.y;
         const d2 = dx * dx + dy * dy;
-        if (d2 >= 4 * R * R) continue;
+        if (d2 >= minD * minD) continue;
         const d = Math.sqrt(d2) || 0.001;
         const nx = dx / d, ny = dy / d;
-        const half = (2 * R - d) / 2;
+        const half = (minD - d) / 2;
         a.x -= nx * half; a.y -= ny * half;
         b.x += nx * half; b.y += ny * half;
         const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
@@ -1086,6 +1109,10 @@
     if (e.key === ' ' && e.target === document.body) { e.preventDefault(); drop(); }
     if (e.key === 'ArrowLeft') { dropX = clamp(dropX - 14, R, W - R); e.preventDefault(); }
     if (e.key === 'ArrowRight') { dropX = clamp(dropX + 14, R, W - R); e.preventDefault(); }
+    if (e.key === 'v' && e.target === document.body && view3d) {      // V キーで視点を順に切り替え
+      const ids = view3d.views.map((x) => x.id);
+      setView(ids[(ids.indexOf(view3d.view) + 1) % ids.length]);
+    }
     const idx = ['1', '2', '3'].indexOf(e.key);
     if (idx >= 0 && e.target === document.body) usePower(['stroke', 'shower', 'lucky'][idx]);
   });

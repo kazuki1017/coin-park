@@ -94,6 +94,14 @@
     </div>
     <div id="jpMsg" class="jp-msg" aria-live="polite"></div>
 
+    <div class="views" id="viewBar" role="group" aria-label="視点の切り替え" hidden>
+      <span class="views-label">視点</span>
+      <button class="chip" data-view="angle" aria-pressed="true">斜め</button>
+      <button class="chip" data-view="top" aria-pressed="false">真上</button>
+      <button class="chip" data-view="front" aria-pressed="false">手前</button>
+      <button class="chip" data-view="side" aria-pressed="false">横</button>
+    </div>
+
     <div class="canvas-box wide">
       <canvas id="pusherGl" aria-hidden="true"></canvas>
       <canvas id="pusherCv"></canvas>
@@ -139,6 +147,7 @@
         <li>左右の <b>OUT</b> に落ちたコインは戻りません。台の状態は自動保存されます。</li>
         <li>短い間隔で続けて落とすと<b>コンボ</b>。6コンボごとにボーナスコインがもらえます。</li>
         <li><b>パワーアップ</b>はコインを払って使います（レベルで解放。キーボードの1・2・3でも使えます）。</li>
+        <li>台の上の「視点」で、斜め・真上・手前・横を切り替えられます（Vキーでも切り替え）。コインは少し重なって、上に乗り上げます。</li>
         <li>投入ボタンは押しっぱなしで連続投入できます（スペースキーでも可）。</li>
       </ul>
       <button class="ghost" id="resetBtn">台をリセット</button>
