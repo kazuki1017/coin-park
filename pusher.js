@@ -166,33 +166,9 @@
     }
     coins = coins.concat(deck);
 
-    // コインタワー：土台のコインの真上へ、k 枚を垂直に積む（途中にチップも混ぜる）
-    const extra = [];
-    const buildTower = (base, k) => {
-      for (let i = 1; i <= k; i++) {
-        const c = newCoin(base.x + (Math.random() - 0.5) * 3, base.y + (Math.random() - 0.5) * 3, i % 4 === 0 ? 10 : i % 2 === 0 ? 3 : 1);
-        c.deck = base.deck;
-        c.lv = i; c.hz = i * LV_STEP;
-        extra.push(c);
-      }
-    };
-    buildTower(deck[0], 9);
-    buildTower(deck[1], 12);
-    buildTower(deck[2], 9);
-    const plat = coins.filter((c) => !c.deck);
-    const towerBases = plat.filter((c) => c.y > FRONT_BASE + 70 && c.y < H - 140);
-    const picked = [];
-    for (let k = 0; k < 9 && towerBases.length; k++) {                  // 下の台に9本。左右に散らす
-      const want = R + ((k + 0.5) / 9) * (W - R * 2);
-      towerBases.sort((a, b) => Math.abs(a.x - want) - Math.abs(b.x - want));
-      const base = towerBases.shift();
-      if (picked.some((q) => Math.hypot(q.x - base.x, q.y - base.y) < R * 4.5)) { k--; if (!towerBases.length) break; continue; }
-      picked.push(base);
-      buildTower(base, 8 + Math.floor(Math.random() * 5));              // 高さ 8〜12 枚
-    }
-
     // 小さな山：コインの上に、1〜3枚を重ねる
-    for (const [pool, n] of [[plat, 60], [deck.slice(3), 20]]) {
+    const extra = [];
+    for (const [pool, n] of [[coins.filter((c) => !c.deck), 60], [deck.slice(3), 20]]) {
       for (let k = 0; k < n; k++) {
         const base = pool[Math.floor(Math.random() * pool.length)];
         const hgt = 1 + Math.floor(Math.random() * 3);
@@ -205,7 +181,62 @@
       }
     }
     coins = coins.concat(extra);
-    warmUp(8);
+    warmUp(8);          // 山を落ち着かせてから、タワーを立てる（タワーは崩れていない状態で始まる）
+    addTowers();
+  }
+
+  // コインタワー：らせん（1段ごとに40°ずつ回りながら積む）と、垂直のタワーを立てる
+  function addTowers() {
+    const RHO = R * 1.28, TURN = 0.7;
+    const spots = [];                                   // タワーの場所（まわりの山は取り除く）
+    const used = new Set();
+    const nearest = (isDeck, x, y) => {
+      let best = null, bd = 1e9;
+      for (const c of coins) {
+        if (c.fall || c.deck !== isDeck || c.lv !== 0 || used.has(c)) continue;
+        const d = Math.hypot(c.x - x, c.y - y);
+        if (d < bd) { bd = d; best = c; }
+      }
+      return best;
+    };
+    const plan = [];                                    // [台, 中心x, 中心y, 枚数, らせんか]
+    plan.push([true, W * 0.5, R + RHO + 4, 10, true]);                                    // 上の台：中央にらせん
+    plan.push([true, W * 0.16, R + 14, 9, false], [true, W * 0.84, R + 14, 9, false]);     // 上の台：左右に垂直
+    plan.push([false, W * 0.5, FRONT_BASE + 110, 12, true]);                              // 下の台：らせん 3 本（中央が一番高い）
+    plan.push([false, W * 0.2, FRONT_BASE + 150, 10, true], [false, W * 0.8, FRONT_BASE + 150, 10, true]);
+    const straight = [];                                // 下の台：垂直のタワー 6 本（らせんから離して、左右に散らす）
+    for (let tries = 0; tries < 400 && straight.length < 6; tries++) {
+      const x = R + Math.random() * (W - R * 2), y = FRONT_BASE + 70 + Math.random() * (H - 140 - FRONT_BASE - 70);
+      const far = plan.concat(straight).every((q) => q[0] === true || Math.hypot(q[1] - x, q[2] - y) > R * 5);
+      if (far) straight.push([false, x, y, 8 + Math.floor(Math.random() * 5), false]);
+    }
+    const all = plan.concat(straight);
+
+    // 先に場所を決めて、そこに積まれている山（2段目以上）は取り除く
+    for (const [isDeck, x, y, , spiral] of all) spots.push({ deck: isDeck, x, y, r: spiral ? RHO + R * 1.8 : R * 1.8 });
+    coins = coins.filter((c) => c.lv === 0 || !spots.some((q) => q.deck === c.deck && Math.hypot(c.x - q.x, c.y - q.y) < q.r));
+
+    const extra = [];
+    for (const [isDeck, x, y, k, spiral] of all) {
+      const base = nearest(isDeck, x, y);
+      if (!base) continue;
+      used.add(base);
+      const a0 = Math.random() * Math.PI * 2;
+      if (spiral) { base.x = x + Math.cos(a0) * RHO; base.y = y + Math.sin(a0) * RHO; }
+      else { base.x = x; base.y = y; }
+      base.vx = 0; base.vy = 0;
+      for (let i = 1; i <= k; i++) {
+        const a = a0 + i * TURN;
+        const px = spiral ? x + Math.cos(a) * RHO : base.x + (Math.random() - 0.5) * 3;
+        const py = spiral ? y + Math.sin(a) * RHO : base.y + (Math.random() - 0.5) * 3;
+        // らせんは、ピンク・緑・銀を順に並べて、縞が上へ巻き付くように見せる
+        const c = newCoin(px, py, spiral ? [10, 3, 1][i % 3] : i % 4 === 0 ? 10 : i % 2 === 0 ? 3 : 1);
+        c.deck = isDeck;
+        c.lv = i; c.hz = i * LV_STEP;
+        extra.push(c);
+      }
+    }
+    coins = coins.concat(extra);
   }
 
   // 台を、少し遊んだ後の状態にしておく（見えないところで先に動かす。残高・成績・演出は元に戻す）
