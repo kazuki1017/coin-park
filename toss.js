@@ -1,0 +1,113 @@
+'use strict';
+
+(() => {
+  const coin = $('#coin3d');
+  const wrap = $('#coinWrap');
+  const flipBtn = $('#flipBtn');
+  const msg = $('#tossMsg');
+  const streakEl = $('#streak');
+  const bonusEl = $('#streakBonus');
+  const betLabel = $('#betLabel');
+  const historyEl = $('#history');
+
+  const MAX_STREAK_BONUS = 5; // 連勝ボーナスは +10% × 最大5連勝分
+
+  let bet = 10;            // 数値 or 'all'
+  let pick = 'front';
+  let busy = false;
+  let streak = 0;
+  let angle = 0;
+  const history = [];
+
+  const stake = () => (bet === 'all' ? Wallet.get() : Math.min(bet, Wallet.get()));
+
+  function say(text, cls = '') {
+    msg.textContent = text;
+    msg.className = 'msg ' + cls;
+  }
+
+  function refresh() {
+    const s = stake();
+    betLabel.textContent = s.toLocaleString('ja-JP');
+    flipBtn.disabled = busy || s < 1;
+    const pct = Math.min(streak, MAX_STREAK_BONUS) * 10;
+    streakEl.textContent = streak;
+    bonusEl.textContent = pct ? `次の勝利に +${pct}% ボーナス` : '';
+  }
+
+  function renderHistory() {
+    historyEl.replaceChildren();
+    history.slice(-10).forEach((h) => {
+      const i = document.createElement('i');
+      i.className = h.win ? 'w' : 'l';
+      i.textContent = h.result === 'front' ? '表' : '裏';
+      historyEl.appendChild(i);
+    });
+  }
+
+  function flip() {
+    if (busy) return;
+    const s = stake();
+    if (s < 1 || !Wallet.spend(s)) { say('コインが足りません。', 'lose'); return; }
+
+    busy = true;
+    refresh();
+    say('投げた…！');
+    Progress.addXp(2);
+    Sfx.flip();
+
+    const result = Math.random() < 0.5 ? 'front' : 'back';
+    angle += 1080;
+    const faceNow = (angle / 180) % 2 === 0 ? 'front' : 'back';
+    if (faceNow !== result) angle += 180;
+    coin.style.transform = `rotateX(${angle}deg)`;
+    wrap.animate(
+      [{ transform: 'translateY(0)' }, { transform: 'translateY(-70px)', offset: 0.45 }, { transform: 'translateY(0)' }],
+      { duration: 1300, easing: 'ease-out' }
+    );
+
+    setTimeout(() => {
+      const win = result === pick;
+      const label = result === 'front' ? '表' : '裏';
+      if (win) {
+        const bonus = Math.round(s * 0.1 * Math.min(streak, MAX_STREAK_BONUS));
+        const payout = s * 2 + bonus;
+        Wallet.add(payout);
+        streak += 1;
+        Sfx.win();
+        Haptics.buzz(30);
+        Progress.event('tossWin');
+        Progress.event('streak', streak);
+        Progress.addXp(5);
+        say(`${label}！当たり！ +${(payout - s).toLocaleString('ja-JP')} コイン` + (bonus ? `（ボーナス ${bonus} 込み）` : ''), 'win');
+      } else {
+        streak = 0;
+        Sfx.lose();
+        say(`${label}…ハズレ。−${s.toLocaleString('ja-JP')} コイン`, 'lose');
+      }
+      history.push({ result, win });
+      renderHistory();
+      busy = false;
+      refresh();
+    }, 1350);
+  }
+
+  $$('.seg[data-pick]').forEach((b) => b.addEventListener('click', () => {
+    if (busy) return;
+    pick = b.dataset.pick;
+    $$('.seg[data-pick]').forEach((x) => x.classList.toggle('active', x === b));
+  }));
+
+  $$('.chip[data-bet]').forEach((b) => b.addEventListener('click', () => {
+    if (busy) return;
+    bet = b.dataset.bet === 'all' ? 'all' : Number(b.dataset.bet);
+    $$('.chip[data-bet]').forEach((x) => x.classList.toggle('active', x === b));
+    refresh();
+  }));
+
+  flipBtn.addEventListener('click', flip);
+  Wallet.onChange(refresh);
+  refresh();
+
+  registerGame('toss', { show: refresh, hide() {} });
+})();
