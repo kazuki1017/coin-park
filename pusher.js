@@ -29,7 +29,7 @@
     stroke: { cost: 25, dur: 20, unlock: 2 },
     shower: { cost: 12, dur: 0, unlock: 3 },
     lucky: { cost: 30, dur: 25, unlock: 5 },
-    tower: { cost: 24, dur: 0, unlock: 4 },
+    tower: { cost: 54, dur: 0, unlock: 4 },
   };
 
   const cv = $('#pusherCv');
@@ -185,10 +185,18 @@
     addTowers();
   }
 
-  // コインタワー：らせん（1段ごとに40°ずつ回りながら積む）と、垂直のタワーを立てる
+  // らせんタワー：1段ごとに40°ずつ回りながら積む。1段に 1・2・3 枚を並べると、太いらせんになる。
+  const TURN = 0.7;
+  function strandSpots(x, y, per, a) {               // 1段ぶんのコインの位置（per 枚を、円周上に等間隔で）
+    const r = per === 1 ? R * 1.28 : per === 2 ? R + 0.6 : R * 1.16 + 0.6;
+    return Array.from({ length: per }, (_, j) => {
+      const t = a + (Math.PI * 2 * j) / per;
+      return [x + Math.cos(t) * r, y + Math.sin(t) * r];
+    });
+  }
+
+  // 最初の台に、コインタワーを立てる（垂直のタワーと、1〜3枚幅のらせんタワー）
   function addTowers() {
-    const RHO = R * 1.28, TURN = 0.7;
-    const spots = [];                                   // タワーの場所（まわりの山は取り除く）
     const used = new Set();
     const nearest = (isDeck, x, y) => {
       let best = null, bd = 1e9;
@@ -199,36 +207,47 @@
       }
       return best;
     };
-    const plan = [];                                    // [台, 中心x, 中心y, 枚数, らせんか]
-    plan.push([true, W * 0.5, R + RHO + 4, 10, true]);                                    // 上の台：中央にらせん
-    plan.push([true, W * 0.16, R + 14, 9, false], [true, W * 0.84, R + 14, 9, false]);     // 上の台：左右に垂直
-    plan.push([false, W * 0.5, FRONT_BASE + 110, 12, true]);                              // 下の台：らせん 3 本（中央が一番高い）
-    plan.push([false, W * 0.2, FRONT_BASE + 150, 10, true], [false, W * 0.8, FRONT_BASE + 150, 10, true]);
+    const plan = [];                                    // [台, 中心x, 中心y, 段数, らせんか, 1段の枚数]
+    plan.push([true, W * 0.5, R + R * 1.28 + 4, 9, true, 2]);                              // 上の台：2枚幅のらせん
+    plan.push([true, W * 0.16, R + 14, 9, false, 1], [true, W * 0.84, R + 14, 9, false, 1]);
+    plan.push([false, W * 0.5, FRONT_BASE + 110, 11, true, 3]);                            // 下の台：3枚幅（中央）
+    plan.push([false, W * 0.2, FRONT_BASE + 150, 10, true, 2], [false, W * 0.8, FRONT_BASE + 150, 10, true, 2]);
     const straight = [];                                // 下の台：垂直のタワー 6 本（らせんから離して、左右に散らす）
     for (let tries = 0; tries < 400 && straight.length < 6; tries++) {
       const x = R + Math.random() * (W - R * 2), y = FRONT_BASE + 70 + Math.random() * (H - 140 - FRONT_BASE - 70);
-      const far = plan.concat(straight).every((q) => q[0] === true || Math.hypot(q[1] - x, q[2] - y) > R * 5);
-      if (far) straight.push([false, x, y, 8 + Math.floor(Math.random() * 5), false]);
+      const far = plan.concat(straight).every((q) => q[0] === true || Math.hypot(q[1] - x, q[2] - y) > R * 5.5);
+      if (far) straight.push([false, x, y, 8 + Math.floor(Math.random() * 5), false, 1]);
     }
     const all = plan.concat(straight);
 
-    // 先に場所を決めて、そこに積まれている山（2段目以上）は取り除く
-    for (const [isDeck, x, y, , spiral] of all) spots.push({ deck: isDeck, x, y, r: spiral ? RHO + R * 1.8 : R * 1.8 });
+    // 先に場所を決めて、そこに積まれている山（2段目以上）は取り除く。太いらせんの土台の場所も空ける
+    const spots = all.map(([isDeck, x, y, , spiral]) => ({ deck: isDeck, x, y, r: spiral ? R * 3.4 : R * 1.8 }));
     coins = coins.filter((c) => c.lv === 0 || !spots.some((q) => q.deck === c.deck && Math.hypot(c.x - q.x, c.y - q.y) < q.r));
+    for (const [isDeck, x, y, , spiral, per] of all) {
+      if (spiral && per > 1) coins = coins.filter((c) => !(c.lv === 0 && c.deck === isDeck && Math.hypot(c.x - x, c.y - y) < R * 3.2));
+    }
 
     const extra = [];
-    for (const [isDeck, x, y, k, spiral] of all) {
+    for (const [isDeck, x, y, k, spiral, per] of all) {
+      const a0 = Math.random() * Math.PI * 2;
+      if (spiral && per > 1) {                          // 太いらせん：1段ごとに per 枚（土台の段も）
+        for (let i = 0; i <= k; i++) {
+          for (const [px, py] of strandSpots(x, y, per, a0 + i * TURN)) {
+            const c = newCoin(px, py, [10, 3, 1][i % 3]);
+            c.deck = isDeck; c.lv = i; c.hz = i * LV_STEP;
+            extra.push(c);
+          }
+        }
+        continue;
+      }
       const base = nearest(isDeck, x, y);
       if (!base) continue;
       used.add(base);
-      const a0 = Math.random() * Math.PI * 2;
-      if (spiral) { base.x = x + Math.cos(a0) * RHO; base.y = y + Math.sin(a0) * RHO; }
+      if (spiral) { const [bx, by] = strandSpots(x, y, 1, a0)[0]; base.x = bx; base.y = by; }
       else { base.x = x; base.y = y; }
       base.vx = 0; base.vy = 0;
       for (let i = 1; i <= k; i++) {
-        const a = a0 + i * TURN;
-        const px = spiral ? x + Math.cos(a) * RHO : base.x + (Math.random() - 0.5) * 3;
-        const py = spiral ? y + Math.sin(a) * RHO : base.y + (Math.random() - 0.5) * 3;
+        const [px, py] = spiral ? strandSpots(x, y, 1, a0 + i * TURN)[0] : [base.x + (Math.random() - 0.5) * 3, base.y + (Math.random() - 0.5) * 3];
         // らせんは、ピンク・緑・銀を順に並べて、縞が上へ巻き付くように見せる
         const c = newCoin(px, py, spiral ? [10, 3, 1][i % 3] : i % 4 === 0 ? 10 : i % 2 === 0 ? 3 : 1);
         c.deck = isDeck;
@@ -392,11 +411,11 @@
     }
   }
 
-  // コインタワー：下の台に、タワーを3本、順に降らせて積み上げる（真ん中が狙った位置、左右に1本ずつ）。
-  // 垂直のものと、らせんのものが、ランダムに混ざる。そこにコインの山があれば、その上に積む。
-  const TOWER_COINS = 8;
-  function dropTower(x, y, n, spiral, delay) {
-    const RHO = R * 1.28, TURN = 0.7;
+  // コインタワー：下の台に、らせんタワーを5本、順に降らせて積み上げる。
+  // 1段に 1・2・3 枚を並べた、太さの違うらせんが、ランダムな順に並ぶ。そこにコインの山があれば、その上に積む。
+  const TOWER_PLAN = [1, 2, 3, 2, 1], TOWER_LEVELS = 6;
+  const TOWER_TOTAL = TOWER_PLAN.reduce((a, b) => a + b, 0) * TOWER_LEVELS;      // 54 枚
+  function dropTower(x, y, levels, per, delay) {
     let top = -1;
     for (const o of coins) {
       if (o.deck || o.fall) continue;
@@ -404,34 +423,35 @@
       if (ox * ox + oy * oy < R * R * 1.44 && o.lv > top) top = o.lv;
     }
     const a0 = Math.random() * Math.PI * 2;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < levels; i++) {
       const lv = top + 1 + i;
-      if (lv > MAX_LV || coins.length >= coinCap) break;
-      // らせんは、はじめは中心から始めて、3段かけて半径を広げる（下の山に支えられるように）
-      const r = spiral ? RHO * Math.min(1, i / 3) : 0;
-      const a = a0 + i * TURN;
-      const v = spiral ? [10, 3, 1][i % 3] : i % 5 === 4 ? 10 : i % 5 === 2 ? 3 : 1;
-      const c = newCoin(x + Math.cos(a) * r + (spiral ? 0 : (Math.random() - 0.5) * 2), y + Math.sin(a) * r + (spiral ? 0 : (Math.random() - 0.5) * 2), v);
-      c.deck = false;
-      c.lv = lv;
-      c.hz = lv * LV_STEP + 16 + i * 14 + delay * 40;      // 下から順に、上から降ってくる（本ごとに少しずつ遅らせる）
-      coins.push(c);
+      if (lv > MAX_LV) break;
+      const ramp = per === 1 ? Math.min(1, i / 3) : 1;           // 1枚幅のらせんは、はじめは中心から（下の山に支えられるように）
+      for (const [sx, sy] of strandSpots(x, y, per, a0 + i * TURN)) {
+        if (coins.length >= coinCap) break;
+        const c = newCoin(x + (sx - x) * ramp, y + (sy - y) * ramp, [10, 3, 1][i % 3]);
+        c.deck = false;
+        c.lv = lv;
+        c.hz = lv * LV_STEP + 16 + i * 14 + delay * 30;          // 下から順に、上から降ってくる（本ごとに少しずつ遅らせる）
+        coins.push(c);
+      }
     }
     burst(x, y, 10, ['#ffffff', '#7ff3ff', '#ff9ad8'], 110, 0.6);
   }
 
   function tower() {
-    const rho = R * 1.28 + R;                               // タワー1本ぶんの半幅
-    const gap = 96;                                         // タワーの間隔
-    const centerX = clamp(dropX, rho + gap, W - rho - gap); // 真ん中のタワー（狙った位置。左右の2本が壁に入らない範囲）
+    const per = TOWER_PLAN.slice().sort(() => Math.random() - 0.5);
     const y = FRONT_BASE + 70;
-    [centerX, centerX - gap, centerX + gap].forEach((x, k) => dropTower(x, y + (k === 0 ? 0 : 14), TOWER_COINS, Math.random() < 0.5, k));
+    per.forEach((p, k) => {
+      const x = 40 + k * ((W - 80) / (per.length - 1));          // 左右いっぱいに、5本を並べる
+      dropTower(x, y + (k % 2) * 40, TOWER_LEVELS, p, k);        // 1本おきに少し手前にずらして、ぶつからないように
+    });
   }
 
   function usePower(name) {
     const p = POWERS[name];
     if (Progress.level < p.unlock) { Toast.show(`レベル${p.unlock}で解放されます`); return; }
-    if ((name === 'shower' && coins.length + incoming.length + 10 > coinCap) || (name === 'tower' && coins.length + TOWER_COINS * 3 > coinCap)) { say('台がいっぱいです。'); return; }
+    if ((name === 'shower' && coins.length + incoming.length + 10 > coinCap) || (name === 'tower' && coins.length + TOWER_TOTAL > coinCap)) { say('台がいっぱいです。'); return; }
     if (!Wallet.spend(p.cost)) { say('コインが足りません。'); return; }
     Sfx.power();
     buzz(20);
@@ -440,7 +460,7 @@
       say('🌧 コインシャワー！');
     } else if (name === 'tower') {
       tower();
-      say('🗼 コインタワー！ 下の台に、3本のタワーを積み上げます');
+      say('🗼 コインタワー！ 下の台に、らせんタワーを5本積み上げます');
     } else {
       power[name] = Math.min(60, power[name] + p.dur);
       say(name === 'stroke' ? '🔧 ロングストローク！ プッシャーが長く動きます' : '🍀 ラッキータイム！ JPポケット拡大＆抽選アップ');
