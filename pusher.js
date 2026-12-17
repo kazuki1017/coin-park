@@ -181,9 +181,14 @@
     buildTower(deck[2], 9);
     const plat = coins.filter((c) => !c.deck);
     const towerBases = plat.filter((c) => c.y > FRONT_BASE + 70 && c.y < H - 140);
-    for (let k = 0; k < 5 && towerBases.length; k++) {
-      const base = towerBases.splice(Math.floor(Math.random() * towerBases.length), 1)[0];
-      buildTower(base, 6 + Math.floor(Math.random() * 5));
+    const picked = [];
+    for (let k = 0; k < 9 && towerBases.length; k++) {                  // 下の台に9本。左右に散らす
+      const want = R + ((k + 0.5) / 9) * (W - R * 2);
+      towerBases.sort((a, b) => Math.abs(a.x - want) - Math.abs(b.x - want));
+      const base = towerBases.shift();
+      if (picked.some((q) => Math.hypot(q.x - base.x, q.y - base.y) < R * 4.5)) { k--; if (!towerBases.length) break; continue; }
+      picked.push(base);
+      buildTower(base, 8 + Math.floor(Math.random() * 5));              // 高さ 8〜12 枚
     }
 
     // 小さな山：コインの上に、1〜3枚を重ねる
@@ -356,24 +361,26 @@
     }
   }
 
-  // コインタワー：投入口のまっすぐ下に、コインを n 枚、続けて落として積み上げる
+  // コインタワー：下の台の、狙った左右の位置に、コインを n 枚、上から降らせて垂直に積み上げる
+  // （板が届くすぐ先に立つ。そこにコインの山があれば、その上に積む）
   function tower(n = 10) {
-    const x = dropX;
+    const x = dropX, y = FRONT_BASE + 70;
     let top = -1;
     for (const o of coins) {
-      if (!o.deck || o.fall) continue;
-      const ox = o.x - x, oy = o.y - (R + 8);
+      if (o.deck || o.fall) continue;
+      const ox = o.x - x, oy = o.y - y;
       if (ox * ox + oy * oy < R * R * 1.44 && o.lv > top) top = o.lv;
     }
     for (let i = 0; i < n; i++) {
       const lv = top + 1 + i;
       if (lv > MAX_LV || coins.length >= coinCap) break;
-      const c = newCoin(x + (Math.random() - 0.5) * 2, R + 8, i % 5 === 4 ? 3 : 1);
-      c.deck = true;
+      const c = newCoin(x + (Math.random() - 0.5) * 2, y + (Math.random() - 0.5) * 2, i % 5 === 4 ? 10 : i % 5 === 2 ? 3 : 1);
+      c.deck = false;
       c.lv = lv;
-      c.hz = lv * LV_STEP + 14 + i * 12;                 // 下から順に、上から降ってくる
+      c.hz = lv * LV_STEP + 16 + i * 14;                 // 下から順に、上から降ってくる
       coins.push(c);
     }
+    burst(x, y, 12, ['#ffffff', '#7ff3ff', '#ff9ad8'], 110, 0.6);
   }
 
   function usePower(name) {
@@ -388,7 +395,7 @@
       say('🌧 コインシャワー！');
     } else if (name === 'tower') {
       tower(10);
-      say('🗼 コインタワー！ 投入口の下に10枚を積み上げます');
+      say('🗼 コインタワー！ 下の台の、狙った位置に10枚を積み上げます');
     } else {
       power[name] = Math.min(60, power[name] + p.dur);
       say(name === 'stroke' ? '🔧 ロングストローク！ プッシャーが長く動きます' : '🍀 ラッキータイム！ JPポケット拡大＆抽選アップ');
@@ -606,7 +613,7 @@
     }
     const sway = Math.min(1, Math.abs(plateV) / 40);
     updateSupport(deck, h, sway);
-    updateSupport(plat, h, sway);
+    updateSupport(plat, h, sway * 0.3);
 
     // 摩擦（面に対する滑りを減らす）→ 移動 → 回転
     const wDecay = (MU_FLOOR * G * h * (2 / 3)) / R;
