@@ -8,8 +8,8 @@
   const RATIO = D / (0.75 * H);                           // コインの楕円の縦横比
   const GUTTER_Y = H - 76;           // これより手前の左右は壁なし（OUTポケット）
   const FRONT_MIN = 64, FRONT_BASE = 170, PUSH_SPEED = 78; // px/s
-  const MAX_COINS = 130;
-  const DECK_GRIP = 0.6;             // 板が前へ出るとき、デッキのコインが運ばれる割合
+  const MAX_COINS = 180;
+  const DECK_GRIP = 1;               // 板の動きにデッキのコインがついていく割合（1 = 板に乗って往復）
   const POT_START = 100;
   const KEY = 'coinpark.pusher';
   const COMBO_WINDOW = 1.2;          // 秒。この間隔以内に落ち続けるとコンボ
@@ -88,16 +88,16 @@
 
   function initTable() {
     coins = []; incoming = [];
-    let tries = 0;
-    while (coins.length < 72 && tries++ < 8000) {
-      const x = R + Math.random() * (W - R * 2);
-      const u = 1 - Math.pow(Math.random(), 1.8);            // 手前（払い出し口に近い側）に多めに置く
-      const y = FRONT_BASE + R + 6 + u * (H - FRONT_BASE - R * 2 - 10);
-      if (coins.every((c) => Math.hypot(c.x - x, c.y - y) > R * 2 + 1)) coins.push(newCoin(x, y, randomValue()));
+    // 手前の台：払い出し口の側から、コインを詰めて並べる（板に押されたらすぐ流れ出す）
+    const pitch = R * 2 + 2, rowH = pitch * 0.87;
+    for (let row = 0, y = H - R - 6; y > FRONT_BASE + 24; row++, y -= rowH) {
+      for (let x = R + (row % 2 ? pitch / 2 : 0); x <= W - R; x += pitch) {
+        coins.push(newCoin(x + (Math.random() - 0.5) * 2, y + (Math.random() - 0.5) * 2, randomValue()));
+      }
     }
     // デッキの上にも、最初から少し載せておく
     const deck = [];
-    tries = 0;
+    let tries = 0;
     while (deck.length < 18 && tries++ < 2000) {
       const x = R + Math.random() * (W - R * 2);
       const y = R + Math.random() * (FRONT_MIN - R);
@@ -108,6 +108,28 @@
       }
     }
     coins = coins.concat(deck);
+    warmUp(20);
+  }
+
+  // 台を、少し遊んだ後の状態にしておく（見えないところで先に動かす。残高・成績・演出は元に戻す）
+  function warmUp(seconds) {
+    const before = Wallet.get();
+    simulating = true;
+    const dt = 1 / 60;
+    let acc = 0;
+    for (let t = 0; t < seconds; t += dt) {
+      acc += dt * 2;
+      while (acc >= 1) { acc -= 1; dropX = R + Math.random() * (W - R * 2); drop(true); }
+      update(dt);
+    }
+    simulating = false;
+    stats = { ins: 0, won: 0, jp: 0 };
+    pot = POT_START;
+    feverT = 0; combo = 0; comboT = 0; jpQueue = 0;
+    power = { stroke: 0, lucky: 0 };
+    popups = []; particles = [];
+    dropX = W / 2;
+    Wallet.add(before - Wallet.get());
   }
 
   function load() {
@@ -222,7 +244,7 @@
     }
     lastDrop = now;
     stats.ins++;
-    pot += 0.07;
+    pot += 0.05;
     renderPot();
     incoming.push({ x: dropX, t: 0, v: 1 });
     slotGlow = 0.25;
@@ -362,12 +384,14 @@
 
   /* ───── 物理 ───── */
   function collide(list) {
+    list.sort((p, q) => p.x - q.x);            // x 順に並べて、近いものだけを調べる（コインが多くても軽い）
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j];
         const dx = b.x - a.x;
-        if (dx > 2 * R || dx < -2 * R) continue;
+        if (dx > 2 * R + 4) break;
+        if (dx < -2 * R) continue;
         const dy = b.y - a.y;
         const d2 = dx * dx + dy * dy;
         if (d2 >= 4 * R * R) continue;
@@ -448,12 +472,18 @@
     const deck = [], plat = [];
     for (const c of coins) { if (!c.fall) (c.deck ? deck : plat).push(c); }
     const damp = Math.exp(-4 * h);
-    // デッキのコインは、板が前へ出るときだけ板に乗って運ばれる（少し滑る）。引っ込むときはその場に残る。
+    const dampPlat = Math.exp(-9 * h);   // 手前の台のコインは、板が離れたらすぐ止まる（惰性で前へ滑らない）
+    // デッキのコインは板に乗って、出るときは前へ、引っ込むときは同じだけ後ろへ運ばれる。
+    // 奥の壁で止まるので、往復するだけで前へ進み続けることはない。
     const carried = (front - front0) * DECK_GRIP;
-    if (carried > 0) for (const c of deck) c.y += carried;
-    for (const c of deck.concat(plat)) {
+    if (carried !== 0) for (const c of deck) c.y += carried;
+    for (const c of deck) {
       c.x += c.vx * h; c.y += c.vy * h;
       c.vx *= damp; c.vy *= damp;
+    }
+    for (const c of plat) {
+      c.x += c.vx * h; c.y += c.vy * h;
+      c.vx *= dampPlat; c.vy *= dampPlat;
     }
     for (let it = 0; it < 3; it++) {
       collide(deck);
@@ -1052,6 +1082,7 @@
     run(seconds);
     const res = {
       inserted: stats.ins - s0.ins, won: stats.won - s0.won, jackpots: stats.jp - s0.jp, pile: coins.length,
+      deck: coins.filter((c) => c.deck && !c.fall).length,
     };
     res.rtp = +(res.won / Math.max(1, res.inserted)).toFixed(3);
     res.dbg = { ...dbg };
