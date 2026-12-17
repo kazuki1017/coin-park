@@ -9,8 +9,14 @@
   const GUTTER_Y = H - 76;           // これより手前の左右は壁なし（OUTポケット）
   const FRONT_MIN = 64, FRONT_BASE = 170, PUSH_SPEED = 78; // px/s
   const MAX_COINS = 240;
-  const OVERLAP_K = 0.84;            // コイン同士が近づける限界（2R に対する割合）。これより近いと押し返す
-  const DECK_GRIP = 1;               // 板の動きにデッキのコインがついていく割合（1 = 板に乗って往復）
+  // 物理の定数（長さの単位は 0.1cm。コインの直径は 28 = 2.8cm、重力は 981cm/s²）
+  const G = 9810;                    // 重力
+  const MU_FLOOR = 0.30;             // コインと台の摩擦
+  const MU_PLATE = 0.38;             // コインと板の摩擦
+  const MU_COIN = 0.25;              // コイン同士の摩擦
+  const E_COIN = 0.2;                // コイン同士の反発
+  const LV_STEP = 4.5, MAX_LV = 2;   // 積み重なりの1段の高さ（コインの厚み）と、最大の段数
+  const PUSH_PERIOD = 2.7;           // 板が1往復する秒数
   const POT_START = 100;
   const KEY = 'coinpark.pusher';
   const COMBO_WINDOW = 1.2;          // 秒。この間隔以内に落ち続けるとコンボ
@@ -50,7 +56,7 @@
     { id: 'seven', w: 0.5, sym: '7️⃣', prize: 'pot', fever: 15 },
   ];
 
-  let front = FRONT_MIN, dir = 1, clock = 0;
+  let front = FRONT_MIN, dir = 1, phase = 0, fmCur = FRONT_BASE, clock = 0;
   let coins = [], incoming = [], popups = [], particles = [];
   let dropX = W / 2;
   let auto = false, autoT = 0;
@@ -61,7 +67,7 @@
   let combo = 0, comboT = 0, comboPop = 0, slotGlow = 0;
   let jpQueue = 0, spinning = false, simulating = false;
   let raf = 0, last = 0, holdTimer = 0, lastDrop = 0, bigTimer = 0;
-  const dbg = { slot: 0, entries: 0, outs: 0, fever: 0, combo: 0 };
+  const dbg = { slot: 0, entries: 0, outs: 0, fever: 0, combo: 0, climbs: 0 };
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const sAt = (y) => 0.6 + 0.3 * (y / H);                 // 横方向の拡大率（奥0.6 → 手前0.9）
@@ -106,7 +112,11 @@
     const saved = store.get('coinpark.view', 'angle');
     setView(view3d.views.some((v) => v.id === saved) ? saved : 'angle');
   }
-  const newCoin = (x, y, v) => ({ x, y, vx: 0, vy: 0, v, pop: 0, fall: 0, kind: '', dx: 0, deck: false, z: 0 });
+  let coinSeq = 0;
+  const newCoin = (x, y, v) => ({
+    id: ++coinSeq, x, y, vx: 0, vy: 0, v, pop: 0, fall: 0, kind: '', dx: 0, deck: false, z: 0,
+    lv: 0, hz: 0, vz: 0, sp: Math.random() * 6.283, w: 0, cd: 0,       // 積み重なりの段・高さ・向き・回転の速さ
+  });
   const sfx = (name, arg) => { if (!simulating) Sfx[name](arg); };
   const buzz = (p) => { if (!simulating) Haptics.buzz(p); };
   const prog = (ev, n = 1) => { if (!simulating) Progress.event(ev, n); };
@@ -127,7 +137,7 @@
   function initTable() {
     coins = []; incoming = [];
     // 手前の台：払い出し口の側から、コインを詰めて並べる（板に押されたらすぐ流れ出す）
-    const pitch = R * 2 * 0.9, rowH = pitch * 0.87;
+    const pitch = R * 2 + 1, rowH = pitch * 0.87;
     for (let row = 0, y = H - R - 6; y > FRONT_BASE + 24; row++, y -= rowH) {
       for (let x = R + (row % 2 ? pitch / 2 : 0); x <= W - R; x += pitch) {
         coins.push(newCoin(x + (Math.random() - 0.5) * 2, y + (Math.random() - 0.5) * 2, randomValue()));
@@ -174,11 +184,13 @@
     const s = store.get(KEY, null);
     if (!s || !Array.isArray(s.coins)) return false;
     const list = s.coins
-      .filter((a) => Array.isArray(a) && (a.length === 3 || a.length === 4) && a.slice(0, 3).every(Number.isFinite))
+      .filter((a) => Array.isArray(a) && a.length >= 3 && a.length <= 5 && a.slice(0, 3).every(Number.isFinite))
       .slice(0, MAX_COINS)
-      .map(([x, y, v, d]) => {
+      .map(([x, y, v, d, l]) => {
         const c = newCoin(clamp(x, R, W - R), d === 1 ? clamp(y, R, H - R) : clamp(y, FRONT_MIN + R, H - R), [1, 3, 10].includes(v) ? v : 1);
         c.deck = d === 1;
+        c.lv = Math.max(0, Math.min(MAX_LV, (l | 0) || 0));
+        c.hz = c.lv * LV_STEP;
         return c;
       });
     if (list.length < 10) return false;
@@ -191,7 +203,7 @@
   function save() {
     if (simulating) return;
     const r1 = (n) => Math.round(n * 10) / 10;
-    const onTable = coins.filter((c) => !c.fall).map((c) => [r1(c.x), r1(c.y), c.v, c.deck ? 1 : 0]);
+    const onTable = coins.filter((c) => !c.fall).map((c) => [r1(c.x), r1(c.y), c.v, c.deck ? 1 : 0, c.lv | 0]);
     const pending = incoming.map((g) => [r1(g.x), R + 8, g.v, 1]);
     store.set(KEY, { coins: onTable.concat(pending), pot: r1(pot), stats });
   }
@@ -420,32 +432,169 @@
     renderStats();
   }
 
-  /* ───── 物理 ───── */
-  function collide(list) {
+  /* ───── 物理（実際のコインに近づけた 2D＋高さの計算） ─────
+   * ・滑り摩擦（クーロン摩擦）：滑っているコインは一定の力で減速して止まる。粘りのような減速ではない。
+   * ・コイン同士：反発は小さく、接点の摩擦でコインが回転する。
+   * ・板（プッシャー）：クランクのように滑らかに往復。板の上のコインは、摩擦で運ばれる。
+   * ・積み重なり：押し合いで逃げ場がなくなると、コインが隣のコインに乗り上げる。
+   *   支えを失った（中心が下のコインから外れた）コインは、滑り落ちる。
+   */
+  function collide(list, jam) {
     list.sort((p, q) => p.x - q.x);            // x 順に並べて、近いものだけを調べる（コインが多くても軽い）
-    const minD = 2 * R * OVERLAP_K;            // 少し重なる（上に乗り上げる）ところまで近づける
+    const minD = 2 * R;
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j];
         const dx = b.x - a.x;
-        if (dx > minD + 4) break;
+        if (dx > minD + 2) break;
         if (dx < -minD) continue;
         const dy = b.y - a.y;
         const d2 = dx * dx + dy * dy;
         if (d2 >= minD * minD) continue;
         const d = Math.sqrt(d2) || 0.001;
         const nx = dx / d, ny = dy / d;
-        const half = (minD - d) / 2;
-        a.x -= nx * half; a.y -= ny * half;
-        b.x += nx * half; b.y += ny * half;
-        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-        if (rv < 0) {
-          const imp = -rv * 0.6;
-          a.vx -= imp * nx; a.vy -= imp * ny;
-          b.vx += imp * nx; b.vy += imp * ny;
+        const pen = minD - d;
+        if (jam && pen > 2.2) jam.push(a, b, nx, ny);      // 何度解いても離れられない＝押し合いで詰まっている
+        // 押す力は前（手前の台の側）へ伝わりやすい：後ろのコインは動かされにくく、前のコインが押し出される
+        const fa = ny > 0.35 ? 0.25 : ny < -0.35 ? 0.75 : 0.5;
+        a.x -= nx * pen * fa; a.y -= ny * pen * fa;
+        b.x += nx * pen * (1 - fa); b.y += ny * pen * (1 - fa);
+
+        const rvn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+        if (rvn < 0) {
+          const jn = -(1 + E_COIN) * rvn / 2;                 // 法線方向の力積（反発つき）
+          a.vx -= jn * nx; a.vy -= jn * ny;
+          b.vx += jn * nx; b.vy += jn * ny;
+          const tx = -ny, ty = nx;                             // 接線方向：摩擦と回転
+          const vt = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty - R * (a.w + b.w);
+          const lim = MU_COIN * jn;
+          const jt = clamp(-vt / 6, -lim, lim);
+          a.vx -= jt * tx; a.vy -= jt * ty;
+          b.vx += jt * tx; b.vy += jt * ty;
+          a.w -= 2 * jt / R; b.w -= 2 * jt / R;
         }
       }
+    }
+  }
+
+  // 滑っているコインを、面との相対速度が 0 になるまで一定の力で減速させる
+  function friction(c, svx, svy, mu, h) {
+    const rx = c.vx - svx, ry = c.vy - svy;
+    const sp = Math.hypot(rx, ry);
+    if (sp < 1e-6) return;
+    const d = Math.min(sp, mu * G * h);
+    c.vx -= (rx / sp) * d;
+    c.vy -= (ry / sp) * d;
+  }
+
+  // 積み重なり：支えのあるコインは下のコインの速度に引かれ、支えを失ったコインは1段落ちる
+  function updateSupport(layer, h) {
+    const lows = [[], [], []];
+    for (const c of layer) lows[c.lv].push(c);
+    for (let lv = 1; lv <= MAX_LV; lv++) {
+      for (const c of lows[lv]) {
+        let n = 0, sx = 0, sy = 0, vx = 0, vy = 0;
+        for (const j of lows[lv - 1]) {
+          const dx = j.x - c.x;
+          if (dx > R * 1.25 || dx < -R * 1.25) continue;
+          const dy = j.y - c.y;
+          if (dx * dx + dy * dy > R * R * 1.5625) continue;      // 中心が下のコインの上に乗っている
+          n++; sx += dx; sy += dy; vx += j.vx; vy += j.vy;
+        }
+        if (n === 0) { c.lv--; c.cd = 0.3; c.hasSup = false; continue; }      // 支えを失って落ちる
+        c.hasSup = true;
+        c.supVx = vx / n; c.supVy = vy / n;
+        const dist = Math.hypot(sx / n, sy / n);
+        if (dist > R * 0.7) {                                     // 端に乗っていると、外へ滑り落ちる
+          const a = G * 0.1 * (dist / R - 0.7);
+          c.vx -= (sx / n / dist) * a * h;
+          c.vy -= (sy / n / dist) * a * h;
+        }
+      }
+    }
+  }
+
+  function step(h) {
+    // 板：クランクのようになめらかに往復（端で急に反転しない）
+    const fm = frontMax();
+    fmCur += clamp(fm - fmCur, -90 * h, 90 * h);
+    phase += (2 * Math.PI / PUSH_PERIOD) * h;
+    const front0 = front;
+    front = FRONT_MIN + (fmCur - FRONT_MIN) * 0.5 * (1 - Math.cos(phase));
+    const plateV = (front - front0) / h;
+    dir = plateV >= 0 ? 1 : -1;
+    const pushV = Math.max(0, plateV);
+
+    const deck = [], plat = [];
+    for (const c of coins) {
+      if (c.fall) continue;
+      (c.deck ? deck : plat).push(c);
+      if (c.cd > 0) c.cd -= h;
+    }
+    updateSupport(deck, h);
+    updateSupport(plat, h);
+
+    // 摩擦（面に対する滑りを減らす）→ 移動 → 回転
+    const wDecay = (MU_FLOOR * G * h * (2 / 3)) / R;
+    for (const c of deck.concat(plat)) {
+      const onCoin = c.lv > 0 && c.hasSup;
+      let svx = 0, svy = 0, mu = MU_FLOOR;
+      if (onCoin) { svx = c.supVx; svy = c.supVy; mu = MU_COIN; }
+      else if (c.deck) { svy = plateV; mu = MU_PLATE; }          // 板の上：板の速さに引かれる
+      friction(c, svx, svy, mu, h);
+      c.x += c.vx * h; c.y += c.vy * h;
+      if (c.w !== 0) { c.w -= Math.sign(c.w) * Math.min(Math.abs(c.w), wDecay); c.sp += c.w * h; }
+      if (c.vx > 420) c.vx = 420; else if (c.vx < -420) c.vx = -420;
+      if (c.vy > 420) c.vy = 420; else if (c.vy < -420) c.vy = -420;
+    }
+
+    const jam = [];
+    for (let it = 0; it < 4; it++) {
+      for (const layer of [deck, plat]) {
+        const groups = [[], [], []];                   // 同じ段のコイン同士だけがぶつかる
+        for (const c of layer) groups[c.lv].push(c);
+        for (const g of groups) if (g.length > 1) collide(g, it === 3 ? jam : null);
+      }
+      for (const c of deck) {                          // デッキの上：左右と奥は壁
+        if (c.x < R) { c.x = R; c.vx = Math.abs(c.vx) * 0.3; }
+        else if (c.x > W - R) { c.x = W - R; c.vx = -Math.abs(c.vx) * 0.3; }
+        if (c.y < R) { c.y = R; c.vy = Math.abs(c.vy) * 0.3; }
+      }
+      for (const c of plat) {
+        if (c.y < GUTTER_Y) {
+          if (c.x < R) { c.x = R; c.vx = Math.abs(c.vx) * 0.3; }
+          else if (c.x > W - R) { c.x = W - R; c.vx = -Math.abs(c.vx) * 0.3; }
+        }
+        if (c.y - R < front) { c.y = front + R; if (c.vy < pushV) c.vy = pushV; }
+      }
+    }
+
+    // 詰まって逃げ場のないコインは、隣のコインに乗り上げる
+    for (let k = 0; k < jam.length; k += 4) {
+      const a = jam[k], b = jam[k + 1], nx = jam[k + 2], ny = jam[k + 3];
+      if (a.lv !== b.lv) continue;
+      const sa = a.vx * nx + a.vy * ny, sb = -(b.vx * nx + b.vy * ny);   // 相手に向かう勢い
+      const climber = sa > sb || (sa === sb && a.id > b.id) ? a : b;
+      if (climber.lv < MAX_LV && climber.cd <= 0) {
+        const other = climber === a ? b : a;                  // 相手の上へ体を寄せる（中心が相手の上に来るまで）
+        const ddx = other.x - climber.x, ddy = other.y - climber.y;
+        const dd = Math.hypot(ddx, ddy) || 0.001;
+        if (dd > R * 1.05) { climber.x += (ddx / dd) * (dd - R * 1.05); climber.y += (ddy / dd) * (dd - R * 1.05); }
+        climber.lv++; climber.cd = 0.35; dbg.climbs++;
+      }
+    }
+
+    // デッキの前縁を越えたコインは、下の台へ落ちる
+    for (const c of deck) {
+      if (c.y > front) {
+        c.deck = false; c.z = ZD + c.hz; c.vz = 0; c.hz = 0; c.lv = 0;
+        c.y = front + R; c.vy = Math.max(c.vy, 30);
+      }
+    }
+    for (const c of plat) {
+      if (c.y > H) settle(c);
+      else if (c.y >= GUTTER_Y && (c.x < 3 || c.x > W - 3)) lose(c);
     }
   }
 
@@ -500,57 +649,6 @@
     popups.push({ x: clamp(c.x, 20, W - 20), y: H - 6, text: 'OUT', t: 0, color: '#ff8a9a' });
   }
 
-  function step(h) {
-    const fm = frontMax();
-    const front0 = front;
-    front += dir * PUSH_SPEED * h;
-    if (front >= fm) { front = fm; dir = -1; }
-    else if (front <= FRONT_MIN) { front = FRONT_MIN; dir = 1; }
-    const pusherV = dir > 0 ? PUSH_SPEED : 0;
-
-    const deck = [], plat = [];
-    for (const c of coins) { if (!c.fall) (c.deck ? deck : plat).push(c); }
-    const damp = Math.exp(-4 * h);
-    const dampPlat = Math.exp(-9 * h);   // 手前の台のコインは、板が離れたらすぐ止まる（惰性で前へ滑らない）
-    // デッキのコインは板に乗って、出るときは前へ、引っ込むときは同じだけ後ろへ運ばれる。
-    // 奥の壁で止まるので、往復するだけで前へ進み続けることはない。
-    const carried = (front - front0) * DECK_GRIP;
-    if (carried !== 0) for (const c of deck) c.y += carried;
-    for (const c of deck) {
-      c.x += c.vx * h; c.y += c.vy * h;
-      c.vx *= damp; c.vy *= damp;
-    }
-    for (const c of plat) {
-      c.x += c.vx * h; c.y += c.vy * h;
-      c.vx *= dampPlat; c.vy *= dampPlat;
-    }
-    for (let it = 0; it < 3; it++) {
-      collide(deck);
-      collide(plat);
-      for (const c of deck) {              // デッキの上：左右と奥は壁
-        if (c.x < R) { c.x = R; c.vx = Math.abs(c.vx) * 0.3; }
-        else if (c.x > W - R) { c.x = W - R; c.vx = -Math.abs(c.vx) * 0.3; }
-        if (c.y < R) { c.y = R; c.vy = Math.abs(c.vy) * 0.3; }
-      }
-      for (const c of plat) {
-        if (c.y < GUTTER_Y) {
-          if (c.x < R) { c.x = R; c.vx = Math.abs(c.vx) * 0.3; }
-          else if (c.x > W - R) { c.x = W - R; c.vx = -Math.abs(c.vx) * 0.3; }
-        }
-        if (c.y - R < front) { c.y = front + R; if (c.vy < pusherV) c.vy = pusherV; }
-      }
-    }
-
-    // デッキの前縁を越えたコインは、下の台へ落ちる
-    for (const c of deck) {
-      if (c.y > front) { c.deck = false; c.z = ZD; c.vz = 0; c.y = front + R; c.vy = Math.max(c.vy, 30); }
-    }
-    for (const c of plat) {
-      if (c.y > H) settle(c);
-      else if (c.y >= GUTTER_Y && (c.x < 3 || c.x > W - 3)) lose(c);
-    }
-  }
-
   function update(dt) {
     clock += dt;
     step(dt / 2);
@@ -569,6 +667,13 @@
 
     for (const c of coins) {
       if (c.pop > 0) c.pop = Math.max(0, c.pop - dt);
+      const tgtHz = c.lv * LV_STEP;                                   // 乗り上げは上へ、落ちるときは重力で下へ
+      if (c.hz < tgtHz) c.hz = Math.min(tgtHz, c.hz + 150 * dt);
+      else if (c.hz > tgtHz) {
+        c.vz = (c.vz || 0) + 700 * dt;
+        c.hz = Math.max(tgtHz, c.hz - c.vz * dt);
+        if (c.hz === tgtHz) c.vz = 0;
+      }
       if (c.z > 0) {
         c.vz = (c.vz || 0) + 700 * dt;
         c.z = Math.max(0, c.z - c.vz * dt);
@@ -1129,7 +1234,7 @@
 
   /* ───── 調整用：画面なしで高速シミュレーション ───── */
   function sim(seconds, rate, warmup = 0, opts = {}) {
-    const snap = JSON.stringify({ coins, incoming, front, dir, pot, stats, feverT, power, combo, comboT });
+    const snap = JSON.stringify({ coins, incoming, front, dir, phase, fmCur, pot, stats, feverT, power, combo, comboT });
     const before = Wallet.get();
     const wasAuto = auto;
     auto = false;
@@ -1152,11 +1257,12 @@
     const res = {
       inserted: stats.ins - s0.ins, won: stats.won - s0.won, jackpots: stats.jp - s0.jp, pile: coins.length,
       deck: coins.filter((c) => c.deck && !c.fall).length,
+      lv1: coins.filter((c) => c.lv === 1).length, lv2: coins.filter((c) => c.lv === 2).length,
     };
     res.rtp = +(res.won / Math.max(1, res.inserted)).toFixed(3);
     res.dbg = { ...dbg };
     const s = JSON.parse(snap);
-    coins = s.coins; incoming = s.incoming; front = s.front; dir = s.dir;
+    coins = s.coins; incoming = s.incoming; front = s.front; dir = s.dir; phase = s.phase; fmCur = s.fmCur;
     pot = s.pot; stats = s.stats; feverT = s.feverT; power = s.power; combo = s.combo; comboT = s.comboT;
     popups = []; particles = [];
     simulating = false;

@@ -512,48 +512,49 @@ const Pusher3D = (() => {
 
       // コイン
       for (const v of [1, 3, 10]) K[v].n = 0;
-      // コインの重なり：先に置かれたコインの上に、後から来た（重なっている）コインが乗り上げる
+      // コインの積み重なり：物理が決めた段（lv）と高さ（hz）で置く。乗り上げたコインは、下のコインの方へ傾ける
       const grid = new Map();
-      const cell = (x, z) => Math.floor(x / 30) * 4096 + Math.floor((z + 60) / 30);
       for (const c of s.coins) {
         if (c.ry === undefined) { c.ry = Math.random() * Math.PI * 2; c.tx = (Math.random() - 0.5) * 0.05; c.tz = (Math.random() - 0.5) * 0.05; }
+        if (c.fall) continue;
+        const key = (Math.floor((c.x - W / 2) / 30) * 4096 + Math.floor((c.y + 60) / 30)) + (c.deck ? 1e7 : 0) + (c.lv || 0) * 2e7;
+        let list = grid.get(key);
+        if (!list) { list = []; grid.set(key, list); }
+        list.push({ x: c.x - W / 2, z: c.y });
+      }
+      for (const c of s.coins) {
         const k = c.v === 10 ? 10 : c.v === 3 ? 3 : 1;
-        const th = K[k].th;
         const px = c.x - W / 2;
+        const yaw = c.sp !== undefined ? c.sp : c.ry;
         if (c.fall) {
           const p = Math.min(1, c.fall / 0.45);
-          put(k, px, -p * 34 + 0.2, c.y, c.ry, 1 - p * 0.4, c.tx, c.tz);
+          put(k, px, -p * 34 + 0.2, c.y, yaw, 1 - p * 0.4, c.tx, c.tz);
           continue;
         }
         const base = c.deck ? ZD + 0.3 : (c.z || 0) + 0.3;
-        const layer = c.deck ? 1 : 0;
-        let hb = 0, sup = null, supD = 0;
-        const cx = Math.floor(px / 30), cz = Math.floor((c.y + 60) / 30);
-        for (let gx = cx - 1; gx <= cx + 1; gx++) {
-          for (let gz = cz - 1; gz <= cz + 1; gz++) {
-            const list = grid.get(gx * 4096 + gz + layer * 1e7);
-            if (!list) continue;
-            for (const j of list) {
-              const d = Math.hypot(j.x - px, j.z - c.y);
-              if (d < 2 * R * 0.96) {
-                const top = j.h + j.th * 0.85;
-                if (top > hb) { hb = top; sup = j; supD = d; }
+        const hz = c.hz || 0;
+        if (hz > 0.5) {
+          // 乗っているコイン（1つ下の段）のうち、いちばん近いものを探して、そちら側を持ち上げる
+          let sup = null, supD = 1e9;
+          const low = (c.lv || 1) - 1;
+          const cx = Math.floor(px / 30), cz = Math.floor((c.y + 60) / 30);
+          for (let gx = cx - 1; gx <= cx + 1; gx++) {
+            for (let gz = cz - 1; gz <= cz + 1; gz++) {
+              const list = grid.get(gx * 4096 + gz + (c.deck ? 1e7 : 0) + low * 2e7);
+              if (!list) continue;
+              for (const j of list) {
+                const d = Math.hypot(j.x - px, j.z - c.y);
+                if (d < supD) { supD = d; sup = j; }
               }
             }
           }
+          if (sup && supD < 2 * R) {
+            const theta = Math.min(0.26, (supD / (2 * R)) * 0.34);
+            putTilt(k, px, base + hz, c.y, yaw, sup.x - px || 0.001, sup.z - c.y, theta);
+            continue;
+          }
         }
-        hb = Math.min(hb, 3 * 4.5);
-        const key = cell(px, c.y) + layer * 1e7;
-        let list = grid.get(key);
-        if (!list) { list = []; grid.set(key, list); }
-        list.push({ x: px, z: c.y, h: hb, th });
-        if (sup && hb > 0) {
-          const dx = sup.x - px, dz = sup.z - c.y;
-          const theta = Math.min(0.26, (1 - supD / (2 * R)) * 1.7);
-          putTilt(k, px, base + hb, c.y, c.ry, dx || 0.001, dz, theta);
-        } else {
-          put(k, px, base + (c.ry % 1) * 0.5, c.y, c.ry, 1, c.tx, c.tz);
-        }
+        put(k, px, base + hz + (c.ry % 1) * 0.5, c.y, yaw, 1, c.tx, c.tz);
       }
       for (const g of s.incoming) {
         if (g.t < 0) continue;
