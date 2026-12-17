@@ -35,11 +35,20 @@ const Pusher3D = (() => {
     scene.background = new THREE.Color(0x081247);
 
     // カメラの位置は、ここだけ変えれば調整できる
-    const CAM = { fov: 44, pos: [0, 360, 780], look: [0, 40, 190] };
-    const camera = new THREE.PerspectiveCamera(CAM.fov, SW / SH, 20, 4000);
-    camera.position.set(...CAM.pos);
-    camera.lookAt(...CAM.look);
+    // 視点のプリセット。pos=カメラの位置 / look=見る先 / sway=ゆらぎの強さ
+    const VIEWS = {
+      angle: { label: '斜め', fov: 44, pos: [0, 360, 780], look: [0, 40, 190], sway: 1 },
+      top: { label: '真上', fov: 44, pos: [0, 740, 238], look: [0, 0, 208], sway: 0.15 },
+      front: { label: '手前', fov: 52, pos: [0, 150, 640], look: [0, 22, 170], sway: 1 },
+      side: { label: '横', fov: 44, pos: [-560, 280, 250], look: [0, 10, 200], sway: 0.5 },
+    };
+    let viewName = 'angle';
+    const cur = { fov: VIEWS.angle.fov, pos: [...VIEWS.angle.pos], look: [...VIEWS.angle.look], sway: 1 };
+    const camera = new THREE.PerspectiveCamera(cur.fov, SW / SH, 20, 4000);
+    camera.position.set(...cur.pos);
+    camera.lookAt(...cur.look);
     camera.updateMatrixWorld();
+    let lastT = 0;
 
     /* ───── テクスチャ（すべて canvas で生成。画像ファイルは使わない） ───── */
     const mkCanvas = (w, h) => {
@@ -386,6 +395,21 @@ const Pusher3D = (() => {
     }
     const dummy = new THREE.Object3D();
 
+    // 傾けて置く（重なって乗り上げたコイン用）。tilt は水平の向き (dx, dz) へ θ だけ持ち上げる
+    const qYaw = new THREE.Quaternion(), qTilt = new THREE.Quaternion(), upY = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3();
+    function putTilt(v, x, y, z, ry, dx, dz, theta) {
+      const k = K[v === 10 ? 10 : v === 3 ? 3 : 1];
+      if (k.n >= CAP) return;
+      qYaw.setFromAxisAngle(upY, ry);
+      axis.set(-dz, 0, dx).normalize();
+      qTilt.setFromAxisAngle(axis, theta);
+      dummy.position.set(x, y + k.th / 2, z);
+      dummy.quaternion.copy(qTilt).multiply(qYaw);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      k.mesh.setMatrixAt(k.n++, dummy.matrix);
+    }
+
     function put(v, x, y, z, ry, scale = 1, tx = 0, tz = 0) {
       const k = K[v === 10 ? 10 : v === 3 ? 3 : 1];
       if (k.n >= CAP) return;
@@ -424,11 +448,25 @@ const Pusher3D = (() => {
       const t = s.clock;
       parallax += (parallaxTarget - parallax) * 0.06;
       const sh = s.shake > 0 ? s.shake * 14 : 0;
+
+      // 視点の切り替えは、なめらかに動かす
+      const dtv = Math.min(0.1, Math.max(0.001, t - lastT));
+      lastT = t;
+      const kv = 1 - Math.exp(-dtv * 5.5);
+      const tgt = VIEWS[viewName];
+      for (let i = 0; i < 3; i++) {
+        cur.pos[i] += (tgt.pos[i] - cur.pos[i]) * kv;
+        cur.look[i] += (tgt.look[i] - cur.look[i]) * kv;
+      }
+      cur.sway += (tgt.sway - cur.sway) * kv;
+      cur.fov += (tgt.fov - cur.fov) * kv;
+      if (Math.abs(camera.fov - cur.fov) > 0.005) { camera.fov = cur.fov; camera.updateProjectionMatrix(); }
+
       camera.position.set(
-        CAM.pos[0] + Math.sin(t * 0.45) * 9 + parallax * 34 + (sh ? (Math.random() - 0.5) * sh : 0),
-        CAM.pos[1] + Math.sin(t * 0.33) * 4 + (sh ? (Math.random() - 0.5) * sh : 0),
-        CAM.pos[2]);
-      camera.lookAt(CAM.look[0] + parallax * 10, CAM.look[1], CAM.look[2]);
+        cur.pos[0] + (Math.sin(t * 0.45) * 9 + parallax * 34) * cur.sway + (sh ? (Math.random() - 0.5) * sh : 0),
+        cur.pos[1] + Math.sin(t * 0.33) * 4 * cur.sway + (sh ? (Math.random() - 0.5) * sh : 0),
+        cur.pos[2]);
+      camera.lookAt(cur.look[0] + parallax * 10 * cur.sway, cur.look[1], cur.look[2]);
       camera.updateMatrixWorld();
 
       // デッキ
@@ -474,6 +512,9 @@ const Pusher3D = (() => {
 
       // コイン
       for (const v of [1, 3, 10]) K[v].n = 0;
+      // コインの重なり：先に置かれたコインの上に、後から来た（重なっている）コインが乗り上げる
+      const grid = new Map();
+      const cell = (x, z) => Math.floor(x / 30) * 4096 + Math.floor((z + 60) / 30);
       for (const c of s.coins) {
         if (c.ry === undefined) { c.ry = Math.random() * Math.PI * 2; c.tx = (Math.random() - 0.5) * 0.05; c.tz = (Math.random() - 0.5) * 0.05; }
         const k = c.v === 10 ? 10 : c.v === 3 ? 3 : 1;
@@ -482,10 +523,36 @@ const Pusher3D = (() => {
         if (c.fall) {
           const p = Math.min(1, c.fall / 0.45);
           put(k, px, -p * 34 + 0.2, c.y, c.ry, 1 - p * 0.4, c.tx, c.tz);
-        } else if (c.deck) {
-          put(k, px, ZD + 0.3, c.y, c.ry, 1, c.tx, c.tz);
+          continue;
+        }
+        const base = c.deck ? ZD + 0.3 : (c.z || 0) + 0.3;
+        const layer = c.deck ? 1 : 0;
+        let hb = 0, sup = null, supD = 0;
+        const cx = Math.floor(px / 30), cz = Math.floor((c.y + 60) / 30);
+        for (let gx = cx - 1; gx <= cx + 1; gx++) {
+          for (let gz = cz - 1; gz <= cz + 1; gz++) {
+            const list = grid.get(gx * 4096 + gz + layer * 1e7);
+            if (!list) continue;
+            for (const j of list) {
+              const d = Math.hypot(j.x - px, j.z - c.y);
+              if (d < 2 * R * 0.96) {
+                const top = j.h + j.th * 0.85;
+                if (top > hb) { hb = top; sup = j; supD = d; }
+              }
+            }
+          }
+        }
+        hb = Math.min(hb, 3 * 4.5);
+        const key = cell(px, c.y) + layer * 1e7;
+        let list = grid.get(key);
+        if (!list) { list = []; grid.set(key, list); }
+        list.push({ x: px, z: c.y, h: hb, th });
+        if (sup && hb > 0) {
+          const dx = sup.x - px, dz = sup.z - c.y;
+          const theta = Math.min(0.26, (1 - supD / (2 * R)) * 1.7);
+          putTilt(k, px, base + hb, c.y, c.ry, dx || 0.001, dz, theta);
         } else {
-          put(k, px, (c.z || 0) + 0.3 + (c.ry % 1) * 0.5, c.y, c.ry, 1, c.tx, c.tz);
+          put(k, px, base + (c.ry % 1) * 0.5, c.y, c.ry, 1, c.tx, c.tz);
         }
       }
       for (const g of s.incoming) {
@@ -505,6 +572,13 @@ const Pusher3D = (() => {
     return {
       render, project, pick,
       setPointer(nx) { parallaxTarget = Math.max(-1, Math.min(1, nx)); },
+      views: Object.keys(VIEWS).map((id) => ({ id, label: VIEWS[id].label })),
+      setView(name) {
+        if (!Object.prototype.hasOwnProperty.call(VIEWS, name)) return false;
+        viewName = name;
+        return true;
+      },
+      get view() { return viewName; },
       get lost() { return lost; },
     };
   }
