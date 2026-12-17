@@ -115,7 +115,7 @@
     } else if (p.kind === 'fever') {
       Games.pusher.startFever(12);
       needPusher = true;
-      resultEl.textContent = '🔥 FEVER 12秒！ 閉じるとプッシャーに戻ります';
+      resultEl.textContent = '🔥 FEVER 12秒（獲得2倍）！ 閉じるとプッシャーに戻ります';
     } else if (p.kind === 'shower') {
       Games.pusher.shower(12);
       needPusher = true;

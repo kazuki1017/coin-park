@@ -59,7 +59,7 @@
   let combo = 0, comboT = 0, comboPop = 0, slotGlow = 0;
   let jpQueue = 0, spinning = false, simulating = false;
   let raf = 0, last = 0, holdTimer = 0, lastDrop = 0, bigTimer = 0;
-  const dbg = { slot: 0, entries: 0, outs: 0, fever: 0, feverCoins: 0, combo: 0 };
+  const dbg = { slot: 0, entries: 0, outs: 0, fever: 0, combo: 0 };
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const sAt = (y) => 0.6 + 0.3 * (y / H);                 // 横方向の拡大率（奥0.6 → 手前0.9）
@@ -226,11 +226,6 @@
     renderPot();
     incoming.push({ x: dropX, t: 0, v: 1 });
     slotGlow = 0.25;
-    // たまに上から追加のボーナスコインが降ってくる
-    if (Math.random() < 0.01) {
-      incoming.push({ x: R + Math.random() * (W - R * 2), t: -0.15, v: Math.random() < 0.2 ? 10 : 3, bonus: true });
-      say('✨ ボーナスコインが降ってきた！');
-    }
     sfx('drop');
     prog('drop');
     xp(1);
@@ -240,7 +235,8 @@
   function shower(n = 10) {
     for (let i = 0; i < n; i++) {
       if (coins.length + incoming.length >= MAX_COINS) break;
-      incoming.push({ x: R + Math.random() * (W - R * 2), t: -i * 0.18, v: 1 });
+      // 投入口から出て、上の台の上へ散らばる
+      incoming.push({ x: clamp(dropX + (Math.random() - 0.5) * 140, R, W - R), sx: dropX, t: -i * 0.18, v: 1 });
     }
   }
 
@@ -342,7 +338,7 @@
       if (o.id === 'none') {
         setJp('ハズレ… 次のチャンスへ');
       } else {
-        setJp(`${o.sym}${o.sym}${o.sym}  +${prize.toLocaleString('ja-JP')} コイン！` + (o.fever ? `  FEVER ${o.fever}秒！` : ''), 'hit');
+        setJp(`${o.sym}${o.sym}${o.sym}  +${prize.toLocaleString('ja-JP')} コイン！` + (o.fever ? `  FEVER ${o.fever}秒（獲得2倍）！` : ''), 'hit');
         if (o.id === 'seven') {
           Sfx.jackpot();
           bigWin('JACKPOT!', `+${prize.toLocaleString('ja-JP')} コイン`);
@@ -394,12 +390,13 @@
     const inJp = c.x >= jpX0() && c.x <= jpX1();
     c.fall = 0.001;
     c.kind = inJp ? 'jp' : 'pay';
-    Wallet.add(c.v);
-    stats.won += c.v;
-    popups.push({ x: c.x, y: H + 22, text: `+${c.v}`, t: 0, color: '#f5c242' });
+    const val = feverT > 0 ? c.v * 2 : c.v;      // FEVER 中は獲得コイン2倍
+    Wallet.add(val);
+    stats.won += val;
+    popups.push({ x: c.x, y: H + 22, text: `+${val}`, t: 0, color: feverT > 0 ? '#ff9ad8' : '#f5c242' });
     burst(c.x, H - 4, c.v >= 3 ? 10 : 4, c.v >= 10 ? ['#ff5a6e', '#ffd3d8'] : ['#f5c242', '#fff1b0'], 90, 0.5);
     sfx('coin');
-    prog('won', c.v);
+    prog('won', val);
     xp(c.v);
 
     // コンボ：短い間隔で続けて落ちるほど加算。6コンボごとにボーナス
@@ -495,7 +492,6 @@
       if (g.t >= 0.3) {
         const c = newCoin(g.x, R + 8, g.v);
         c.deck = true;
-        c.pop = g.bonus ? 0.25 : 0.15;
         coins.push(c);
         g.done = true;
       }
@@ -541,10 +537,6 @@
       if (feverSpawn <= 0) {
         feverSpawn = 0.5;
         sfx('feverTick', feverNote++);
-        if (coins.length + incoming.length < MAX_COINS) {
-          dbg.feverCoins++;
-          incoming.push({ x: R + Math.random() * (W - R * 2), t: 0, v: Math.random() < 0.1 ? 3 : 1 });
-        }
       }
       if (feverT <= 0) { feverT = 0; if (!simulating) { banner.hidden = true; setJp(''); } }
     }
@@ -917,7 +909,8 @@
     for (const g of incoming) {
       if (g.t < 0) continue;
       const e = Math.min(1, g.t / 0.3);
-      const p = proj(g.x, (R + 8) * e, ZD + 8 * (1 - e) + 14 * Math.sin(Math.PI * e));
+      const gx = g.sx === undefined ? g.x : g.sx + (g.x - g.sx) * e;
+      const p = proj(gx, (R + 8) * e, ZD + 8 * (1 - e) + 14 * Math.sin(Math.PI * e));
       pileCoin(p.x, p.y, p.s, g.v, 1.05);
     }
 
