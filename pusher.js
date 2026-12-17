@@ -23,6 +23,7 @@
 
   const cv = $('#pusherCv');
   const ctx = setupCanvas(cv, SW, SH);
+  const glCv = $('#pusherGl');
   const dropBtn = $('#dropBtn');
   const autoBtn = $('#autoBtn');
   const resetBtn = $('#resetBtn');
@@ -64,10 +65,25 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const sAt = (y) => 0.6 + 0.3 * (y / H);                 // 横方向の拡大率（奥0.6 → 手前0.9）
   const syAt = (y) => { const t = y / H; return T0 + D * (0.6 * t + 0.15 * t * t) / 0.75; };
-  const proj = (x, y, z = 0) => {
+  const projFlat = (x, y, z = 0) => {
     const k = sAt(y);
     return { x: SW / 2 + (x - W / 2) * k, y: syAt(y) - z * k, s: k };
   };
+  let view3d = null;                 // 3D 表示（Three.js）。使えないときは null のままで、擬似3Dで描く
+  const proj = (x, y, z = 0) => (view3d ? view3d.project(x, y, z) : projFlat(x, y, z));
+  function dropView3d() {            // 3D が使えなくなったら、擬似3Dの表示に戻す
+    view3d = null;
+    if (glCv) glCv.hidden = true;
+    cv.classList.remove('overlay');
+  }
+  if (glCv && typeof Pusher3D !== 'undefined') {
+    try {
+      view3d = Pusher3D.create({ canvas: glCv, W, H, R, ZD, GUTTER_Y, SW, SH, onLost: dropView3d });
+    } catch (err) {
+      view3d = null;
+    }
+  }
+  if (view3d) { glCv.hidden = false; cv.classList.add('overlay'); } else if (glCv) { glCv.hidden = true; }
   const newCoin = (x, y, v) => ({ x, y, vx: 0, vy: 0, v, pop: 0, fall: 0, kind: '', dx: 0, deck: false, z: 0 });
   const sfx = (name, arg) => { if (!simulating) Sfx[name](arg); };
   const buzz = (p) => { if (!simulating) Haptics.buzz(p); };
@@ -902,12 +918,7 @@
     ctx.globalAlpha = 1;
   }
 
-  function draw() {
-    ctx.save();
-    if (shake > 0 && !reduceMotion) {
-      const m = 7 * Math.min(1, shake * 3);
-      ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
-    }
+  function drawScene2D() {
     ctx.fillStyle = '#0b1a63';
     ctx.fillRect(-10, -10, SW + 20, SH + 20);
     if (!bgCanvas) buildBackground();
@@ -942,6 +953,29 @@
       const gx = g.sx === undefined ? g.x : g.sx + (g.x - g.sx) * e;
       const p = proj(gx, (R + 8) * e, ZD + 8 * (1 - e) + 14 * Math.sin(Math.PI * e));
       pileCoin(p.x, p.y, p.s, g.v, 1.05);
+    }
+
+  }
+
+  function draw() {
+    ctx.save();
+    if (view3d) {
+      ctx.clearRect(0, 0, SW, SH);
+      try {
+        view3d.render({
+          clock, coins, incoming, front, dropX, slotGlow, feverT, power, flash,
+          shake: reduceMotion ? 0 : shake, jpX0: jpX0(), jpX1: jpX1(),
+        });
+      } catch (err) {
+        dropView3d();
+      }
+    }
+    if (!view3d) {
+      if (shake > 0 && !reduceMotion) {
+        const m = 7 * Math.min(1, shake * 3);
+        ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+      }
+      drawScene2D();
     }
 
     drawParticles();
@@ -1007,6 +1041,10 @@
   // 画面上の位置を、台の世界の x に戻す（遠近の分を補正）
   function pointerToX(e) {
     const rect = cv.getBoundingClientRect();
+    if (view3d) {
+      const x = view3d.pick(e.clientX, e.clientY, rect);
+      return x === null ? dropX : clamp(x, R, W - R);
+    }
     const px = ((e.clientX - rect.left) / rect.width) * SW;
     const py = ((e.clientY - rect.top) / rect.height) * SH;
     const u = clamp((py - T0) / D, 0, 1);
@@ -1016,7 +1054,11 @@
 
   function stopHold() { clearInterval(holdTimer); holdTimer = 0; }
 
-  cv.addEventListener('pointermove', (e) => { dropX = pointerToX(e); });
+  cv.addEventListener('pointermove', (e) => {
+    dropX = pointerToX(e);
+    if (view3d) { const r = cv.getBoundingClientRect(); view3d.setPointer(((e.clientX - r.left) / r.width) * 2 - 1); }
+  });
+  cv.addEventListener('pointerleave', () => { if (view3d) view3d.setPointer(0); });
   cv.addEventListener('pointerdown', (e) => { dropX = pointerToX(e); drop(); });
 
   dropBtn.addEventListener('pointerdown', (e) => {
