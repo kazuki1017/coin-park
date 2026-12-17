@@ -5,7 +5,7 @@ const Progress = (() => {
   const KEY = 'coinpark.progress';
   const MISSIONS_PER_DAY = 3;
   const LEVEL_UP_COINS = 20;
-  const UNLOCKS = { 2: 'ロングストローク', 3: 'コインシャワー', 5: 'ラッキータイム' };
+  const UNLOCKS = { 2: 'ロングストローク', 3: 'コインシャワー', 4: 'コインタワー', 5: 'ラッキータイム' };
 
   // mode: sum = 累計 / max = 最大値
   const POOL = [
