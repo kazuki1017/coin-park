@@ -142,9 +142,9 @@ const Pusher3D = (() => {
 
     // コインの表面（銀緑の市松模様。3 は緑、10 はピンクのチップ）
     const PAL = {
-      1: { t0: '#f2fffb', t1: '#a8e0d4', t2: '#5aa39a', edge: '#2e7a74', label: '', th: 4.5 },
-      3: { t0: '#d4ffdb', t1: '#4fd36b', t2: '#1f8a3a', edge: '#12702a', label: '3', th: 7 },
-      10: { t0: '#ffd6f0', t1: '#ff5fc4', t2: '#b0207f', edge: '#8a1a62', label: '10', th: 7 },
+      1: { t0: '#f2fffb', t1: '#a8e0d4', t2: '#5aa39a', edge: '#2e7a74', label: '', th: 5 },
+      3: { t0: '#d4ffdb', t1: '#4fd36b', t2: '#1f8a3a', edge: '#12702a', label: '3', th: 5 },
+      10: { t0: '#ffd6f0', t1: '#ff5fc4', t2: '#b0207f', edge: '#8a1a62', label: '10', th: 5 },
     };
     function coinFaceTexture(v) {
       const p = PAL[v];
@@ -382,7 +382,7 @@ const Pusher3D = (() => {
     scene.add(guide);
 
     /* ───── コイン（種類ごとに1つのメッシュで、まとめて描く） ───── */
-    const CAP = 560;
+    const CAP = 720;
     const K = {};
     for (const v of [1, 3, 10]) {
       const p = PAL[v];

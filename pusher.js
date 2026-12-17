@@ -8,14 +8,17 @@
   const RATIO = D / (0.75 * H);                           // コインの楕円の縦横比
   const GUTTER_Y = H - 76;           // これより手前の左右は壁なし（OUTポケット）
   const FRONT_MIN = 130, FRONT_BASE = 236, PUSH_SPEED = 78; // px/s
-  const MAX_COINS = 380;
+  const MAX_COINS = 520;
+  let coinCap = MAX_COINS;           // 動作が重い環境では、台に載せるコインの上限を自動で下げる
+  let costAvg = 0;
   // 物理の定数（長さの単位は 0.1cm。コインの直径は 28 = 2.8cm、重力は 981cm/s²）
   const G = 9810;                    // 重力
   const MU_FLOOR = 0.30;             // コインと台の摩擦
   const MU_PLATE = 0.38;             // コインと板の摩擦
   const MU_COIN = 0.25;              // コイン同士の摩擦
   const E_COIN = 0.2;                // コイン同士の反発
-  const LV_STEP = 4.5, MAX_LV = 4;   // 積み重なりの1段の高さ（コインの厚み）と、最大の段数
+  const LV_STEP = 5, MAX_LV = 12;    // 積み重なりの1段の高さ（コインの厚み）と、最大の段数（タワーの高さ）
+  const JAM_LV = 8;                  // 押し合いで乗り上げてできる山の、最大の段数
   const PUSH_PERIOD = 2.7;           // 板が1往復する秒数
   const POT_START = 100;
   const KEY = 'coinpark.pusher';
@@ -26,6 +29,7 @@
     stroke: { cost: 25, dur: 20, unlock: 2 },
     shower: { cost: 12, dur: 0, unlock: 3 },
     lucky: { cost: 30, dur: 25, unlock: 5 },
+    tower: { cost: 12, dur: 0, unlock: 4 },
   };
 
   const cv = $('#pusherCv');
@@ -143,10 +147,15 @@
         coins.push(newCoin(x + (Math.random() - 0.5) * 2, y + (Math.random() - 0.5) * 2, randomValue()));
       }
     }
-    // デッキの上にも、最初から少し載せておく
+    // デッキの上：奥の壁ぎわにコインタワーを3本、そのまわりにコインを置く
     const deck = [];
+    for (const x of [W * 0.16, W * 0.5, W * 0.84]) {
+      const b = newCoin(x, R + 14, 1);
+      b.deck = true;
+      deck.push(b);
+    }
     let tries = 0;
-    while (deck.length < 40 && tries++ < 4000) {
+    while (deck.length < 46 && tries++ < 4000) {
       const x = R + Math.random() * (W - R * 2);
       const y = R + Math.random() * (FRONT_MIN - R);
       if (deck.every((c) => Math.hypot(c.x - x, c.y - y) > R * 2 + 1)) {
@@ -156,19 +165,42 @@
       }
     }
     coins = coins.concat(deck);
-    // 最初から、コインが重なった山を作っておく
-    const heaps = [];
-    for (const [pool, n] of [[coins.filter((c) => !c.deck), 30], [deck, 14]]) {
+
+    // コインタワー：土台のコインの真上へ、k 枚を垂直に積む（途中にチップも混ぜる）
+    const extra = [];
+    const buildTower = (base, k) => {
+      for (let i = 1; i <= k; i++) {
+        const c = newCoin(base.x + (Math.random() - 0.5) * 3, base.y + (Math.random() - 0.5) * 3, i % 4 === 0 ? 10 : i % 2 === 0 ? 3 : 1);
+        c.deck = base.deck;
+        c.lv = i; c.hz = i * LV_STEP;
+        extra.push(c);
+      }
+    };
+    buildTower(deck[0], 9);
+    buildTower(deck[1], 12);
+    buildTower(deck[2], 9);
+    const plat = coins.filter((c) => !c.deck);
+    const towerBases = plat.filter((c) => c.y > FRONT_BASE + 70 && c.y < H - 140);
+    for (let k = 0; k < 5 && towerBases.length; k++) {
+      const base = towerBases.splice(Math.floor(Math.random() * towerBases.length), 1)[0];
+      buildTower(base, 6 + Math.floor(Math.random() * 5));
+    }
+
+    // 小さな山：コインの上に、1〜3枚を重ねる
+    for (const [pool, n] of [[plat, 60], [deck.slice(3), 20]]) {
       for (let k = 0; k < n; k++) {
         const base = pool[Math.floor(Math.random() * pool.length)];
-        const c = newCoin(base.x + (Math.random() - 0.5) * R, base.y + (Math.random() - 0.5) * R, Math.random() < 0.1 ? 3 : 1);
-        c.deck = base.deck;
-        c.lv = 1; c.hz = LV_STEP;
-        heaps.push(c);
+        const hgt = 1 + Math.floor(Math.random() * 3);
+        for (let i = 1; i <= hgt; i++) {
+          const c = newCoin(base.x + (Math.random() - 0.5) * R * 0.8, base.y + (Math.random() - 0.5) * R * 0.8, Math.random() < 0.1 ? 3 : 1);
+          c.deck = base.deck;
+          c.lv = i; c.hz = i * LV_STEP;
+          extra.push(c);
+        }
       }
     }
-    coins = coins.concat(heaps);
-    warmUp(20);
+    coins = coins.concat(extra);
+    warmUp(8);
   }
 
   // 台を、少し遊んだ後の状態にしておく（見えないところで先に動かす。残高・成績・演出は元に戻す）
@@ -298,7 +330,7 @@
   function drop(free = false) {
     const now = performance.now();
     if (!simulating && now - lastDrop < 110) return;
-    if (coins.length + incoming.length >= MAX_COINS) { say('台がいっぱいです。少し待ってね。'); return; }
+    if (coins.length + incoming.length >= coinCap) { say('台がいっぱいです。少し待ってね。'); return; }
     if (!free && !Wallet.spend(1)) {
       say('コインが足りません。コイントスやコインキャッチで稼ごう！');
       setAuto(false);
@@ -318,22 +350,45 @@
 
   function shower(n = 10) {
     for (let i = 0; i < n; i++) {
-      if (coins.length + incoming.length >= MAX_COINS) break;
+      if (coins.length + incoming.length >= coinCap) break;
       // 投入口から出て、上の台の上へ散らばる
       incoming.push({ x: clamp(dropX + (Math.random() - 0.5) * 140, R, W - R), sx: dropX, t: -i * 0.18, v: 1 });
+    }
+  }
+
+  // コインタワー：投入口のまっすぐ下に、コインを n 枚、続けて落として積み上げる
+  function tower(n = 10) {
+    const x = dropX;
+    let top = -1;
+    for (const o of coins) {
+      if (!o.deck || o.fall) continue;
+      const ox = o.x - x, oy = o.y - (R + 8);
+      if (ox * ox + oy * oy < R * R * 1.44 && o.lv > top) top = o.lv;
+    }
+    for (let i = 0; i < n; i++) {
+      const lv = top + 1 + i;
+      if (lv > MAX_LV || coins.length >= coinCap) break;
+      const c = newCoin(x + (Math.random() - 0.5) * 2, R + 8, i % 5 === 4 ? 3 : 1);
+      c.deck = true;
+      c.lv = lv;
+      c.hz = lv * LV_STEP + 14 + i * 12;                 // 下から順に、上から降ってくる
+      coins.push(c);
     }
   }
 
   function usePower(name) {
     const p = POWERS[name];
     if (Progress.level < p.unlock) { Toast.show(`レベル${p.unlock}で解放されます`); return; }
-    if (name === 'shower' && coins.length + incoming.length + 10 > MAX_COINS) { say('台がいっぱいです。'); return; }
+    if ((name === 'shower' || name === 'tower') && coins.length + incoming.length + 10 > coinCap) { say('台がいっぱいです。'); return; }
     if (!Wallet.spend(p.cost)) { say('コインが足りません。'); return; }
     Sfx.power();
     buzz(20);
     if (name === 'shower') {
       shower(10);
       say('🌧 コインシャワー！');
+    } else if (name === 'tower') {
+      tower(10);
+      say('🗼 コインタワー！ 投入口の下に10枚を積み上げます');
     } else {
       power[name] = Math.min(60, power[name] + p.dur);
       say(name === 'stroke' ? '🔧 ロングストローク！ プッシャーが長く動きます' : '🍀 ラッキータイム！ JPポケット拡大＆抽選アップ');
@@ -467,7 +522,7 @@
         const d = Math.sqrt(d2) || 0.001;
         const nx = dx / d, ny = dy / d;
         const pen = minD - d;
-        if (jam && pen > 0.55) jam.push(a, b, nx, ny);      // 何度解いても離れられない＝押し合いで詰まっている
+        if (jam && pen > 0.4) jam.push(a, b, nx, ny);      // 何度解いても離れられない＝押し合いで詰まっている
         // 押す力は前（手前の台の側）へ伝わりやすい：後ろのコインは動かされにくく、前のコインが押し出される
         const fa = ny > 0.35 ? 0.25 : ny < -0.35 ? 0.75 : 0.5;
         a.x -= nx * pen * fa; a.y -= ny * pen * fa;
@@ -501,7 +556,7 @@
   }
 
   // 積み重なり：支えのあるコインは下のコインの速度に引かれ、支えを失ったコインは1段落ちる
-  function updateSupport(layer, h) {
+  function updateSupport(layer, h, sway) {
     const lows = Array.from({ length: MAX_LV + 1 }, () => []);
     for (const c of layer) lows[c.lv].push(c);
     for (let lv = 1; lv <= MAX_LV; lv++) {
@@ -522,6 +577,11 @@
           const a = G * 0.05 * (dist / R - 0.9);
           c.vx -= (sx / n / dist) * a * h;
           c.vy -= (sy / n / dist) * a * h;
+        }
+        if (lv >= 4 && sway > 0) {                                // 高いタワーは、機械の揺れでぐらつく（上のコインほど大きく）
+          const wob = G * 0.03 * (lv - 3) * sway * h;
+          c.vx += (Math.random() - 0.5) * 2 * wob;
+          c.vy += (Math.random() - 0.5) * 2 * wob;
         }
       }
     }
@@ -544,8 +604,9 @@
       (c.deck ? deck : plat).push(c);
       if (c.cd > 0) c.cd -= h;
     }
-    updateSupport(deck, h);
-    updateSupport(plat, h);
+    const sway = Math.min(1, Math.abs(plateV) / 40);
+    updateSupport(deck, h, sway);
+    updateSupport(plat, h, sway);
 
     // 摩擦（面に対する滑りを減らす）→ 移動 → 回転
     const wDecay = (MU_FLOOR * G * h * (2 / 3)) / R;
@@ -588,7 +649,7 @@
       if (a.lv !== b.lv) continue;
       const sa = a.vx * nx + a.vy * ny, sb = -(b.vx * nx + b.vy * ny);   // 相手に向かう勢い
       const climber = sa > sb || (sa === sb && a.id > b.id) ? a : b;
-      if (climber.lv < MAX_LV && climber.cd <= 0) {
+      if (climber.lv < JAM_LV && climber.cd <= 0) {
         const other = climber === a ? b : a;                  // 相手の上へ体を寄せる（中心が相手の上に来るまで）
         const ddx = other.x - climber.x, ddy = other.y - climber.y;
         const dd = Math.hypot(ddx, ddy) || 0.001;
@@ -1174,7 +1235,11 @@
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (t - last) / 1000);
     last = t;
+    const t0 = performance.now();
     update(dt);
+    // 計算が重い環境では、コインの上限を下げて、動きを保つ（1フレームの計算が約9ミリ秒を超え続けたとき）
+    costAvg = costAvg * 0.97 + (performance.now() - t0) * 0.03;
+    if (costAvg > 9 && coinCap > 240) { coinCap = Math.max(240, coinCap - 40); costAvg = 5; }
     draw();
   }
 
@@ -1237,8 +1302,8 @@
       const ids = view3d.views.map((x) => x.id);
       setView(ids[(ids.indexOf(view3d.view) + 1) % ids.length]);
     }
-    const idx = ['1', '2', '3'].indexOf(e.key);
-    if (idx >= 0 && e.target === document.body) usePower(['stroke', 'shower', 'lucky'][idx]);
+    const idx = ['1', '2', '3', '4'].indexOf(e.key);
+    if (idx >= 0 && e.target === document.body) usePower(['stroke', 'shower', 'lucky', 'tower'][idx]);
   });
   window.addEventListener('pagehide', save);
 
