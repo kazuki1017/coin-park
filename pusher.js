@@ -4,10 +4,10 @@
   const W = 360, H = 420, TRAY = 44, R = 14;
   // 表示用：物理は真上から見た W×H の世界で計算し、描画のときだけ遠近をつける
   const SW = 360, T0 = 96, D = 225, SH = T0 + D + TRAY;   // 画面サイズ / 台の奥の位置 / 台の奥行き(画面上)
-  const ZD = 14;                                          // デッキの高さ
+  const ZD = 26;                                          // デッキの高さ
   const RATIO = D / (0.75 * H);                           // コインの楕円の縦横比
   const GUTTER_Y = H - 76;           // これより手前の左右は壁なし（OUTポケット）
-  const FRONT_MIN = 44, FRONT_BASE = 160, PUSH_SPEED = 78; // px/s
+  const FRONT_MIN = 64, FRONT_BASE = 170, PUSH_SPEED = 78; // px/s
   const MAX_COINS = 130;
   const POT_START = 100;
   const KEY = 'coinpark.pusher';
@@ -55,7 +55,7 @@
   let pot = POT_START;
   let stats = { ins: 0, won: 0, jp: 0 };
   let power = { stroke: 0, lucky: 0 };
-  let combo = 0, comboT = 0, comboPop = 0;
+  let combo = 0, comboT = 0, comboPop = 0, slotGlow = 0;
   let jpQueue = 0, spinning = false, simulating = false;
   let raf = 0, last = 0, holdTimer = 0, lastDrop = 0, bigTimer = 0;
   const dbg = { slot: 0, entries: 0, outs: 0, fever: 0, feverCoins: 0, combo: 0 };
@@ -131,7 +131,7 @@
     if (simulating) return;
     const r1 = (n) => Math.round(n * 10) / 10;
     const onTable = coins.filter((c) => !c.fall).map((c) => [r1(c.x), r1(c.y), c.v, c.deck ? 1 : 0]);
-    const pending = incoming.map((g) => [r1(g.x), R + 4, g.v, 1]);
+    const pending = incoming.map((g) => [r1(g.x), R + 8, g.v, 1]);
     store.set(KEY, { coins: onTable.concat(pending), pot: r1(pot), stats });
   }
 
@@ -224,6 +224,7 @@
     pot += 0.07;
     renderPot();
     incoming.push({ x: dropX, t: 0, v: 1 });
+    slotGlow = 0.25;
     // たまに上から追加のボーナスコインが降ってくる
     if (Math.random() < 0.01) {
       incoming.push({ x: R + Math.random() * (W - R * 2), t: -0.15, v: Math.random() < 0.2 ? 10 : 3, bonus: true });
@@ -472,7 +473,7 @@
 
     // デッキの前縁を越えたコインは、下の台へ落ちる
     for (const c of deck) {
-      if (c.y > front) { c.deck = false; c.z = ZD; c.y = front + R; c.vy = Math.max(c.vy, 30); }
+      if (c.y > front) { c.deck = false; c.z = ZD; c.vz = 0; c.y = front + R; c.vy = Math.max(c.vy, 30); }
     }
     for (const c of plat) {
       if (c.y > H) settle(c);
@@ -487,8 +488,8 @@
 
     for (const g of incoming) {
       g.t += dt;
-      if (g.t >= 0.28) {
-        const c = newCoin(g.x, R + 4, g.v);
+      if (g.t >= 0.3) {
+        const c = newCoin(g.x, R + 8, g.v);
         c.deck = true;
         c.pop = g.bonus ? 0.25 : 0.15;
         coins.push(c);
@@ -499,7 +500,11 @@
 
     for (const c of coins) {
       if (c.pop > 0) c.pop = Math.max(0, c.pop - dt);
-      if (c.z > 0) c.z = Math.max(0, c.z - 220 * dt);
+      if (c.z > 0) {
+        c.vz = (c.vz || 0) + 700 * dt;
+        c.z = Math.max(0, c.z - c.vz * dt);
+        if (c.z === 0) { c.vz = 0; burst(c.x, c.y, 3, ['#d8fbff', '#ffffff'], 40, 0.3, 120); }
+      }
       if (c.fall) {
         c.fall += dt;
         if (c.kind === 'out') { c.x += c.dx * 140 * dt; c.y += 110 * dt; }
@@ -511,6 +516,7 @@
     popups.forEach((p) => { p.t += dt; });
     popups = popups.filter((p) => p.t < 0.9);
     shake = Math.max(0, shake - dt);
+    slotGlow = Math.max(0, slotGlow - dt);
     flash = Math.max(0, flash - dt * 2);
     comboPop = Math.max(0, comboPop - dt * 4);
     if (comboT > 0) { comboT -= dt; if (comboT <= 0) { comboT = 0; combo = 0; } }
@@ -819,6 +825,38 @@
     ctx.restore();
   }
 
+  // 上の台の奥にある投入口（カーソルに合わせて左右に動く）
+  function drawSlot() {
+    const c = proj(dropX, 0, ZD + 12);
+    const w = 38 * c.s, h = 15 * c.s;
+    const lit = slotGlow > 0;
+    const a = proj(dropX, 0, ZD + 2), b = proj(dropX, R + 8, ZD);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,.4)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#0a1240';
+    ctx.strokeStyle = lit ? '#ffffff' : '#7ff3ff';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = '#7ff3ff';
+    ctx.shadowBlur = lit ? 14 : 6;
+    ctx.fillRect(c.x - w / 2, c.y - h / 2, w, h);
+    ctx.strokeRect(c.x - w / 2, c.y - h / 2, w, h);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = lit ? '#fff7c2' : '#03061a';
+    ctx.fillRect(c.x - w * 0.36, c.y - h * 0.18, w * 0.72, h * 0.36);
+    ctx.fillStyle = 'rgba(127,243,255,.9)';
+    ctx.beginPath();
+    ctx.moveTo(c.x - 5 * c.s, c.y + h / 2 + 3);
+    ctx.lineTo(c.x + 5 * c.s, c.y + h / 2 + 3);
+    ctx.lineTo(c.x, c.y + h / 2 + 3 + 6 * c.s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawParticles() {
     for (const p of particles) {
       ctx.globalAlpha = clamp(p.life / (p.max * 0.5), 0, 1);
@@ -870,21 +908,13 @@
       pileCoin(p.x, p.y, p.s, c.v, 1 - q * 0.4, 1 - q);
     }
 
-    // 投入口：奥の壁のそばで、つまんだコインを上から落とす
-    const g0 = proj(dropX, 14, ZD + 30), g1 = proj(dropX, R + 4, ZD);
-    ctx.strokeStyle = 'rgba(255,255,255,.4)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath(); ctx.moveTo(g0.x, g0.y); ctx.lineTo(g1.x, g1.y); ctx.stroke();
-    ctx.setLineDash([]);
-    pileCoin(g0.x, g0.y, g0.s * 0.85, 1, 1, 0.9);
-
-    // 投入中のコイン（上からデッキへ落ちる）
+    // 投入口（上の台の奥）から出たコインが、上の台に落ちる
+    drawSlot();
     for (const g of incoming) {
       if (g.t < 0) continue;
-      const e = Math.min(1, g.t / 0.28) ** 2;
-      const p = proj(g.x, 14 + (R + 4 - 14) * e, ZD + 30 * (1 - e));
-      pileCoin(p.x, p.y, p.s, g.v, 1.1 - 0.1 * e);
+      const e = Math.min(1, g.t / 0.3);
+      const p = proj(g.x, (R + 8) * e, ZD + 8 * (1 - e) + 14 * Math.sin(Math.PI * e));
+      pileCoin(p.x, p.y, p.s, g.v, 1.05);
     }
 
     drawParticles();
