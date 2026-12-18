@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・氷山クルーン・コイントス・コインキャッチが遊べるコインゲームサイト。ミッションやレベルアップも。">
-<link rel="stylesheet" href="style.css?v=20261218s">
+<link rel="stylesheet" href="style.css?v=20261218v">
 </head>
 <body>
 
@@ -165,41 +165,40 @@
   <!-- ───── 氷山クルーン ───── -->
   <section class="game" id="game-hyozan">
     <p class="lead">ボールを3段のクルーンに落として、ブリザードラッシュを目指そう。セガのメダルゲーム「100&amp;メダル HYOZAAAN!!」の遊び方を参考にした、非公式のゲームです。</p>
-    <div class="hy-status">
-      <div class="hy-tiers" id="hyTiers"><span data-t="t1">1段目</span><span data-t="t2">2段目</span><span data-t="t3">3段目</span><span data-t="t4">天井</span></div>
-      <div class="hy-gauges">
-        <div>ホールド<b id="hyHeld">○○○</b></div>
-        <div>🟡<b id="hyTy">○○○</b></div>
-        <div>🟢<b id="hyTg">○○○</b></div>
-        <div>◆<b id="hyDia">0</b>/8</div>
+    <div class="hy-app">
+      <div class="hy-hud">
+        <div class="hy-panel green"><span>メダル</span><b id="hyLedCredit">00000</b></div>
+        <div class="hy-panel"><span>BET枚数</span><b id="hyLedBet">1</b></div>
+        <div class="hy-marks">
+          <div class="hy-torches" aria-label="トーチ（イエロー3つ・グリーン3つ）"><i class="y"></i><i class="y"></i><i class="y"></i><i class="g"></i><i class="g"></i><i class="g"></i></div>
+          <div class="hy-dias" aria-label="ダイヤ（8個でボーナス）"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
       </div>
-    </div>
-    <div class="hy-cabinet">
-      <div class="hy-led" aria-label="表示パネル">
-        <div><span>CREDIT</span><b id="hyLedCredit">0</b></div>
-        <div><span>BET</span><b id="hyLedBet">1</b></div>
-        <div><span>WIN</span><b id="hyLedWin">0</b></div>
+      <div class="hy-stage" id="hyStage" data-tier="t1">
+        <canvas id="hyCv" aria-label="クルーン"></canvas>
+        <button class="hy-fast" id="hyFast" aria-pressed="false">倍速</button>
+        <div class="bigwin" id="hyBig" hidden><b id="hyBigT"></b><span id="hyBigS"></span></div>
       </div>
-      <div class="canvas-box">
-      <canvas id="hyCv" aria-label="クルーン"></canvas>
-      <div class="bigwin" id="hyBig" hidden><b id="hyBigT"></b><span id="hyBigS"></span></div>
+      <div class="hy-ctrl">
+        <div class="hy-side">
+          <button class="hy-cam" id="hyCam">カメラモード<b id="hyCamName">ドラマチック</b></button>
+          <button class="hy-bet" id="hyBetBtn">BET枚数<b id="hyBetBtnN">1</b></button>
+        </div>
+        <button class="hy-launch" id="hyGo" aria-label="ボール発射"><span>ボール<br>発射!!</span></button>
       </div>
-    </div>
-    <div class="row views hy-views" role="group" aria-label="視点の切り替え">
-      <span class="views-label">視点</span>
-      <button class="chip" data-hyview="play" aria-pressed="true">筐体</button>
-      <button class="chip" data-hyview="top" aria-pressed="false">真上</button>
     </div>
     <div class="row bets" role="group" aria-label="ベット">
       <button class="chip" data-hybet="1" aria-pressed="false">1</button>
       <button class="chip" data-hybet="5" aria-pressed="false">5</button>
       <button class="chip" data-hybet="10" aria-pressed="false">10</button>
       <button class="chip" data-hybet="30" aria-pressed="false">30</button>
-      <button class="seg toggle" id="hyFast" aria-pressed="false">高速</button>
-    </div>
-    <div class="row controls">
-      <button class="primary" id="hyGo">ボールを発射（1）</button>
       <button class="seg toggle" id="hyAuto" aria-pressed="false">オート</button>
+    </div>
+    <div class="hy-gauges hy-detail">
+      <div>ホールド<b id="hyHeld">○○○</b></div>
+      <div>🟡<b id="hyTy">○○○</b></div>
+      <div>🟢<b id="hyTg">○○○</b></div>
+      <div>◆<b id="hyDia">0</b>/8</div>
     </div>
     <p id="hyMsg" class="msg" aria-live="polite">ベットを選んで、ボールを発射しよう。10枚以上のベットで、ダイヤチャレンジに挑戦できます。</p>
     <div class="stats">
@@ -218,6 +217,7 @@
         <li>1段目の <b>🔥</b> でトーチを獲得。<b>イエロー3つ</b>で次の3段目が3倍以上、<b>グリーン3つ</b>で次のダイヤボーナスが2倍。3段目にホールドなしで進むと、トーチが全点灯します。</li>
         <li>10枚以上ベットしたときの <b>◆</b> で、ダイヤチャレンジ。ダイヤが8個たまると、ベットの4倍のボーナスです。</li>
         <li>1段目のUP以外は、はずれ（OUT）です。ダイヤ・トーチ以外は、獲得できません。</li>
+        <li><b>カメラモード</b>：ドラマチック（動いている段に寄る）・全体・真上を切り替えられます。<b>倍速</b>で、ボールの動きが速くなります。</li>
       </ul>
     </details>
   </section>
@@ -291,18 +291,18 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script src="main.js?v=20261218s"></script>
-<script src="progress.js?v=20261218s"></script>
-<script src="toss.js?v=20261218s"></script>
-<script src="catch.js?v=20261218s"></script>
-<script src="three.min.js?v=20261218s"></script>
-<script src="pusher3d.js?v=20261218s"></script>
-<script src="pusher.js?v=20261218s"></script>
-<script src="doubleup.js?v=20261218s"></script>
-<script src="jpchallenge.js?v=20261218s"></script>
-<script src="hyozan-core.js?v=20261218s"></script>
-<script src="hyozan.js?v=20261218s"></script>
-<script src="wheel.js?v=20261218s"></script>
-<script src="boot.js?v=20261218s"></script>
+<script src="main.js?v=20261218v"></script>
+<script src="progress.js?v=20261218v"></script>
+<script src="toss.js?v=20261218v"></script>
+<script src="catch.js?v=20261218v"></script>
+<script src="three.min.js?v=20261218v"></script>
+<script src="pusher3d.js?v=20261218v"></script>
+<script src="pusher.js?v=20261218v"></script>
+<script src="doubleup.js?v=20261218v"></script>
+<script src="jpchallenge.js?v=20261218v"></script>
+<script src="hyozan-core.js?v=20261218v"></script>
+<script src="hyozan.js?v=20261218v"></script>
+<script src="wheel.js?v=20261218v"></script>
+<script src="boot.js?v=20261218v"></script>
 </body>
 </html>
