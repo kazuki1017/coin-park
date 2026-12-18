@@ -47,6 +47,7 @@ const Hyozan = (() => {
   const slotsFromHeld = (n) => HOLD_POCKETS.slice(0, Math.min(3, n));
   let view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia, slots: slotsFromHeld(st.held) };
   let gen = null, phase = 'idle', pb = null, trav = null, prevStep = null, askKey = 't1', holdLeft = 0, settleT = 0;     // 1球の流れ／いまの段階／物理のボール／皿のあいだの移動
+  let tenseT = 0;                                               // ドキドキの音の間隔
   let playing = false, curKey = 't1', wheelRot = 0, hi = -1, last = 0, raf = 0, running = false;
   let rushTotal = 0, autoTimer = 0, bigTimer = 0, ballWin = 0;
   let lastBallPos = null, lastDt = 0.016;
@@ -775,6 +776,7 @@ const Hyozan = (() => {
       if (phase === 'roll') {
         const sp = Math.hypot(pb.vx, pb.vz), r = Math.hypot(pb.x, pb.z);
         if (sp < 7 && r < pb.Ri + 3.5) { focusT = 1; if (!fast && sp < 4.5) tsT = 0.45; }
+        if (pb.tense > 0.02) { focusT = 1; if (!fast) tsT = 0.3; }       // 止まりかけ：入るかどうか、ゆっくり、ドキドキ
       } else focusT = 1;
     }
     if (playing && phase === 'lottery') focusT = 1;
@@ -826,7 +828,16 @@ const Hyozan = (() => {
     } else if (phase === 'roll' || phase === 'settle') {
       pb.step(dt);
       for (const e of pb.takeEvents()) { if (!fast || e.amp > 0.5) Sfx.wheelTick(); }          // しきりを乗り越えるたびに、コツン
-      if (phase === 'roll' && pb.done) { phase = 'settle'; settleT = 0; hi = pb.idx; Sfx.coin(); buzzSafe(15); }
+      if (phase === 'roll') {                                                                   // ドキドキ：止まりかけの間、下の穴が光り、音が速く、高くなる
+        const tn = pb.done ? 0 : pb.tense;
+        if (tn > 0.02) {
+          hi = pb.j;
+          tenseT -= dt0;
+          if (tenseT <= 0) { Sfx.combo(2 + Math.round(tn * 10)); buzzSafe(8); tenseT = 0.42 - 0.28 * tn; }
+        } else if (hi >= 0 && !pb.done) hi = -1;
+        stage.classList.toggle('tense', tn > 0.02);
+      }
+      if (phase === 'roll' && pb.done) { phase = 'settle'; settleT = 0; hi = pb.idx; stage.classList.remove('tense'); Sfx.coin(); buzzSafe(15); }
       else if (phase === 'settle') { settleT += dt; if (settleT >= 0.5) onLanded(); }
     } else if (phase === 'lottery') {
       lot.t += dt;

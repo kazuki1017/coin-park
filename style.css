@@ -399,6 +399,8 @@ canvas[hidden] { display: none; }
 .hy-stage.gl { background: linear-gradient(180deg, #020a24 0%, #06326e 50%, #0a64b8 100%); }
 .hy-stage.gl #hyCv { position: relative; background: transparent; }
 .hy-stage .hy-fast { z-index: 2; }
+.hy-stage.tense { animation: hyTense .5s ease-in-out infinite alternate; }
+@keyframes hyTense { from { box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36, inset 0 0 30px 4px rgba(255,216,77,0); } to { box-shadow: inset 0 0 0 2px #ffd84d, 0 0 0 2px #0a1c36, inset 0 0 46px 10px rgba(255,216,77,.55); } }
 
 /* ───── 筐体のガラス越しに見ているような、映り込みとふちの暗さ ───── */
 .canvas-box:has(#pusherGl:not([hidden]))::after {
