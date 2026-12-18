@@ -1,0 +1,167 @@
+'use strict';
+
+/*
+ * 氷山クルーンのボールの物理計算（画面なし）。
+ *
+ * 皿（クルーン）が回っていて、その上でボールが転がる。皿といっしょに回る座標（皿の座標）で計算する。
+ *   ・皿の底は、中心へ向かってゆるく傾いている（ボウル形）。皿が回るので、遠心力とコリオリ力がはたらく。
+ *   ・皿の面との摩擦（空気の抵抗＋転がり摩擦）で、ボールはだんだん遅くなる。
+ *   ・外の壁に沿って回り、遅くなると、内側へ寄っていく。内側のふち（中央の穴のふち）でも跳ね返る。
+ *   ・穴と穴のしきりがある。勢いがあれば乗り越える（少し減速して、コツンと跳ねる）。勢いが足りなければ跳ね返されて、
+ *     その穴の中で止まる。止まった穴が、ボールの入った穴になる。
+ * どの穴に入るかは、この計算で決まる（広い穴ほど、入りやすい）。
+ */
+const HyozanPhys = (() => {
+  const TAU = Math.PI * 2;
+  const BALL_R = 0.45;
+  const OMEGA0 = 0.38;                       // 皿が回る基本の速さ（rad/s）。段ごとに倍率 spd をかける
+  const TIER = {
+    t1: { R: 15, k: 0.52, spd: 0.7 },
+    t2: { R: 11.2, k: 0.5, spd: -0.9 },
+    t3: { R: 7.8, k: 0.48, spd: 1.2 },
+    t4: { R: 4.8, k: 0.42, spd: -1.7 },
+  };
+  // ボールが皿に入る場所（皿の外から見た角度）。スロープ・リフターの出口。3D の管も、この位置につなぐ
+  const ENTRY = { launch: Math.PI / 2, ramp12: 0.8 * Math.PI + 0.34, ramp23: 0.25 * Math.PI + 0.32 };
+  const P = {
+    bowl: 3.2,        // 中心へ向かう傾き（加速度）
+    drag: 0.36,        // 速さに比例する抵抗
+    mu: 1.0,          // 一定の転がり摩擦（減速）
+    hopV: 1.8,        // しきりを乗り越えるのに必要な、円周方向の速さ
+    hopLoss: 0.84,    // 乗り越えるときに残る速さの割合
+    wallRest: 0.15,   // 壁の反発
+    stopV: 0.9,       // これより遅いと、穴に止まる
+    maxT: 12,         // 長くなりすぎたら、その場の穴に止まる
+    h: 1 / 240,       // 計算の刻み
+  };
+
+  /**
+   * ボールを1つ作る。
+   *  key  : 't1'〜't4'（どの皿か）
+   *  init : { mode: 'rim' | 'inner', phiWorld, dir, v0, rot0 }
+   *         rim   = 外のふちから入る（発射口・スロープ）。phiWorld＝入る場所の角度（皿の外から見た角度）
+   *         inner = 中央の穴のふちから入る（再抽選・リフターで上がってきたボール）
+   *         dir   = 回る向き（+1 / -1）、v0 = 入るときの速さ（皿の外から見た速さ）、rot0 = その時の皿の回転角
+   *  rnd  : 乱数（0〜1）
+   */
+  function create(key, init, rnd, core) {
+    const T = TIER[key];
+    const Rw = T.R - BALL_R * 1.1, Ri = T.k * T.R + BALL_R * 1.1;
+    const omega = OMEGA0 * T.spd;
+    const n = core.TABLES[key].length;
+    const ball = {
+      key, R: T.R, k: T.k, omega, Rw, Ri, n,
+      x: 0, z: 0, vx: 0, vz: 0, t: 0, done: false, idx: -1, hops: 0, bounced: false, settleP: 0,
+      events: [], cx: 0, cz: 0, hopAmp: 0,
+    };
+    let r, phi, vt, vr;
+    if (init.mode === 'inner') {
+      r = Ri + 0.15; phi = init.phiWorld - init.rot0;
+      vt = init.dir * init.v0 - omega * r; vr = 2.5 + rnd() * 2;
+    } else {
+      r = Rw; phi = init.phiWorld - init.rot0;
+      vt = init.dir * init.v0 - omega * r; vr = -0.5;
+    }
+    ball.x = r * Math.cos(phi); ball.z = r * Math.sin(phi);
+    ball.vx = vr * Math.cos(phi) - vt * Math.sin(phi);
+    ball.vz = vr * Math.sin(phi) + vt * Math.cos(phi);
+    ball.j = core.pocketAt(key, (((phi + Math.PI / 2) % TAU) + TAU) % TAU);
+
+    function capture() {
+      ball.done = true;
+      ball.idx = ball.j;
+      const e = core.layout(key);
+      const am = -Math.PI / 2 + (e[ball.j] + e[ball.j + 1]) / 2, rc = T.R * (1 + T.k) / 2;
+      ball.cx = rc * Math.cos(am); ball.cz = rc * Math.sin(am);
+      ball.x0 = ball.x; ball.z0 = ball.z;
+    }
+
+    function sub(h) {
+      const px = ball.x, pz = ball.z;
+      let x = ball.x, z = ball.z, vx = ball.vx, vz = ball.vz;
+      const r0 = Math.hypot(x, z) || 1e-6;
+      // 加速度：中心へ傾いた底・遠心力・コリオリ力
+      let ax = -P.bowl * x / r0 + omega * omega * x + 2 * omega * vz;
+      let az = -P.bowl * z / r0 + omega * omega * z - 2 * omega * vx;
+      vx += ax * h; vz += az * h;
+      // 摩擦（皿の面との相対速度に対して）
+      const sp = Math.hypot(vx, vz);
+      if (sp > 1e-9) {
+        const dec = (P.drag * sp + P.mu) * h;
+        if (dec >= sp) { vx = 0; vz = 0; } else { vx -= (vx / sp) * dec; vz -= (vz / sp) * dec; }
+      }
+      x += vx * h; z += vz * h;
+      // 外の壁・内側のふち
+      let r = Math.hypot(x, z) || 1e-6;
+      if (r > Rw) {
+        const ex = x / r, ez = z / r;
+        x = ex * Rw; z = ez * Rw;
+        const vrad = vx * ex + vz * ez;
+        if (vrad > 0) { vx -= (1 + P.wallRest) * vrad * ex; vz -= (1 + P.wallRest) * vrad * ez; }
+      } else if (r < Ri) {
+        const ex = x / r, ez = z / r;
+        x = ex * Ri; z = ez * Ri;
+        const vrad = vx * ex + vz * ez;
+        if (vrad < 0) { vx -= (1 + P.wallRest) * vrad * ex; vz -= (1 + P.wallRest) * vrad * ez; }
+      }
+      // しきり：穴が変わるところ
+      const phi2 = Math.atan2(z, x);
+      const j = core.pocketAt(key, (((phi2 + Math.PI / 2) % TAU) + TAU) % TAU);
+      if (j !== ball.j) {
+        r = Math.hypot(x, z) || 1e-6;
+        const tx = -z / r, tz = x / r;
+        const vt2 = vx * tx + vz * tz;
+        if (Math.abs(vt2) >= P.hopV) {                        // 乗り越える
+          vx *= P.hopLoss; vz *= P.hopLoss;
+          ball.j = j; ball.hops++;
+          const amp = Math.min(1, Math.abs(vt2) / 14);
+          ball.events.push({ type: 'hop', amp });
+          ball.hopAmp = amp;
+        } else {                                              // 跳ね返される
+          x = px; z = pz;
+          vx -= (1 + 0.35) * vt2 * tx; vz -= (1 + 0.35) * vt2 * tz;
+          ball.bounced = true;
+        }
+      }
+      ball.x = x; ball.z = z; ball.vx = vx; ball.vz = vz;
+      // 止まったら、その穴に入る
+      const rr = Math.hypot(x, z) || 1e-6;
+      const vtan = Math.abs(vx * (-z / rr) + vz * (x / rr));
+      if (vtan < P.stopV && Math.hypot(vx, vz) < P.stopV * 1.6) capture();
+    }
+
+    ball.step = (dt) => {
+      if (ball.done) { ball.settleP = Math.min(1, ball.settleP + dt / 0.4); return; }
+      let left = dt;
+      while (left > 1e-9 && !ball.done) {
+        const h = Math.min(P.h, left);
+        sub(h);
+        left -= h; ball.t += h;
+        if (ball.t > P.maxT && !ball.done) capture();
+      }
+      ball.hopAmp *= Math.pow(0.02, dt);                      // 跳ねの余韻
+    };
+    ball.takeEvents = () => { const e = ball.events; ball.events = []; return e; };
+    // 描画用：皿の座標での位置（止まったあとは、穴の中心へ寄せる）
+    ball.pos = () => {
+      if (!ball.done) return [ball.x, ball.z];
+      const s = ball.settleP, e = s * s * (3 - 2 * s);
+      return [ball.x0 + (ball.cx - ball.x0) * e, ball.z0 + (ball.cz - ball.z0) * e];
+    };
+    return ball;
+  }
+
+  // 画面なしの計測：n 球を、外のふちから入れて、どの穴に入ったかを数える（検証用）
+  function sample(key, n, core, rnd = Math.random) {
+    const counts = new Array(core.TABLES[key].length).fill(0);
+    let total = 0, hops = 0;
+    for (let i = 0; i < n; i++) {
+      const b = create(key, { mode: 'rim', phiWorld: rnd() * TAU, dir: rnd() < 0.5 ? 1 : -1, v0: 14 + rnd() * 9, rot0: rnd() * TAU }, rnd, core);
+      while (!b.done) b.step(1 / 60);
+      counts[b.idx]++; total += b.t; hops += b.hops;
+    }
+    return { counts, meanTime: total / n, meanHops: hops / n };
+  }
+
+  return { create, sample, TIER, BALL_R, OMEGA0, P, ENTRY };
+})();
