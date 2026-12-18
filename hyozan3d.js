@@ -144,6 +144,8 @@ const Hyozan3D = (() => {
         sp.scale.set(ps, ps * 0.58, 1);
         sp.position.set((Ri + 0.15) * Math.cos(am), TOP + WALL_H + 0.7, (Ri + 0.15) * Math.sin(am));
         g.add(sp);
+        const pk = pockets[key][pockets[key].length - 1];
+        pk.sp = sp; pk.am = am;
         // UP のゲート：両側に氷の塔
         if (c.t === 'UP' && (key === 't1' || key === 't2')) {
           for (const s of [-1, 1]) {
@@ -180,6 +182,20 @@ const Hyozan3D = (() => {
         b.position.set(-T.R * 0.86, T.y + 3.4, T.R * 0.55);
         scene.add(b);
         bubbles[key] = b;
+      }
+    }
+
+    // 正面のゲートの窓：穴に落ちるのは、この窓の中だけ（目の前で、入るかどうかが決まる）
+    const WIN = HyozanPhys.WIN;
+    for (const key of KEYS) {
+      const T = TIER[key], Ri = T.k * T.R;
+      const decal = new THREE.Mesh(new THREE.RingGeometry(Ri, T.R * 0.99, 40, 1, -(WIN.c + WIN.half), WIN.half * 2), new THREE.MeshBasicMaterial({ color: 0x66f0ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+      decal.rotation.x = -Math.PI / 2; decal.position.y = T.y + TOP + 0.04;
+      scene.add(decal);
+      for (const s of [-1, 1]) {
+        const a = WIN.c + s * WIN.half, post = new THREE.Mesh(new THREE.BoxGeometry(0.2, WALL_H + 1.6, 0.2), new THREE.MeshBasicMaterial({ color: 0x8ff6ff }));
+        post.position.set((Ri + 0.7) * Math.cos(a), T.y + TOP + (WALL_H + 1.6) / 2, (Ri + 0.7) * Math.sin(a));
+        scene.add(post);
       }
     }
 
@@ -277,7 +293,11 @@ const Hyozan3D = (() => {
 
       // 選ばれた穴を光らせる／いまの段の吹き出しを大きく
       for (const k of KEYS) {
+        const rotK = a.wheelRot * TIER[k].spd;
         pockets[k].forEach((p, i) => {
+          const wd = Math.abs((((p.am + rotK - HyozanPhys.WIN.c + Math.PI) % TAU) + TAU) % TAU - Math.PI);
+          const op = wd < HyozanPhys.WIN.half + 0.12 ? 1 : 0.28;                  // 正面の窓の外の表示板は、暗く
+          p.sp.material.opacity += (op - p.sp.material.opacity) * 0.2;
           const on = k === a.curKey && i === a.hi;
           const f = on ? 0.5 + 0.4 * Math.sin(a.now / 90) : 0;
           p.rec.emissive.setRGB(f * 0.6, f * 0.8, f);
