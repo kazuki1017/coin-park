@@ -20,7 +20,9 @@
   const LV_STEP = 5, MAX_LV = 12;    // 積み重なりの1段の高さ（コインの厚み）と、最大の段数（タワーの高さ）
   const JAM_LV = 8;                  // 押し合いで乗り上げてできる山の、最大の段数
   const PUSH_PERIOD = 2.7;           // 板が1往復する秒数
-  const POT_START = 100;
+  // ジャックポットは3つ（青・緑・赤）。投入のたびに、それぞれ貯まる。赤がいちばん大きく育つ
+  const POT_START = { blue: 50, green: 100, red: 200 };
+  const POT_RATE = { blue: 0.01, green: 0.015, red: 0.025 };
   const KEY = 'coinpark.pusher';
   const COMBO_WINDOW = 1.2;          // 秒。この間隔以内に落ち続けるとコンボ
 
@@ -39,7 +41,7 @@
   const autoBtn = $('#autoBtn');
   const resetBtn = $('#resetBtn');
   const msg = $('#pusherMsg');
-  const potEl = $('#jpPot');
+  const potEls = { blue: $('#jpPotBlue'), green: $('#jpPotGreen'), red: $('#jpPotRed') };
   const jpMsg = $('#jpMsg');
   const banner = $('#feverBanner');
   const bigWinEl = $('#bigWin');
@@ -65,7 +67,7 @@
   let dropX = W / 2;
   let auto = false, autoT = 0;
   let feverT = 0, feverSpawn = 0, feverNote = 0, shake = 0, flash = 0, saveT = 0, pwT = 0;
-  let pot = POT_START;
+  let pots = { ...POT_START };
   let stats = { ins: 0, won: 0, jp: 0 };
   let power = { stroke: 0, lucky: 0 };
   let combo = 0, comboT = 0, comboPop = 0, slotGlow = 0;
@@ -273,7 +275,7 @@
     }
     simulating = false;
     stats = { ins: 0, won: 0, jp: 0 };
-    pot = POT_START;
+    pots = { ...POT_START };
     feverT = 0; combo = 0; comboT = 0; jpQueue = 0; jpc = null;
     power = { stroke: 0, lucky: 0 };
     popups = []; particles = [];
@@ -296,7 +298,7 @@
       });
     if (list.length < 10) return false;
     coins = list;
-    if (Number.isFinite(s.pot)) pot = Math.max(POT_START, s.pot);
+    if (s.pots) for (const k of Object.keys(POT_START)) if (Number.isFinite(s.pots[k])) pots[k] = Math.max(POT_START[k], s.pots[k]);
     if (s.stats) stats = { ins: +s.stats.ins || 0, won: +s.stats.won || 0, jp: +s.stats.jp || 0 };
     return true;
   }
@@ -306,11 +308,11 @@
     const r1 = (n) => Math.round(n * 10) / 10;
     const onTable = coins.filter((c) => !c.fall).map((c) => [r1(c.x), r1(c.y), c.v, c.deck ? 1 : 0, c.lv | 0]);
     const pending = incoming.map((g) => [r1(g.x), R + 8, g.v, 1]);
-    store.set(KEY, { coins: onTable.concat(pending), pot: r1(pot), stats });
+    store.set(KEY, { coins: onTable.concat(pending), pots: { blue: r1(pots.blue), green: r1(pots.green), red: r1(pots.red) }, stats });
   }
 
   /* ───── 表示の更新 ───── */
-  const renderPot = () => { potEl.textContent = Math.floor(pot).toLocaleString('ja-JP'); };
+  const renderPot = () => { for (const k of Object.keys(potEls)) if (potEls[k]) potEls[k].textContent = Math.floor(pots[k]).toLocaleString('ja-JP'); };
 
   function renderStats() {
     if (simulating) return;
@@ -395,7 +397,7 @@
     }
     lastDrop = now;
     stats.ins++;
-    pot += 0.05;
+    for (const k of Object.keys(POT_RATE)) pots[k] += POT_RATE[k];
     renderPot();
     incoming.push({ x: dropX, t: 0, v: 1 });
     slotGlow = 0.25;
@@ -538,8 +540,9 @@
   /* ───── ジャックポットチャレンジ ─────
    * 7️⃣7️⃣7️⃣ が揃うと、ボール抽選で JPチャンスの色が決まる（青・緑・赤）。
    * 40秒以内に、広がった JP ポケットへコインを入れると、ポットが払い出される。
-   *   青：1回入れば、ポットの50%　／　緑：3回入れると、ポットの100%
-   *   赤：最初の1枚で決まる。中央に入れば150%、左右に入れば70%
+   *   ポットは、青（小）・緑（中）・赤（大）の3つ。投入のたびに、それぞれ貯まる。決まった色のポットが対象
+   *   青：1回入れば、青ポット全額　／　緑：3回入れると、緑ポット全額
+   *   赤：最初の1枚で決まる。中央に入れば赤ポット全額、左右に入れば半分（残りは持ち越し）
    * 入れるたびに、下の台に小さなメダルタワーが降ってくる。
    */
   const JPC_COLORS = [{ id: 'blue', label: '青', w: 50 }, { id: 'green', label: '緑', w: 35 }, { id: 'red', label: '赤', w: 15 }];
@@ -578,8 +581,8 @@
     const s = Math.ceil(jpc.t);
     if (s === jpc.shown && jpc.got === jpc.gotShown) return;
     jpc.shown = s; jpc.gotShown = jpc.got;
-    const need = jpc.color === 'green' ? `あと${jpc.need - jpc.got}回` : jpc.color === 'red' ? '中央で150%' : 'あと1回';
-    setJp(`🎯 JPチャンス【${jpcLabel(jpc.color)}】 ${need}　残り${s}秒`, 'hit');
+    const need = jpc.color === 'green' ? `あと${jpc.need - jpc.got}回` : jpc.color === 'red' ? '中央で全額' : 'あと1回';
+    setJp(`🎯 JPチャンス【${jpcLabel(jpc.color)}ポット ${Math.floor(pots[jpc.color])}】 ${need}　残り${s}秒`, 'hit');
   }
 
   function challengeEntry(c) {
@@ -590,9 +593,9 @@
     sfx('win');
     if (jpc.color === 'red') {
       const rel = (c.x - jpX0()) / (jpX1() - jpX0());
-      endChallenge(true, rel > 1 / 3 && rel < 2 / 3 ? 1.5 : 0.7);
+      endChallenge(true, rel > 1 / 3 && rel < 2 / 3 ? 1 : 0.5);
     } else if (jpc.got >= jpc.need) {
-      endChallenge(true, jpc.color === 'green' ? 1 : 0.5);
+      endChallenge(true, 1);
     } else {
       jpc.gotShown = -1;
       showChallenge();
@@ -609,8 +612,8 @@
       }
       return;
     }
-    const pay = Math.floor(pot * frac);
-    pot = Math.max(POT_START, pot - pay);
+    const pay = Math.floor(pots[color] * frac);              // その色のポットを払う（残りは次へ持ち越し）
+    pots[color] = Math.max(POT_START[color], pots[color] - pay);
     stats.jp++;
     dbg.jpcWin++; dbg.jpcPaid += pay; dbg.slot += pay;
     stats.won += pay;
@@ -639,7 +642,8 @@
       return;
     }
     const potFrac = 0.5;
-    const prize = o.prize === 'pot' ? Math.floor(pot * potFrac) : (o.prize || 0);
+    const potColor = o.prize === 'pot' ? rollColor() : null;
+    const prize = potColor ? Math.floor(pots[potColor] * potFrac) : (o.prize || 0);
     if (prize) {
       if (!simulating && prize >= 15) {
         // 大きな当たりは、ダブルアップ（賭けるか、そのまま受け取るか）を選べる
@@ -656,7 +660,7 @@
       prog('won', prize);
       prog('payout', prize);
       xp(5);
-      if (o.prize === 'pot') { pot = Math.max(POT_START, pot - prize); stats.jp++; renderPot(); prog('jackpot'); xp(30); }
+      if (potColor) { pots[potColor] = Math.max(POT_START[potColor], pots[potColor] - prize); stats.jp++; renderPot(); prog('jackpot'); xp(30); }
     }
     if (o.fever) startFever(o.fever);
     if (!simulating) {
@@ -1512,7 +1516,7 @@
   resetBtn.addEventListener('click', () => {
     if (!confirm('台のコインを最初の状態に戻します。（手持ちのコインは変わりません）')) return;
     initTable();
-    pot = POT_START;
+    pots = { ...POT_START };
     renderPot();
     save();
     say('台をリセットしました。');
@@ -1543,7 +1547,7 @@
 
   /* ───── 調整用：画面なしで高速シミュレーション ───── */
   function sim(seconds, rate, warmup = 0, opts = {}) {
-    const snap = JSON.stringify({ coins, incoming, front, dir, phase, fmCur, pot, stats, feverT, power, combo, comboT });
+    const snap = JSON.stringify({ coins, incoming, front, dir, phase, fmCur, pots, stats, feverT, power, combo, comboT });
     const before = Wallet.get();
     const wasAuto = auto;
     auto = false;
@@ -1573,7 +1577,7 @@
     res.dbg = { ...dbg };
     const s = JSON.parse(snap);
     coins = s.coins; incoming = s.incoming; front = s.front; dir = s.dir; phase = s.phase; fmCur = s.fmCur;
-    pot = s.pot; stats = s.stats; feverT = s.feverT; power = s.power; combo = s.combo; comboT = s.comboT;
+    pots = s.pots; stats = s.stats; feverT = s.feverT; power = s.power; combo = s.combo; comboT = s.comboT;
     jpc = null;
     popups = []; particles = [];
     simulating = false;

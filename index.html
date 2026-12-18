@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・コイントス・コインキャッチが遊べるコインゲームサイト。ミッションやレベルアップも。">
-<link rel="stylesheet" href="style.css?v=20261218o">
+<link rel="stylesheet" href="style.css?v=20261218p">
 </head>
 <body>
 
@@ -87,7 +87,11 @@
   <!-- ───── コインプッシャー ───── -->
   <section class="game" id="game-pusher">
     <div class="jp-panel">
-      <div class="jp-pot"><span>JACKPOT</span><b id="jpPot">100</b></div>
+      <div class="jp-pots" aria-label="ジャックポット（青・緑・赤）">
+        <div class="jp-pot blue"><span>青</span><b id="jpPotBlue">50</b></div>
+        <div class="jp-pot green"><span>緑</span><b id="jpPotGreen">100</b></div>
+        <div class="jp-pot red"><span>赤</span><b id="jpPotRed">200</b></div>
+      </div>
       <div class="reels" aria-label="ジャックポット抽選">
         <div class="reel">7️⃣</div><div class="reel">7️⃣</div><div class="reel">7️⃣</div>
       </div>
@@ -146,7 +150,7 @@
         <li>投入したコインは、上の台の奥にある投入口から出て、上の台を前へ流れ、前の縁から手前の台へ落ちます。動く板（プッシャー）が台の上のコインを前へ押し出します。</li>
         <li>前面から落ちたコインがそのまま獲得に。銀貨は3枚分、赤い大コインは10枚分です。</li>
         <li>前面中央の <b>JACKPOT</b> ポケットに入るとスロット抽選！当たるとコインがもらえます。</li>
-        <li>⭐⭐⭐ 以上が揃うと <b>FEVER</b>。しばらくの間、獲得コインが2倍になります。7️⃣7️⃣7️⃣ が揃えばジャックポット総取り！</li>
+        <li>⭐⭐⭐ 以上が揃うと <b>FEVER</b>。しばらくの間、獲得コインが2倍になります。7️⃣7️⃣7️⃣ が揃うと<b>ジャックポットチャレンジ</b>！ボール抽選で青・緑・赤のポットが決まり、40秒以内に光るJPポケットへコインを入れるとそのポットを獲得（青=1回、緑=3回、赤=最初の1枚が中央なら全額・左右なら半分）。3つのポットは、投入のたびに貯まります。</li>
         <li>左右の <b>OUT</b> に落ちたコインは戻りません。台の状態は自動保存されます。</li>
         <li>短い間隔で続けて落とすと<b>コンボ</b>。6コンボごとにボーナスコインがもらえます。</li>
         <li><b>パワーアップ</b>はコインを払って使います（レベルで解放。キーボードの1〜4でも使えます）。</li>
@@ -226,16 +230,16 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script src="main.js?v=20261218o"></script>
-<script src="progress.js?v=20261218o"></script>
-<script src="toss.js?v=20261218o"></script>
-<script src="catch.js?v=20261218o"></script>
-<script src="three.min.js?v=20261218o"></script>
-<script src="pusher3d.js?v=20261218o"></script>
-<script src="pusher.js?v=20261218o"></script>
-<script src="doubleup.js?v=20261218o"></script>
-<script src="jpchallenge.js?v=20261218o"></script>
-<script src="wheel.js?v=20261218o"></script>
-<script src="boot.js?v=20261218o"></script>
+<script src="main.js?v=20261218p"></script>
+<script src="progress.js?v=20261218p"></script>
+<script src="toss.js?v=20261218p"></script>
+<script src="catch.js?v=20261218p"></script>
+<script src="three.min.js?v=20261218p"></script>
+<script src="pusher3d.js?v=20261218p"></script>
+<script src="pusher.js?v=20261218p"></script>
+<script src="doubleup.js?v=20261218p"></script>
+<script src="jpchallenge.js?v=20261218p"></script>
+<script src="wheel.js?v=20261218p"></script>
+<script src="boot.js?v=20261218p"></script>
 </body>
 </html>

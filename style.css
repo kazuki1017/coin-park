@@ -179,6 +179,15 @@ footer {
   padding: 6px 18px; text-align: center; min-width: 120px;
   box-shadow: 0 0 14px rgba(245,194,66,.25);
 }
+.jp-pots { display: flex; gap: 6px; }
+.jp-pots .jp-pot { min-width: 0; padding: 4px 10px; }
+.jp-pots .jp-pot b { font-size: 1.15rem; }
+.jp-pot.blue { border-color: #3d8bff; box-shadow: 0 0 12px rgba(61,139,255,.3); }
+.jp-pot.blue span { color: #7db4ff; }
+.jp-pot.green { border-color: #3ddc97; box-shadow: 0 0 12px rgba(61,220,151,.3); }
+.jp-pot.green span { color: #7ff0bd; }
+.jp-pot.red { border-color: #ff5a6e; box-shadow: 0 0 12px rgba(255,90,110,.3); }
+.jp-pot.red span { color: #ff9aa8; }
 .jp-pot span { display: block; font-size: .68rem; letter-spacing: .2em; color: var(--gold); font-weight: 800; }
 .jp-pot b { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 
