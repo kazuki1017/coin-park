@@ -9,12 +9,13 @@ const Hyozan = (() => {
   if (!sec) return null;
 
   const KEY = 'coinpark.hyozan';
-  const CW = 340, CH = 340, CX = 170, CY = 170, RO = 156, RI = 90, TAU = Math.PI * 2;
+  const CW = 340, CH = 400, CX = 170, CY = 200, RO = 156, RI = 90, TAU = Math.PI * 2;
   const BETS = [1, 5, 10, 30];
   const cv = $('#hyCv');
   const ctx = setupCanvas(cv, CW, CH);
   const goBtn = $('#hyGo'), autoBtn = $('#hyAuto'), fastBtn = $('#hyFast');
   const betBtns = $$('[data-hybet]', sec);
+  const viewBtns = $$('[data-hyview]', sec);
   const msg = $('#hyMsg');
   const bigEl = $('#hyBig'), bigT = $('#hyBigT'), bigS = $('#hyBigS');
   const prog = (ev, n = 1) => { try { Progress.event(ev, n); } catch { /* 進行状況が使えなくても遊べる */ } };
@@ -32,15 +33,16 @@ const Hyozan = (() => {
   let bet = BETS.includes(saved.bet) ? saved.bet : 1;
   let stats = { ins: +(saved.stats && saved.stats.ins) || 0, won: +(saved.stats && saved.stats.won) || 0, balls: +(saved.stats && saved.stats.balls) || 0, rushes: +(saved.stats && saved.stats.rushes) || 0, best: +(saved.stats && saved.stats.best) || 0 };
   let fast = !!saved.fast;
+  let viewMode = saved.view === 'top' ? 'top' : 'play';          // play = 筐体の視点（氷山を斜め前から）／top = 真上
   let auto = false;
 
   // 表示用（アニメーションの進みに合わせて動く）
   let view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia };
   let queue = [], anim = null, playing = false, curKey = 't1', wheelRot = 0, hi = -1, tickT = 0, last = 0, raf = 0, running = false;
-  let rushTotal = 0, autoTimer = 0, bigTimer = 0;
+  let rushTotal = 0, autoTimer = 0, bigTimer = 0, ballWin = 0;
   let center = ['氷山クルーン', ''];
 
-  const save = () => store.set(KEY, { st, bet, stats, fast });
+  const save = () => store.set(KEY, { st, bet, stats, fast, view: viewMode });
 
   /* ───── 描画 ───── */
   const COLORS = { UP: ['#f5c242', '#2a1d00'], DIA: ['#2fb7e8', '#02222e'], TORCH: ['#ff8a3d', '#2e1200'], RUSH: ['#ff4d6d', '#fff'], END: ['#8a1c3a', '#fff'], Q: ['#e24fb2', '#fff'], CQ: ['#e24fb2', '#fff'] };
@@ -53,7 +55,9 @@ const Hyozan = (() => {
     return ['#6b7c98', '#fff'];
   }
 
-  function drawWheel(now) {
+  function drawWheel(now) { if (viewMode === 'play') drawTower(now); else drawTop(now); }
+
+  function drawTop(now) {
     const cells = HyozanCore.TABLES[curKey], n = cells.length, seg = TAU / n;
     ctx.clearRect(0, 0, CW, CH);
     const bg = ctx.createRadialGradient(CX, CY, 20, CX, CY, 190);
@@ -109,10 +113,11 @@ const Hyozan = (() => {
     ctx.font = `900 ${center[1] ? 26 : 12}px system-ui, sans-serif`;
     ctx.fillText(center[1] || `BET ${bet}`, CX, CY + 16, RI * 1.6);
 
-    if (anim) drawBall(cells, n);
+    if (anim) drawBall(n);
   }
 
-  function drawBall(cells, n) {
+  // ボールの位置（皿の上の角度と、中心からの距離）。真上の視点も、筐体の視点も、これを使う
+  function ballPose(n) {
     const s = anim.step;
     const phiT = (s.i + 0.5) * TAU / n - Math.PI / 2;
     const e = Math.min(1, anim.t / anim.spinT);
@@ -120,14 +125,140 @@ const Hyozan = (() => {
     const rp = (RO + RI) / 2;
     let r = RO - 12;
     if (e > 0.45) { const k = Math.min(1, (e - 0.45) / 0.4); r = RO - 12 + (rp - (RO - 12)) * (k * k * (3 - 2 * k)); }
-    if (e > 0.8) r += 5 * Math.abs(Math.sin((e - 0.8) * Math.PI * 9)) * (1 - e) / 0.2;
-    const a = wheelRot + phi;
-    const x = CX + r * Math.cos(a), y = CY + r * Math.sin(a);
+    let hop = 0;
+    if (e > 0.8) hop = 5 * Math.abs(Math.sin((e - 0.8) * Math.PI * 9)) * (1 - e) / 0.2;
+    return { phi, r, hop };
+  }
+
+  function drawBall(n) {
+    const { phi, r, hop } = ballPose(n);
+    const a = wheelRot + phi, rr = r + hop;
+    const x = CX + rr * Math.cos(a), y = CY + rr * Math.sin(a);
     const g = ctx.createRadialGradient(x - 2.5, y - 3, 1, x, y, 9);
     g.addColorStop(0, '#fff'); g.addColorStop(1, '#9cb4d6');
     ctx.beginPath(); ctx.arc(x, y, 8.5, 0, TAU);
     ctx.fillStyle = g; ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+
+  /* ───── 筐体の視点：氷山（3段のクルーンと天井のルーレット）を、斜め前から見る ───── */
+  const TIERS = [
+    { key: 't4', cy: 96, rx: 50, ry: 15, h: 10, k: 0.42, spd: -1.7, name: '天井' },
+    { key: 't3', cy: 158, rx: 80, ry: 24, h: 12, k: 0.48, spd: 1.2, name: '3段目' },
+    { key: 't2', cy: 228, rx: 114, ry: 34, h: 14, k: 0.5, spd: -0.9, name: '2段目' },
+    { key: 't1', cy: 296, rx: 152, ry: 46, h: 16, k: 0.52, spd: 0.7, name: '1段目' },
+  ];
+
+  function iceCrystals() {
+    const spikes = [[0, 26, 120], [26, 40, 96], [50, 62, 118], [292, 306, 112], [314, 326, 92], [330, 340, 120]];
+    ctx.fillStyle = 'rgba(190,235,255,.28)';
+    for (const [x0, xm, h] of spikes) {
+      ctx.beginPath(); ctx.moveTo(x0 - 14, CH); ctx.lineTo(xm, CH - h); ctx.lineTo(x0 + 22, CH); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.fillRect(0, CH - 6, CW, 6);
+  }
+
+  function drawTier(t, active, now) {
+    const cells = HyozanCore.TABLES[t.key], n = cells.length, seg = TAU / n, rot = wheelRot * t.spd;
+    ctx.save();
+    ctx.globalAlpha = active ? 1 : 0.6;
+    // 側面（手前の半分）
+    const steps = 36;
+    ctx.beginPath();
+    for (let s = 0; s <= steps; s++) { const a = (s / steps) * Math.PI; ctx.lineTo(CX + t.rx * Math.cos(a), t.cy + t.ry * Math.sin(a)); }
+    for (let s = steps; s >= 0; s--) { const a = (s / steps) * Math.PI; ctx.lineTo(CX + t.rx * Math.cos(a), t.cy + t.ry * Math.sin(a) + t.h); }
+    ctx.closePath();
+    const sg = ctx.createLinearGradient(0, t.cy, 0, t.cy + t.ry + t.h);
+    sg.addColorStop(0, '#8fd8ff'); sg.addColorStop(1, '#2a6fb0');
+    ctx.fillStyle = sg; ctx.fill();
+    ctx.strokeStyle = '#d8f3ff'; ctx.lineWidth = 1.2; ctx.stroke();
+    // 皿の中央（穴）
+    ctx.beginPath(); ctx.ellipse(CX, t.cy, t.rx * t.k, t.ry * t.k, 0, 0, TAU);
+    ctx.fillStyle = '#0b2447'; ctx.fill();
+    // 穴の並び
+    for (let i = 0; i < n; i++) {
+      const c = cells[i], a0 = rot + i * seg - Math.PI / 2, a1 = a0 + seg;
+      const [fill, ink] = cellStyle(c);
+      ctx.beginPath();
+      const m = 7;
+      for (let s = 0; s <= m; s++) { const a = a0 + (a1 - a0) * s / m; ctx.lineTo(CX + t.rx * Math.cos(a), t.cy + t.ry * Math.sin(a)); }
+      for (let s = m; s >= 0; s--) { const a = a0 + (a1 - a0) * s / m; ctx.lineTo(CX + t.rx * t.k * Math.cos(a), t.cy + t.ry * t.k * Math.sin(a)); }
+      ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.strokeStyle = 'rgba(6,20,45,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
+      if (active && i === hi) { ctx.fillStyle = `rgba(255,255,255,${0.4 + 0.3 * Math.sin(now / 90)})`; ctx.fill(); }
+      const am = a0 + seg / 2, f = (1 + t.k) / 2;
+      if (Math.sin(am) > 0.12) {                       // 手前側の穴だけ、文字を読める
+        ctx.fillStyle = ink;
+        ctx.font = `800 ${Math.max(8, Math.round((n > 12 ? 10 : 13) * t.rx / 110))}px system-ui, sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(c.label, CX + t.rx * f * Math.cos(am), t.cy + t.ry * f * Math.sin(am));
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawTower(now) {
+    ctx.clearRect(0, 0, CW, CH);
+    const bg = ctx.createLinearGradient(0, 0, 0, CH);
+    bg.addColorStop(0, '#0a1740'); bg.addColorStop(0.55, '#14407a'); bg.addColorStop(1, '#2a8fd0');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, CW, CH);
+    ctx.fillStyle = 'rgba(255,255,255,.4)';                  // 雪
+    for (let i = 0; i < 30; i++) {
+      const x = (i * 97 + now * 0.012 * (1 + (i % 3))) % CW, y = (i * 53 + now * 0.04 * (1 + (i % 4))) % CH;
+      ctx.fillRect(x, y, 1.8, 1.8);
+    }
+    iceCrystals();
+    // 天井の氷柱（吹雪が舞う）
+    const sp = ctx.createLinearGradient(0, 14, 0, 100);
+    sp.addColorStop(0, 'rgba(210,245,255,0)'); sp.addColorStop(1, 'rgba(210,245,255,.7)');
+    ctx.fillStyle = sp;
+    ctx.beginPath(); ctx.moveTo(CX - 26, 96); ctx.lineTo(CX, 16); ctx.lineTo(CX + 26, 96); ctx.closePath(); ctx.fill();
+    // 段のあいだの氷の柱
+    for (let k = 0; k < TIERS.length - 1; k++) {
+      const up = TIERS[k], lo = TIERS[k + 1];
+      ctx.fillStyle = 'rgba(190,235,255,.22)';
+      ctx.beginPath();
+      ctx.moveTo(CX - up.rx * 0.8, up.cy + up.ry + up.h);
+      ctx.lineTo(CX + up.rx * 0.8, up.cy + up.ry + up.h);
+      ctx.lineTo(CX + lo.rx * 0.45, lo.cy);
+      ctx.lineTo(CX - lo.rx * 0.45, lo.cy);
+      ctx.closePath(); ctx.fill();
+    }
+    for (const t of TIERS) drawTier(t, t.key === curKey, now);
+    ctx.font = '26px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.fillText('🐧', CX, TIERS[2].cy - 1);                // 中央のペンギン（再抽選の入り口）
+
+    // ボール
+    if (anim) {
+      const t = TIERS.find((k) => k.key === curKey), n = HyozanCore.TABLES[curKey].length;
+      const { phi, r, hop } = ballPose(n);
+      const a = wheelRot * t.spd + phi;
+      const f = t.k + (1 - t.k) * Math.min(1, Math.max(0, (r - RI) / (RO - RI)));
+      const x = CX + t.rx * f * Math.cos(a), y = t.cy + t.ry * f * Math.sin(a) - hop * 0.6;
+      const br = 3.6 + 5 * t.rx / 152;
+      ctx.fillStyle = 'rgba(0,0,0,.3)';
+      ctx.beginPath(); ctx.ellipse(x, y + br * 0.7, br, br * 0.4, 0, 0, TAU); ctx.fill();
+      const g = ctx.createRadialGradient(x - br * 0.3, y - br * 0.4, 1, x, y, br);
+      g.addColorStop(0, '#fff'); g.addColorStop(1, '#9cb4d6');
+      ctx.beginPath(); ctx.arc(x, y, br, 0, TAU); ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    // 結果の表示（下の帯）
+    ctx.fillStyle = 'rgba(5,16,40,.82)';
+    ctx.beginPath(); ctx.roundRect(14, CH - 38, CW - 28, 28, 8); ctx.fill();
+    ctx.strokeStyle = '#ff5cc8'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left'; ctx.fillStyle = '#9fd8ff'; ctx.font = '800 12px system-ui, sans-serif';
+    const tn = (TIERS.find((k) => k.key === curKey) || {}).name || '';
+    ctx.fillText(anim ? tn : '氷山クルーン', 26, CH - 24);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 14px system-ui, sans-serif';
+    ctx.fillText(center[1] || (anim ? center[0] : 'ボールを発射！'), CX, CH - 24, 150);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#ffd45e'; ctx.font = '900 14px system-ui, sans-serif';
+    ctx.fillText(anim && center[1] ? center[0] : '', CW - 26, CH - 24, 90);
   }
 
   /* ───── 表示の更新 ───── */
@@ -138,6 +269,10 @@ const Hyozan = (() => {
     $('#hyTg').textContent = dots(view.tg, 3) + (st.green ? ' ✓' : '');
     $('#hyDia').textContent = view.dia;
     $$('#hyTiers [data-t]').forEach((el) => el.classList.toggle('on', el.dataset.t === curKey));
+    $('#hyLedCredit').textContent = Wallet.get().toLocaleString('ja-JP');
+    $('#hyLedBet').textContent = bet;
+    $('#hyLedWin').textContent = ballWin.toLocaleString('ja-JP');
+    viewBtns.forEach((b) => { const on = b.dataset.hyview === viewMode; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     goBtn.textContent = `ボールを発射（${bet}）`;
     goBtn.disabled = playing;
     betBtns.forEach((b) => { const on = +b.dataset.hybet === bet; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); b.disabled = playing; });
@@ -186,6 +321,7 @@ const Hyozan = (() => {
     let line = '';
     let head = label;
     if (s.pay > 0) {
+      ballWin += s.pay;
       Wallet.add(s.pay);
       stats.won += s.pay;
       prog('won', s.pay); prog('payout', s.pay);
@@ -281,7 +417,7 @@ const Hyozan = (() => {
   function launch() {
     if (playing) return;
     if (!Wallet.spend(bet)) { say('コインが足りません。（ほかのゲームで稼ごう）'); if (auto) { auto = false; renderStatus(); } return; }
-    stats.ins += bet; stats.balls++;
+    stats.ins += bet; stats.balls++; ballWin = 0;
     prog('hyoPlay'); xp(1);
     Sfx.drop();
     const r = HyozanCore.playBall(st, bet);
@@ -318,6 +454,8 @@ const Hyozan = (() => {
   goBtn.addEventListener('click', launch);
   autoBtn.addEventListener('click', () => { auto = !auto; renderStatus(); if (auto && !playing) launch(); });
   fastBtn.addEventListener('click', () => { fast = !fast; save(); renderStatus(); });
+  viewBtns.forEach((b) => b.addEventListener('click', () => { viewMode = b.dataset.hyview === 'top' ? 'top' : 'play'; save(); renderStatus(); }));
+  Wallet.onChange(() => { if (running) renderStatus(); });
   window.addEventListener('pagehide', flush);
 
   registerGame('hyozan', {

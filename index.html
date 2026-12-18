@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・氷山クルーン・コイントス・コインキャッチが遊べるコインゲームサイト。ミッションやレベルアップも。">
-<link rel="stylesheet" href="style.css?v=20261218r">
+<link rel="stylesheet" href="style.css?v=20261218s">
 </head>
 <body>
 
@@ -174,9 +174,21 @@
         <div>◆<b id="hyDia">0</b>/8</div>
       </div>
     </div>
-    <div class="canvas-box">
+    <div class="hy-cabinet">
+      <div class="hy-led" aria-label="表示パネル">
+        <div><span>CREDIT</span><b id="hyLedCredit">0</b></div>
+        <div><span>BET</span><b id="hyLedBet">1</b></div>
+        <div><span>WIN</span><b id="hyLedWin">0</b></div>
+      </div>
+      <div class="canvas-box">
       <canvas id="hyCv" aria-label="クルーン"></canvas>
       <div class="bigwin" id="hyBig" hidden><b id="hyBigT"></b><span id="hyBigS"></span></div>
+      </div>
+    </div>
+    <div class="row views hy-views" role="group" aria-label="視点の切り替え">
+      <span class="views-label">視点</span>
+      <button class="chip" data-hyview="play" aria-pressed="true">筐体</button>
+      <button class="chip" data-hyview="top" aria-pressed="false">真上</button>
     </div>
     <div class="row bets" role="group" aria-label="ベット">
       <button class="chip" data-hybet="1" aria-pressed="false">1</button>
@@ -279,18 +291,18 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script src="main.js?v=20261218r"></script>
-<script src="progress.js?v=20261218r"></script>
-<script src="toss.js?v=20261218r"></script>
-<script src="catch.js?v=20261218r"></script>
-<script src="three.min.js?v=20261218r"></script>
-<script src="pusher3d.js?v=20261218r"></script>
-<script src="pusher.js?v=20261218r"></script>
-<script src="doubleup.js?v=20261218r"></script>
-<script src="jpchallenge.js?v=20261218r"></script>
-<script src="hyozan-core.js?v=20261218r"></script>
-<script src="hyozan.js?v=20261218r"></script>
-<script src="wheel.js?v=20261218r"></script>
-<script src="boot.js?v=20261218r"></script>
+<script src="main.js?v=20261218s"></script>
+<script src="progress.js?v=20261218s"></script>
+<script src="toss.js?v=20261218s"></script>
+<script src="catch.js?v=20261218s"></script>
+<script src="three.min.js?v=20261218s"></script>
+<script src="pusher3d.js?v=20261218s"></script>
+<script src="pusher.js?v=20261218s"></script>
+<script src="doubleup.js?v=20261218s"></script>
+<script src="jpchallenge.js?v=20261218s"></script>
+<script src="hyozan-core.js?v=20261218s"></script>
+<script src="hyozan.js?v=20261218s"></script>
+<script src="wheel.js?v=20261218s"></script>
+<script src="boot.js?v=20261218s"></script>
 </body>
 </html>
