@@ -34,9 +34,169 @@ const Sfx = (() => {
     } catch { /* audio not available */ }
   }
 
+  /* ── 実物の質感：ノイズと、整数倍でない倍音で、金属・床・モーターの音を作る ── */
+  let master = null, noiseBuf = null, voices = 0, amb = null, ambStamp = 0;
+
+  function ac() {
+    if (!on) return null;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      if (!master) {
+        master = ctx.createGain();
+        master.gain.value = 0.7;
+        const comp = ctx.createDynamicsCompressor();
+        const lim = ctx.createWaveShaper();                  // やわらかい上限（tanh）：どれだけ重なっても 0.8 を超えない
+        lim.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(((i - 1024) / 1024) * 2) * 0.8);
+        master.connect(comp).connect(lim).connect(ctx.destination);
+      }
+      return ctx;
+    } catch { return null; }
+  }
+
+  function noise() {
+    if (!noiseBuf) {
+      const n = ctx.sampleRate;
+      noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return noiseBuf;
+  }
+
+  // 短いノイズ（打撃の「コツ」）。freq 以上／以下を通す
+  function burst(t, type, freq, vol, dur) {
+    const s = ctx.createBufferSource();
+    s.buffer = noise();
+    const f = ctx.createBiquadFilter();
+    f.type = type; f.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(master);
+    s.start(t, Math.random() * 0.5);
+    s.stop(t + dur + 0.01);
+  }
+
+  function ring(t, freq, vol, dur, type = 'sine') {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  // 金属のコイン同士が当たる音。v: 強さ 0〜1、pitch: 音の高さの倍率
+  function clink(v = 0.6, pitch = 1, delay = 0) {
+    if (!ac() || voices > 18) return;
+    voices++;
+    setTimeout(() => { voices--; }, 220);
+    const t = ctx.currentTime + delay, vol = 0.025 + 0.11 * v;
+    burst(t, 'highpass', 3400 * pitch, vol, 0.022);
+    const j = () => 0.94 + Math.random() * 0.12;
+    ring(t, 2620 * pitch * j(), vol * 0.55, 0.06 + 0.1 * v);
+    ring(t, 3970 * pitch * j(), vol * 0.4, 0.04 + 0.07 * v);
+    ring(t, 6230 * pitch * j(), vol * 0.22, 0.03 + 0.04 * v);
+  }
+
+  // コインが台やトレーに落ちる、鈍い音
+  function thud(v = 0.5, pitch = 1) {
+    if (!ac() || voices > 18) return;
+    voices++;
+    setTimeout(() => { voices--; }, 220);
+    const t = ctx.currentTime, vol = 0.04 + 0.14 * v;
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(190 * pitch, t);
+    o.frequency.exponentialRampToValueAtTime(70 * pitch, t + 0.09);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + 0.13);
+    burst(t, 'lowpass', 1500, vol * 0.7, 0.05);
+    clink(v * 0.45, pitch * 0.82, 0.01);
+  }
+
   return {
     get on() { return on; },
-    toggle() { on = !on; store.set('coinpark.sound', on); return on; },
+    toggle() { on = !on; store.set('coinpark.sound', on); if (!on) this.ambient(0, 0, 0); return on; },
+    clink,
+    thud,
+    // 板が行き止まりで止まる「ゴトッ」
+    clunk(v = 0.5) {
+      if (!ac()) return;
+      const t = ctx.currentTime, vol = 0.05 + 0.12 * v;
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(95, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.15);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g).connect(master);
+      o.start(t);
+      o.stop(t + 0.2);
+      burst(t, 'lowpass', 500, vol * 0.8, 0.07);
+    },
+    // 投入口：コインがスリットに入り、シュートを転がり落ちる「カラカラ…」（だんだん速くなる）
+    slot() {
+      if (!ac()) return;
+      const t0 = ctx.currentTime;
+      let t = t0 + 0.01, gap = 0.07;
+      for (let i = 0; i < 7; i++) { burst(t, 'bandpass', 2300 + i * 170, 0.02 + i * 0.004, 0.012); t += gap; gap *= 0.85; }
+      ring(t0, 1900, 0.02, 0.1);
+    },
+    // 払い出し口に落ちたコイン：トレーにぶつかって、転がる
+    tray(value = 1) {
+      if (!ac()) return;
+      const big = Math.min(1, 0.45 + value * 0.05);
+      clink(big, 0.8 + Math.random() * 0.2);
+      clink(big * 0.7, 1 + Math.random() * 0.2, 0.045 + Math.random() * 0.03);
+      if (Math.random() < 0.6) clink(big * 0.4, 1.15, 0.12 + Math.random() * 0.05);
+      if (value >= 3) { ring(ctx.currentTime, 1760, 0.02, 0.25); ring(ctx.currentTime + 0.05, 2349, 0.018, 0.3); }
+    },
+    // OUT：サイドの溝に落ちて、からんと鳴る
+    gutter() { thud(0.4, 1.1); },
+    // 連続音：板のモーターと、山が押されるときの、コインの擦れる音。毎フレーム呼ぶ（止まれば自然に消える）
+    ambient(motor, scrape, speed) {
+      if (!on) { if (amb) { amb.mg.gain.value = 0; amb.sg.gain.value = 0; } return; }
+      if (!amb && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+      if (!ac()) return;
+      if (!amb) {
+        const mo = ctx.createOscillator();
+        mo.type = 'triangle';
+        mo.frequency.value = 70;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 420;
+        const mg = ctx.createGain();
+        mg.gain.value = 0;
+        mo.connect(lp).connect(mg).connect(master);
+        mo.start();
+        const sc = ctx.createBufferSource();
+        sc.buffer = noise(); sc.loop = true;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 0.8;
+        const sg = ctx.createGain();
+        sg.gain.value = 0;
+        sc.connect(bp).connect(sg).connect(master);
+        sc.start();
+        amb = { mo, mg, bp, sg };
+        setInterval(() => {                                  // 画面を離れた・タブが隠れた、など：更新が止まったら消す
+          if (amb && performance.now() - ambStamp > 400) { amb.mg.gain.value = 0; amb.sg.gain.value = 0; }
+        }, 250);
+      }
+      ambStamp = performance.now();
+      const t = ctx.currentTime;
+      amb.mg.gain.setTargetAtTime(0.03 * motor, t, 0.08);
+      amb.mo.frequency.setTargetAtTime(62 + speed * 0.35, t, 0.08);
+      amb.sg.gain.setTargetAtTime(0.07 * scrape, t, 0.06);
+      amb.bp.frequency.setTargetAtTime(900 + scrape * 1400, t, 0.1);
+    },
     coin() { tone(988, 0.08, 'square', 0.04); tone(1319, 0.16, 'square', 0.04, 0.07); },
     flip() { [300, 420, 560, 740].forEach((f, i) => tone(f, 0.12, 'triangle', 0.06, i * 0.12)); },
     win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.2, 'triangle', 0.09, i * 0.09)); },

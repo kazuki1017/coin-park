@@ -63,6 +63,8 @@
   ];
 
   let front = FRONT_MIN, dir = 1, phase = 0, fmCur = FRONT_BASE, clock = 0;
+  // 手ごたえ：当たった強さ・板に押されているコインの数・台の振動
+  let imp = [], pushN = 0, pushSpd = 0, rumble = 0, kick = 0, landN = 0;
   let coins = [], incoming = [], popups = [], particles = [];
   let dropX = W / 2;
   let auto = false, autoT = 0;
@@ -77,6 +79,7 @@
   const dbg = { slot: 0, entries: 0, outs: 0, fever: 0, combo: 0, climbs: 0, jpcStart: 0, jpcWin: 0, jpcPaid: 0 };
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const INTIME = 0.5;                       // 投入されたコインが、シュートを転がって台に落ちるまで（秒）
   const sAt = (y) => 0.6 + 0.3 * (y / H);                 // 横方向の拡大率（奥0.6 → 手前0.9）
   const syAt = (y) => { const t = y / H; return T0 + D * (0.6 * t + 0.15 * t * t) / 0.75; };
   const projFlat = (x, y, z = 0) => {
@@ -125,7 +128,7 @@
     lv: 0, hz: 0, vz: 0, sp: Math.random() * 6.283, w: 0, cd: 0,       // 積み重なりの段・高さ・向き・回転の速さ
     jt: 0, jf: 0, soft: 0, pullTo: null, pullT: 0, air: false,        // 詰まりの時間・押し返しをやわらげる時間・乗り上げ中の相手・縁から落下中
   });
-  const sfx = (name, arg) => { if (!simulating) Sfx[name](arg); };
+  const sfx = (name, ...args) => { if (!simulating) Sfx[name](...args); };
   const buzz = (p) => { if (!simulating) Haptics.buzz(p); };
   const prog = (ev, n = 1) => { if (!simulating) Progress.event(ev, n); };
   const xp = (n) => { if (!simulating) Progress.addXp(n); };
@@ -401,7 +404,7 @@
     renderPot();
     incoming.push({ x: dropX, t: 0, v: 1 });
     slotGlow = 0.25;
-    sfx('drop');
+    sfx('slot');
     prog('drop');
     xp(1);
     renderStats();
@@ -722,6 +725,7 @@
 
         const rvn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
         if (rvn < 0) {
+          if (rvn < -16 && imp.length < 8) imp.push(-rvn);
           const jn = -(1 + E_COIN) * rvn / 2;                 // 法線方向の力積（反発つき）
           a.vx -= jn * nx; a.vy -= jn * ny;
           b.vx += jn * nx; b.vy += jn * ny;
@@ -788,8 +792,16 @@
     const front0 = front;
     front = FRONT_MIN + (fmCur - FRONT_MIN) * 0.5 * (1 - Math.cos(phase));
     const plateV = (front - front0) / h;
-    dir = plateV >= 0 ? 1 : -1;
+    const ndir = plateV >= 0 ? 1 : -1;
+    if (ndir !== dir && !simulating) {                // 板が端で折り返す：ゴトッという手ごたえ
+      const load = Math.min(1, pushN / 14);
+      sfx('clunk', ndir < 0 ? 0.3 + 0.7 * load : 0.25);
+      if (ndir < 0) { kick = Math.max(kick, 0.35 + 0.65 * load); if (load > 0.6) buzz(12); }
+    }
+    dir = ndir;
     const pushV = Math.max(0, plateV);
+    pushSpd = Math.abs(plateV);
+    pushN = 0;
 
     const deck = [], plat = [];
     for (const c of coins) {
@@ -854,6 +866,7 @@
           else {                                                     // 板に押される：深くめり込んでいても、一瞬では動かさない
             c.y = Math.min(front + R, c.y + 300 * h);
             if (c.vy < pushV) c.vy = pushV;
+            if (pushV > 8) pushN++;
             if (c.y - R >= front - 0.01) c.air = false;
           }
         }
@@ -899,7 +912,7 @@
     stats.won += val;
     popups.push({ x: c.x, y: H + 22, text: `+${val}`, t: 0, color: feverT > 0 ? '#ff9ad8' : '#f5c242' });
     burst(c.x, H - 4, c.v >= 3 ? 10 : 4, c.v >= 10 ? ['#ff5a6e', '#ffd3d8'] : ['#f5c242', '#fff1b0'], 90, 0.5);
-    sfx('coin');
+    sfx('tray', c.v);
     prog('won', val);
     xp(c.v);
 
@@ -942,17 +955,34 @@
     c.kind = 'out';
     c.dx = c.x < W / 2 ? -1 : 1;
     dbg.outs++;
+    sfx('gutter');
     popups.push({ x: clamp(c.x, 20, W - 20), y: H - 6, text: 'OUT', t: 0, color: '#ff8a9a' });
+  }
+
+  // 手ごたえ：当たった強さに合わせた「カチッ」、板の駆動音、押されるコインの擦れる音、台の揺れ
+  function feel(dt) {
+    if (simulating) { imp.length = 0; return; }
+    imp.sort((a, b) => b - a);
+    for (let i = 0; i < Math.min(3, imp.length); i++) sfx('clink', clamp(imp[i] / 110, 0.1, 1), 0.85 + Math.random() * 0.35, i * 0.012);
+    imp.length = 0;
+    const load = Math.min(1, pushN / 14);
+    const moving = clamp(pushSpd / 70, 0, 1);
+    sfx('ambient', 0.5 + 0.5 * moving, load * moving, pushSpd);
+    const rt = reduceMotion ? 0 : load * moving;
+    rumble += (rt - rumble) * Math.min(1, dt * 12);
+    kick = Math.max(0, kick - dt * 5);
   }
 
   function update(dt) {
     clock += dt;
+    landN = 0;
     step(dt / 2);
     step(dt / 2);
+    feel(dt);
 
     for (const g of incoming) {
       g.t += dt;
-      if (g.t >= 0.3) {
+      if (g.t >= INTIME) {
         const c = newCoin(g.x, R + 8, g.v);
         c.deck = true;
         let top = -1;                                         // 落ちた先にコインの山があれば、その上に乗る
@@ -962,6 +992,7 @@
           if (ox * ox + oy * oy < R * R * 1.44 && o.lv > top) top = o.lv;
         }
         if (top >= 0) { c.lv = Math.min(MAX_LV, top + 1); c.hz = c.lv * LV_STEP + 9; }
+        sfx('thud', 0.45, 1.15);
         coins.push(c);
         g.done = true;
       }
@@ -980,7 +1011,12 @@
       if (c.z > 0) {
         c.vz = (c.vz || 0) + 700 * dt;
         c.z = Math.max(0, c.z - c.vz * dt);
-        if (c.z === 0) { c.vz = 0; burst(c.x, c.y, 3, ['#d8fbff', '#ffffff'], 40, 0.3, 120); }
+        if (c.z === 0) {
+          const vi = c.vz;
+          c.vz = 0;
+          burst(c.x, c.y, 3, ['#d8fbff', '#ffffff'], 40, 0.3, 120);
+          if (landN++ < 3) sfx('thud', clamp(vi / 330, 0.15, 1), 0.9 + Math.random() * 0.25);      // 台に落ちた音
+        }
       }
       if (c.fall) {
         c.fall += dt;
@@ -1386,7 +1422,7 @@
     drawSlot();
     for (const g of incoming) {
       if (g.t < 0) continue;
-      const e = Math.min(1, g.t / 0.3);
+      const e = Math.min(1, g.t / INTIME);
       const gx = g.sx === undefined ? g.x : g.sx + (g.x - g.sx) * e;
       const p = proj(gx, (R + 8) * e, ZD + 8 * (1 - e) + 14 * Math.sin(Math.PI * e));
       pileCoin(p.x, p.y, p.s, g.v, 1.05);
@@ -1400,8 +1436,9 @@
       ctx.clearRect(0, 0, SW, SH);
       try {
         view3d.render({
-          clock, coins, incoming, front, dropX, slotGlow, feverT, power, flash,
-          shake: reduceMotion ? 0 : shake, jpX0: jpX0(), jpX1: jpX1(),
+          clock, coins, incoming, inTime: INTIME, front, dropX, slotGlow, feverT, power, flash,
+          shake: reduceMotion ? 0 : shake, rumble: reduceMotion ? 0 : rumble, kick: reduceMotion ? 0 : kick,
+          jpX0: jpX0(), jpX1: jpX1(),
         });
       } catch (err) {
         dropView3d();
@@ -1599,6 +1636,7 @@
       setAuto(false);
       save();
       cancelAnimationFrame(raf);
+      Sfx.ambient(0, 0, 0);
     },
     sim,
     startFever,

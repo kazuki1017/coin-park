@@ -357,23 +357,71 @@ const Pusher3D = (() => {
       bulbs.push(b);
     }
 
-    // 投入口（上の台の奥。左右に動く）
+    // 投入口：奥の上に吊るされた投入ユニット。コインは縁を下にしてスリットから入り、斜めのシュートを転がって、手前の台へ倒れ込む
+    const PA = { z: -34, h: 96 }, PB = { z: 6, h: 44 };      // シュートに沿った、コインの中心の通り道（始まりは、投入ユニットの中）
+    const FACE_Z = -20;                                        // 投入ユニットの前の面
+    const tf = (FACE_Z + 0.6 - PA.z) / (PB.z - PA.z);          // 道のうち、前の面から出てくる位置
+    const hs = PA.h + (PB.h - PA.h) * tf;                      // スリットの高さ
     const slot = new THREE.Group();
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(44, 18, 16),
+    const steel = new THREE.MeshStandardMaterial({ color: 0xcfd8ea, metalness: 0.9, roughness: 0.22, envMapIntensity: 1.5 });
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(84, 54, 20),
       new THREE.MeshStandardMaterial({ color: 0x0a1448, metalness: 0.7, roughness: 0.3, envMapIntensity: 1.2 }));
+    housing.position.set(0, hs + 9, FACE_Z - 10);
     housing.castShadow = true;
     slot.add(housing);
-    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(44.6, 18.6, 16.6)),
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(84.6, 54.6, 20.6)),
       new THREE.LineBasicMaterial({ color: 0x7ff3ff }));
+    frame.position.copy(housing.position);
     slot.add(frame);
-    const slotHole = new THREE.Mesh(new THREE.PlaneGeometry(30, 6), new THREE.MeshBasicMaterial({ color: 0x02040f }));
-    slotHole.position.set(0, -2, 8.2);
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(12, 36, 2), steel);          // スリットの金属の枠
+    bezel.position.set(0, hs, FACE_Z - 0.4);
+    slot.add(bezel);
+    const slotHole = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 31), new THREE.MeshBasicMaterial({ color: 0x02040f }));   // コインは縦に入るので、スリットも縦長
+    slotHole.position.set(0, hs, FACE_Z + 0.62);
     slot.add(slotHole);
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(5, 9, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 2.4, 2.6) }));
-    arrow.rotation.x = Math.PI;
-    arrow.position.set(0, -14, 8);
-    slot.add(arrow);
-    slot.position.set(0, ZD + 22, 4);
+    const coinLabel = new THREE.Mesh(new THREE.PlaneGeometry(58, 10.5),
+      new THREE.MeshBasicMaterial({ map: labelTexture('COIN', 'rgba(255,230,140,.95)'), transparent: true, depthWrite: false }));
+    coinLabel.position.set(0, hs + 27.5, FACE_Z + 0.2);
+    const marquee = new THREE.Mesh(new THREE.BoxGeometry(76, 2.2, 1), neonCyan);       // 上の縁の、光る帯
+    marquee.position.set(0, hs + 34, FACE_Z + 0.3);
+    slot.add(marquee);
+    slot.add(coinLabel);
+    const lamps = [];
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const l = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 8), new THREE.MeshBasicMaterial({ color: 0x555a88 }));
+        l.position.set(sx * (17 + i * 8), hs + 2, FACE_Z + 0.4);
+        slot.add(l);
+        lamps.push(l);
+      }
+    }
+    // シュート：金属の底と、透明なアクリルの側板
+    const cdz = PB.z - PA.z, cdh = PA.h - PB.h, alpha = Math.atan2(cdh, cdz), clen = Math.hypot(cdz, cdh);
+    const cnz = Math.sin(alpha), cny = Math.cos(alpha);
+    const ct0 = tf, ct1 = 1.08, ctm = (ct0 + ct1) / 2, cl = (ct1 - ct0) * clen;
+    const cmz = PA.z + cdz * ctm, cmh = PA.h - cdh * ctm;
+    const acrylic = new THREE.MeshStandardMaterial({ color: 0xa8e4ff, metalness: 0.1, roughness: 0.1, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.2 });
+    const chuteFloor = new THREE.Mesh(new THREE.BoxGeometry(7, 1.4, cl), steel);
+    chuteFloor.position.set(0, cmh - (R + 0.7) * cny, cmz - (R + 0.7) * cnz);
+    chuteFloor.rotation.x = alpha;
+    chuteFloor.castShadow = true;
+    slot.add(chuteFloor);
+    for (const sx of [-1, 1]) {
+      const rl = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2 * R + 2, cl), acrylic);
+      rl.position.set(sx * 3.9, cmh, cmz);
+      rl.rotation.x = alpha;
+      slot.add(rl);
+    }
+    // 投入ユニットを吊るす、横のレール
+    for (const sx of [-1, 1]) {
+      const hg = new THREE.Mesh(new THREE.BoxGeometry(7, 10, 9), steel);
+      hg.position.set(sx * 26, hs + 41, FACE_Z - 10);
+      slot.add(hg);
+    }
+    const track = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, W + 16, 12), steel);
+    track.rotation.z = Math.PI / 2;
+    track.position.set(0, hs + 44, FACE_Z - 10);
+    scene.add(track);
     scene.add(slot);
     const guideGeo = new THREE.BufferGeometry();
     const guidePos = new Float32Array(6);
@@ -462,11 +510,14 @@ const Pusher3D = (() => {
       cur.fov += (tgt.fov - cur.fov) * kv;
       if (Math.abs(camera.fov - cur.fov) > 0.005) { camera.fov = cur.fov; camera.updateProjectionMatrix(); }
 
+      // 台の手ごたえ：山を押しているときの細かい振動と、板が戻るときの、わずかな沈み込み
+      const rb = s.rumble || 0, kk = s.kick || 0;
+      const rx = rb ? Math.sin(t * 61) * rb * 2.4 : 0, ry = (rb ? Math.sin(t * 73 + 1) * rb * 2 : 0) - kk * kk * 6;
       camera.position.set(
-        cur.pos[0] + (Math.sin(t * 0.45) * 9 + parallax * 34) * cur.sway + (sh ? (Math.random() - 0.5) * sh : 0),
-        cur.pos[1] + Math.sin(t * 0.33) * 4 * cur.sway + (sh ? (Math.random() - 0.5) * sh : 0),
+        cur.pos[0] + (Math.sin(t * 0.45) * 9 + parallax * 34) * cur.sway + (sh ? (Math.random() - 0.5) * sh : 0) + rx,
+        cur.pos[1] + Math.sin(t * 0.33) * 4 * cur.sway + (sh ? (Math.random() - 0.5) * sh : 0) + ry,
         cur.pos[2]);
-      camera.lookAt(cur.look[0] + parallax * 10 * cur.sway, cur.look[1], cur.look[2]);
+      camera.lookAt(cur.look[0] + parallax * 10 * cur.sway + rx * 2.4, cur.look[1] + ry * 2.2, cur.look[2]);      // 視線そのものを揺らす（位置だけだと、ほとんど動いて見えない）
       camera.updateMatrixWorld();
 
       // デッキ
@@ -489,7 +540,12 @@ const Pusher3D = (() => {
       const lit = s.slotGlow > 0;
       frame.material.color.set(lit ? 0xffffff : 0x7ff3ff);
       slotHole.material.color.set(lit ? 0xfff7c2 : 0x02040f);
-      guidePos.set([slot.position.x, ZD + 12, 8, slot.position.x, ZD + 3, R + 8]);
+      lamps.forEach((l, i) => {
+        const on = lit || (i + Math.floor(t * 5)) % 3 === 0;
+        l.material.color.set(on ? (lit ? 0xffffff : 0xffd65a) : 0x555a88);
+        if (on) l.material.color.multiplyScalar(2);
+      });
+      guidePos.set([slot.position.x, PB.h - R, PB.z, slot.position.x, ZD + 3, R + 8]);
       guideGeo.attributes.position.needsUpdate = true;
       guide.computeLineDistances();
 
@@ -556,11 +612,24 @@ const Pusher3D = (() => {
         }
         put(k, px, base + hz + (c.ry % 1) * 0.5, c.y, yaw, 1, c.tx, c.tz);
       }
+      // 投入されたコイン：スリットから縁を下にして出て、シュートを転がり、端から倒れながら台へ落ちる
+      const T = s.inTime || 0.5, ta = T * 0.6, HALF = Math.PI / 2;
       for (const g of s.incoming) {
         if (g.t < 0) continue;
-        const e = Math.min(1, g.t / 0.3);
-        const gx = g.sx === undefined ? g.x : g.sx + (g.x - g.sx) * e;
-        put(g.v, gx - W / 2, ZD + 8 * (1 - e) + 14 * Math.sin(Math.PI * e), (R + 8) * e, e * 6, 1);
+        const kth = K[g.v === 10 ? 10 : g.v === 3 ? 3 : 1].th;
+        const x0 = g.sx === undefined ? g.x : g.sx;
+        let x, hc, z, tilt, ry;
+        if (g.t < ta) {                                    // シュートを転がる（だんだん速くなる）
+          const u = g.t / ta, e = u * u;
+          x = x0; z = PA.z + (PB.z - PA.z) * (tf + (1 - tf) * e); hc = PA.h + (PB.h - PA.h) * (tf + (1 - tf) * e);
+          tilt = HALF; ry = e * 5;
+        } else {                                           // 端から離れて、倒れ込みながら落ちる
+          const u = Math.min(1, (g.t - ta) / (T - ta)), sm = u * u * (3 - 2 * u);
+          x = x0 + (g.x - x0) * sm; z = PB.z + ((R + 8) - PB.z) * u;
+          hc = PB.h + ((ZD + kth / 2) - PB.h) * u * u;
+          tilt = HALF * (1 - sm); ry = 5 + u * 3;
+        }
+        putTilt(g.v, x - W / 2, hc - kth / 2, z, ry, 1, 0, tilt);
       }
       for (const v of [1, 3, 10]) {
         K[v].mesh.count = K[v].n;
