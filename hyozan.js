@@ -47,7 +47,8 @@ const Hyozan = (() => {
   let playing = false, curKey = 't1', wheelRot = 0, hi = -1, last = 0, raf = 0, running = false;
   let rushTotal = 0, autoTimer = 0, bigTimer = 0, ballWin = 0;
   let lastBallPos = null, lastDt = 0.016;
-  let timeScale = 1, focus = 0;          // 穴に入る間際の、スローモーションと、ボールへの寄り（0〜1）
+  let timeScale = 1, focus = 0;
+  let lot = null, pendingStep = null;          // 抽選の演出（×?・トーチ・ダイヤ）／まだ結果に反映していないステップ          // 穴に入る間際の、スローモーションと、ボールへの寄り（0〜1）
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
 
@@ -329,6 +330,60 @@ const Hyozan = (() => {
     ctx.globalAlpha = 1;
   }
 
+  // 穴に入ったあとの抽選：×?の数字が回る／トーチチャンスのランプが止まる／ダイヤが1つずつ点く
+  const LAMPS = 6, LIT = [0, 1, 3, 4];          // ランプ6つのうち、ペンギンが点灯しているのは4つ（これに止まればアタリ）
+  function drawLottery(now) {
+    if (!lot) return;
+    const p = Math.min(1, lot.t / lot.dur);
+    const x = 28, y = 118, w = CW - 56, h = 128;
+    ctx.save();
+    ctx.fillStyle = 'rgba(4,16,40,.9)';
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = lot.type === 'torch' ? '#ffd23a' : lot.type === 'dia' ? '#ff7ad8' : '#7ff3ff'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 14px system-ui, sans-serif'; ctx.fillStyle = '#e8f6ff';
+    ctx.fillText(lot.type === 'torch' ? 'トーチチャンス！' : lot.type === 'dia' ? 'ダイヤチャンス！' : '×？ 抽選！', CW / 2, y + 20);
+    if (lot.type === 'q') {
+      const stop = p >= 0.78;
+      const slowT = now / (45 + p * p * 260);
+      const val = stop ? lot.value : (Math.floor(slowT) % (lot.max - lot.min + 1)) + lot.min;
+      ctx.font = '900 54px system-ui, sans-serif';
+      ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = '#0a3a9a';
+      ctx.shadowColor = stop ? '#ffe14a' : '#6ff0ff'; ctx.shadowBlur = stop ? 20 : 8;
+      const txt = `×${val}`;
+      ctx.strokeText(txt, CW / 2, y + 74); ctx.fillStyle = stop ? '#ffe14a' : '#ffffff'; ctx.fillText(txt, CW / 2, y + 74);
+      ctx.shadowBlur = 0;
+      if (stop) { ctx.font = '800 13px system-ui, sans-serif'; ctx.fillStyle = '#9fe8ff'; ctx.fillText(`ベット × ${val}`, CW / 2, y + 112); }
+    } else if (lot.type === 'torch') {
+      const stopped = p >= 0.8;
+      const cur = stopped ? lot.stopIdx : Math.floor(now / (60 + p * p * 220)) % LAMPS;
+      const gap = (w - 36) / (LAMPS - 1);
+      for (let i = 0; i < LAMPS; i++) {
+        const lx = x + 18 + gap * i, ly = y + 66, lit = LIT.includes(i), on = i === cur;
+        ctx.beginPath(); ctx.arc(lx, ly, 15, 0, TAU);
+        ctx.fillStyle = on ? (lit ? '#fff3a0' : '#9fb0c8') : '#12294d'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = on ? '#fff' : '#3a5a90'; ctx.stroke();
+        ctx.font = '18px system-ui, sans-serif'; ctx.globalAlpha = lit ? 1 : 0.28; ctx.fillStyle = '#fff'; ctx.fillText('🐧', lx, ly + 1); ctx.globalAlpha = 1;
+      }
+      if (stopped) {
+        ctx.font = '900 16px system-ui, sans-serif';
+        ctx.fillStyle = lot.hit ? '#ffe14a' : '#9fb0c8';
+        ctx.fillText(lot.hit ? `アタリ！ ${lot.color === 'y' ? 'イエロー' : 'グリーン'}トーチ獲得` : 'ハズレ…', CW / 2, y + 108);
+      }
+    } else {
+      const lit = lot.k === 0 ? 0 : Math.min(lot.k, Math.floor((p / 0.85) * lot.k + 0.0001));
+      const gap = (w - 40) / 7;
+      for (let i = 0; i < 8; i++) {
+        const dx = x + 20 + gap * i, dy = y + 66, on = i < lit + (lot.have || 0) || i < (lot.have || 0);
+        ctx.beginPath(); ctx.moveTo(dx, dy - 16); ctx.lineTo(dx + 12, dy - 3); ctx.lineTo(dx, dy + 14); ctx.lineTo(dx - 12, dy - 3); ctx.closePath();
+        ctx.fillStyle = on ? '#ff7ad8' : '#3a2a50'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = on ? '#fff' : '#5a4a78'; ctx.stroke();
+      }
+      ctx.font = '900 16px system-ui, sans-serif'; ctx.fillStyle = '#ffe14a';
+      ctx.fillText(p >= 0.85 ? (lot.k > 0 ? `ダイヤ +${lot.k}個！` : 'ダイヤ なし…') : '抽選中…', CW / 2, y + 108);
+    }
+    ctx.restore();
+  }
+
   // 「OUT トーチチャンス!!」の表示（1段目でハズレても、トーチを獲得できる）
   function drawTorchPanel() {
     if (!torchShow) return;
@@ -439,6 +494,7 @@ const Hyozan = (() => {
 
   function drawHud(now) {
     drawRush(now);
+    drawLottery(now);
     drawTorchPanel();
     // 結果の表示（下の帯）
     ctx.fillStyle = 'rgba(4,18,44,.78)';
@@ -539,11 +595,39 @@ const Hyozan = (() => {
     if (r.done) { finishBall(); return; }
     const v = r.value;
     if (v.step) {
-      applyStep(v.step); prevStep = v.step;
-      phase = 'hold'; holdLeft = v.step.wheel === 't4' ? 0.6 : 1.1;
+      const lk = lotteryKindOf(v.step);
+      if (lk) { startLottery(lk, v.step); return; }       // 抽選の演出を、先に見せる
+      commitStep(v.step);
       return;
     }
     beginAsk(v);
+  }
+
+  // 穴に入ったあとの抽選があるのは、トーチチャンス・ダイヤチャンス・×?の穴
+  function lotteryKindOf(s) {
+    if (s.kind === 'torch') return 'torch';
+    if (s.kind === 'dia') return 'dia';
+    const c = HyozanCore.TABLES[s.wheel][s.i];
+    if ((c.t === 'Q' || c.t === 'CQ') && s.m > 0) return 'q';
+    return null;
+  }
+
+  function startLottery(kind, s) {
+    pendingStep = s; phase = 'lottery';
+    const dur = fast ? 0.7 : 1.9;
+    lot = { type: kind, t: 0, dur, step: s };
+    if (kind === 'q') { lot.value = s.m; lot.min = s.wheel === 't4' ? 2 : 1; lot.max = 10; }
+    else if (kind === 'torch') {
+      lot.hit = s.hit; lot.color = s.color;
+      const pool = s.hit ? LIT : [0, 1, 2, 3, 4, 5].filter((i) => !LIT.includes(i));
+      lot.stopIdx = pool[Math.floor(Math.random() * pool.length)];
+    } else { lot.k = s.k; lot.have = view.dia; }
+    lot.nextTick = 0;
+  }
+
+  function commitStep(s) {
+    applyStep(s); prevStep = s;
+    phase = 'hold'; holdLeft = s.wheel === 't4' ? 0.6 : 1.1;
   }
 
   function onLanded() { handle(gen.next(pb.idx)); }
@@ -567,6 +651,7 @@ const Hyozan = (() => {
         if (s.wheel === 't2') view.held = 0;
         break;
       case 'torch':
+        if (!s.hit) { Sfx.lose(); line = '🔥 トーチチャンス… ハズレ（ペンギンが点灯しなかった）'; head = 'ハズレ'; break; }
         Sfx.power();
         view.ty = s.ty; view.tg = s.tg;
         torchShow = { t: 1.8, color: s.color, got: s.got };
@@ -629,6 +714,7 @@ const Hyozan = (() => {
         if (sp < 7 && r < pb.Ri + 3.5) { focusT = 1; if (!fast && sp < 4.5) tsT = 0.45; }
       } else focusT = 1;
     }
+    if (playing && phase === 'lottery') focusT = 1;
     timeScale += (tsT - timeScale) * (1 - Math.exp(-8 * dt0));
     focus += (focusT - focus) * (1 - Math.exp(-5 * dt0));
     const dt = (fast ? dt0 * 2.2 : dt0) * timeScale;       // 倍速：皿もボールも、速く進める
@@ -649,6 +735,11 @@ const Hyozan = (() => {
       for (const e of pb.takeEvents()) { if (!fast || e.amp > 0.5) Sfx.wheelTick(); }          // しきりを乗り越えるたびに、コツン
       if (phase === 'roll' && pb.done) { phase = 'settle'; settleT = 0; hi = pb.idx; Sfx.coin(); buzzSafe(15); }
       else if (phase === 'settle') { settleT += dt; if (settleT >= 0.5) onLanded(); }
+    } else if (phase === 'lottery') {
+      lot.t += dt;
+      lot.nextTick -= dt;
+      if (lot.t < lot.dur * 0.8 && lot.nextTick <= 0) { Sfx.wheelTick(); lot.nextTick = 0.06 + 0.2 * (lot.t / lot.dur) * (lot.t / lot.dur); }
+      if (lot.t >= lot.dur) { const s = pendingStep; lot = null; pendingStep = null; commitStep(s); }
     } else if (phase === 'hold') {
       holdLeft -= dt;
       if (holdLeft <= 0) handle(gen.next());
@@ -687,7 +778,16 @@ const Hyozan = (() => {
   function flush() {
     if (!playing) return;
     // 動いている途中のボールは、重みで決めて、最後まで進める（獲得分を、先に受け取る）
-    let r = phase === 'hold' ? gen.next() : gen.next(pb && pb.done ? pb.idx : HyozanCore.pickIndex(askKey));
+    lot = null;
+    let r;
+    if (phase === 'hold') r = gen.next();
+    else if (phase === 'lottery') {
+      const s = pendingStep; pendingStep = null;
+      if (s.pay > 0) { Wallet.add(s.pay); stats.won += s.pay; }
+      if (s.kind === 'enter') stats.rushes++;
+      if (s.kind === 'rush' && s.round > stats.best) stats.best = s.round;
+      r = gen.next();
+    } else r = gen.next(pb && pb.done ? pb.idx : HyozanCore.pickIndex(askKey));
     while (!r.done) {
       const v = r.value;
       if (v.step) {
