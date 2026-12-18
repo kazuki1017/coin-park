@@ -6,6 +6,7 @@
  *  1段目：UP 6・OUT（ダイヤ）4・OUT（トーチ）8　→　UP で2段目へ
  *  2段目：UP 1・3倍ホールド 2・2倍ホールド 1・2倍 1・1倍 2・?倍 2・OUT（ダイヤ）1　→　UP で3段目へ
  *         ホールドに入ったボールは残り（最大3球）、3段目の抽選で、あわせて放出される
+ *         3段目の抽選を終えたボールは、2段目に戻ってくる（再抽選。また UP なら、もう一度3段目へ）
  *  3段目：ブリザードラッシュ突入 1・3倍 3・2倍 2・?倍 2　（最大4球で抽選）
  *  天井 ：6倍（ラッシュ終了）1・4倍 1・2倍 2・?倍（2〜10倍）2　→　終了以外は継続（継続率 5/6）
  *         10連荘以降は、獲得が2倍。100連荘で打ち止め
@@ -20,7 +21,7 @@ const HyozanCore = (() => {
   const cells = (spec) => spec.map(([t, m, label, w = 1]) => ({ t, m, label, w }));
 
   const T1 = cells('U T U T D T U T U D T U T D U T D T'.split(' ').map((c) => (
-    c === 'U' ? ['UP', 0, 'UP', 0.72] : c === 'T' ? ['TORCH', 0, '🔥'] : ['DIA', 0, '◆'])));
+    c === 'U' ? ['UP', 0, 'UP', 0.49] : c === 'T' ? ['TORCH', 0, '🔥'] : ['DIA', 0, '◆'])));
   const T2 = cells([
     ['UP', 0, 'UP'], ['M', 1, '×1'], ['H', 3, '×3'], ['Q', 0, '?'], ['M', 2, '×2'],
     ['H', 3, '×3'], ['M', 1, '×1'], ['Q', 0, '?'], ['H', 2, '×2'], ['DIA', 0, '◆'],
@@ -58,14 +59,14 @@ const HyozanCore = (() => {
     let pay = 0;
     const push = (wheel, i, p, o = {}) => { pay += p; steps.push({ wheel, i, pay: p, ...o }); };
 
-    function diamond(wheel, i) {
-      if (bet < 10) { push(wheel, i, 0, { kind: 'out' }); return; }
+    function diamond(wheel, i, o = {}) {
+      if (bet < 10) { push(wheel, i, 0, { kind: 'out', ...o }); return; }
       const k = wpick(DIA);
       st.dia += k;
       let bonus = 0;
       const full = st.dia >= 8;
       if (full) { bonus = 4 * bet * (st.green ? 2 : 1); st.green = false; st.dia = 0; }
-      push(wheel, i, bonus, { kind: 'dia', k, dia: st.dia, full, bonus });
+      push(wheel, i, bonus, { kind: 'dia', k, dia: st.dia, full, bonus, ...o });
     }
 
     function rush() {
@@ -81,7 +82,7 @@ const HyozanCore = (() => {
       }
     }
 
-    function tier3(n, noHold) {
+    function tier3(n, noHold, depth) {
       if (noHold) { st.yellow = true; st.green = true; }
       const yellow = st.yellow;
       st.yellow = false;
@@ -98,29 +99,33 @@ const HyozanCore = (() => {
         }
       }
       if (entered) rush();
+      for (let b = 0; b < n; b++) tier2(true, depth);        // 3段目を終えたボールが、2段目に戻る（再抽選）
     }
 
-    function tier2() {
+    function tier2(redraw = false, depth = 0) {
       const i = pick(T2), c = T2[i];
-      if (c.t === 'UP') {
+      const o = redraw ? { redraw: true } : {};
+      if (c.t === 'UP' && depth < 2) {
         const n = 1 + st.held, noHold = st.held === 0;
         st.held = 0;
-        push('t2', i, 0, { kind: 'up', balls: n, noHold });
-        tier3(n, noHold);
+        push('t2', i, 0, { kind: 'up', balls: n, noHold, ...o });
+        tier3(n, noHold, depth + 1);
+      } else if (c.t === 'UP') {
+        push('t2', i, 0, { kind: 'mult', m: 0, ...o });          // 再抽選が続きすぎないよう、深さに上限
       } else if (c.t === 'H') {
         const held = st.held < 3;
         if (held) st.held++;
-        push('t2', i, bet * c.m, { kind: 'hold', m: c.m, held, heldN: st.held });
+        push('t2', i, bet * c.m, { kind: 'hold', m: c.m, held, heldN: st.held, ...o });
       } else if (c.t === 'DIA') {
-        diamond('t2', i);
+        diamond('t2', i, o);
       } else {
         const m = c.t === 'Q' ? wpick(Q) : c.m;
-        push('t2', i, bet * m, { kind: 'mult', m });
+        push('t2', i, bet * m, { kind: 'mult', m, ...o });
       }
     }
 
     const i = pick(T1), c = T1[i];
-    if (c.t === 'UP') { push('t1', i, 0, { kind: 'up' }); tier2(); }
+    if (c.t === 'UP') { push('t1', i, 0, { kind: 'up' }); tier2(false, 0); }
     else if (c.t === 'DIA') diamond('t1', i);
     else {
       const color = rng.f() < 0.5 ? 'y' : 'g';

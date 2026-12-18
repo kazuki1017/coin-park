@@ -239,6 +239,7 @@ const Hyozan = (() => {
         break;
       default:
     }
+    if (s.redraw) line = `再抽選（2段目に戻る）：${line}`;
     center = [head, s.pay > 0 ? `+${s.pay}` : ''];
     say(line);
     renderStatus();
