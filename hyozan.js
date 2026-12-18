@@ -17,7 +17,7 @@ const Hyozan = (() => {
   const betBtns = $$('[data-hybet]', sec);
   const camBtn = $('#hyCam'), camName = $('#hyCamName'), betBtn = $('#hyBetBtn'), betBtnN = $('#hyBetBtnN'), stage = $('#hyStage');
   const torchEls = $$('.hy-torches i', sec), diaEls = $$('.hy-dias i', sec);
-  const CAMS = [['drama', 'ドラマチック'], ['follow', 'ボール追尾'], ['all', '全体'], ['top', '真上']];
+  const CAMS = [['follow', 'ボール追尾'], ['drama', 'ドラマチック（固定）'], ['all', '全体'], ['top', '真上']];
   const glCv = $('#hyGl');
   let g3 = null;                         // 3D 表示（Three.js）。使えないときは null のままで、2D で描く
   function drop3d() { g3 = null; if (glCv) glCv.hidden = true; stage.classList.remove('gl'); }
@@ -38,7 +38,7 @@ const Hyozan = (() => {
   let bet = BETS.includes(saved.bet) ? saved.bet : 1;
   let stats = { ins: +(saved.stats && saved.stats.ins) || 0, won: +(saved.stats && saved.stats.won) || 0, balls: +(saved.stats && saved.stats.balls) || 0, rushes: +(saved.stats && saved.stats.rushes) || 0, best: +(saved.stats && saved.stats.best) || 0 };
   let fast = !!saved.fast;
-  let camMode = CAMS.some((c) => c[0] === saved.cam) ? saved.cam : (saved.view === 'top' ? 'top' : 'drama');   // drama = 動いている段に寄る／all = 全体／top = 真上
+  let camMode = CAMS.some((c) => c[0] === saved.cam) && saved.camV === 2 ? saved.cam : (saved.view === 'top' ? 'top' : 'follow');   // 初期は、ボール追尾（camV＝カメラ設定の版。古い保存値は、追尾にもどす）   // drama = 動いている段に寄る／all = 全体／top = 真上
   let auto = false;
 
   // 表示用（アニメーションの進みに合わせて動く）
@@ -56,7 +56,7 @@ const Hyozan = (() => {
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
 
-  const save = () => store.set(KEY, { st, bet, stats, fast, cam: camMode });
+  const save = () => store.set(KEY, { st, bet, stats, fast, cam: camMode, camV: 2 });
 
   /* ───── 描画 ───── */
   const COLORS = { UP: ['#f5c242', '#2a1d00'], DIA: ['#2fb7e8', '#02222e'], TORCH: ['#ff8a3d', '#2e1200'], RUSH: ['#ff4d6d', '#fff'], END: ['#8a1c3a', '#fff'], Q: ['#e24fb2', '#fff'], CQ: ['#e24fb2', '#fff'] };
