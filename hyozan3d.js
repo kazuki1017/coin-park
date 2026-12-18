@@ -19,8 +19,8 @@ const Hyozan3D = (() => {
   };
   const KEYS = ['t1', 't2', 't3', 't4'];
   const BALL_R = 0.45, TOP = 0.35, WALL_H = 1.5;
-  // ドラマチック：動いている段に寄る [距離, 高さ（その段から）]。プレイヤーの席の、低い角度
-  const DRAMA = { t1: [40, 6.5], t2: [31, 6], t3: [24, 5.5], t4: [18, 5] };
+  // ドラマチック／追尾：手前側の窓に、カメラを向ける [距離, 高さ（その段から）, 見る先の手前寄り（中心からの前方向の距離）]
+  const DRAMA = { t1: [34, 11, 7.5], t2: [26, 9, 5.5], t3: [19.5, 7.5, 3.8], t4: [14, 6, 2.6] };
   const BELT_SPEED = 0.55;                               // エスカレーターの動く速さ（1秒あたりの割合）
 
   const texCache = new Map();
@@ -275,9 +275,9 @@ const Hyozan3D = (() => {
 
     // ボール
     const ballPool = [0, 1, 2, 3].map(() => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 18), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.22, emissive: 0x1b3a58 }));
+      const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 20), new THREE.MeshStandardMaterial({ color: 0xc8d4e4, metalness: 0.9, roughness: 0.22, emissive: 0x06101c }));
       m.visible = false;
-      m.scale.setScalar(1.3);                                 // 穴に入るところが見やすいように、少し大きく
+      m.scale.setScalar(1.7);                                 // 穴に入るところが見やすいように、少し大きく
       scene.add(m);
       return m;
     });
@@ -384,14 +384,14 @@ const Hyozan3D = (() => {
       let tp, tl;
       if (a.camMode === 'top') { tp = [0, 70, 0.01]; tl = [0, 6, 0]; }
       else if ((a.camMode === 'drama' || a.camMode === 'follow') && a.playing) {
-        const [dist, hgt] = DRAMA[a.curKey] || DRAMA.t1;
+        const [dist, hgt, lz] = DRAMA[a.curKey] || DRAMA.t1;
         const Ty = TIER[a.curKey].y;
-        tp = [0, Ty + hgt, dist]; tl = [0, Ty + 1.6, 0];
+        tp = [0, Ty + hgt, dist]; tl = [0, Ty + 1.2, lz];
         if (a.focus > 0.01 && pos) {                                    // ボールに寄る：正面から動かさず、ボールの左右・高さに、少しだけ合わせる
           const f = sm(Math.min(1, a.focus));
-          const near = a.camMode === 'follow' ? 0.78 : 0.7;             // 寄る距離（元の距離との割合）。近づきすぎると、ボールの動きが大きく見えて酔いやすい
+          const near = a.camMode === 'follow' ? 0.85 : 0.78;            // 寄る距離（元の距離との割合）。近づきすぎると、ボールの動きが大きく見えて酔いやすい
           tp = [tp[0] + (pos.x * 0.15 - tp[0]) * f, tp[1] + (pos.y + 4.2 - tp[1]) * f, tp[2] + (dist * near - tp[2]) * f];
-          tl = [tl[0] + (pos.x * 0.4 - tl[0]) * f, tl[1] + (pos.y + 0.4 - tl[1]) * f, tl[2] + (pos.z * 0.35 - tl[2]) * f];
+          tl = [tl[0] + (pos.x * 0.4 - tl[0]) * f, tl[1] + (pos.y + 0.4 - tl[1]) * f, tl[2] + (Math.max(pos.z, lz * 0.6) * 0.5 + lz * 0.5 - tl[2]) * f];
         }
       } else { tp = [0, 10, 56]; tl = [0, 6.5, 0]; }
       // なめらかに：位置はゆっくり、見る先は少し速く。動く速さにも上限をつける
@@ -406,6 +406,8 @@ const Hyozan3D = (() => {
       camLook.add(tmp);
       camera.position.copy(camPos);
       camera.lookAt(camLook);
+      const fovT = (a.camMode === 'drama' || a.camMode === 'follow') && a.playing ? 46 : 38;
+      if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * (1 - Math.exp(-2 * dt)); camera.updateProjectionMatrix(); }
 
       renderer.render(scene, camera);
       return pos ? [pos.x, pos.y, pos.z] : null;
