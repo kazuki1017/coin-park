@@ -36,6 +36,13 @@ const Hyozan3D = (() => {
     if (c.t === 'H' || (key === 't3' && c.t === 'M' && c.m >= 3) || (key === 't4' && c.t === 'END')) return 1;
     return 0;
   };
+  // 穴の色（公式の遊びかたの色）：UP＝1段目は銀、2段目は桃／HOLD＝水色／ブリザードラッシュ＝銀の氷柱
+  const holeColor = (key, c, lvl, fill) => {
+    if (c.t === 'UP') return key === 't1' ? 0xdfe9f7 : 0xff7ac8;
+    if (c.t === 'H') return 0x4fd8ff;
+    if (c.t === 'RUSH') return 0xe8fbff;
+    return lvl >= 1 ? 0xffd040 : null;
+  };
   const BELT_SPEED = 0.55;                               // エスカレーターの動く速さ（1秒あたりの割合）
 
   const texCache = new Map();
@@ -158,7 +165,8 @@ const Hyozan3D = (() => {
         g.add(blk);
         // 表示板（HOLD ×3、OUT など。いつもカメラの方を向く）
         const lvl = goodLevel(key, c);
-        const accent = lvl >= 3 ? '#ff6adf' : lvl >= 1 ? '#ffd84d' : '#' + new THREE.Color(fill).getHexString();
+        const hc = holeColor(key, c, lvl, fill);
+        const accent = hc !== null ? '#' + new THREE.Color(hc).getHexString() : '#' + new THREE.Color(fill).getHexString();
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: plateTex(c.label, accent), transparent: true, depthWrite: false }));
         const ps = Math.max(1.0, Math.min(2.3, ow * 1.15)) * (lvl >= 3 ? 1.35 : lvl === 2 ? 1.12 : 1);
         sp.scale.set(ps, ps * 0.58, 1);
@@ -169,18 +177,18 @@ const Hyozan3D = (() => {
         if (lvl >= 1) {                                          // 効果のいい穴：光の柱と、光る足もと
           const bh = lvl >= 3 ? 7.5 : lvl === 2 ? 5 : 3.6;
           const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.2, lvl >= 3 ? 1.0 : 0.75, bh, 16, 1, true),
-            new THREE.MeshBasicMaterial({ color: lvl >= 3 ? 0xff6adf : 0xffd040, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+            new THREE.MeshBasicMaterial({ color: hc, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
           beam.position.set((Ri + 0.15) * Math.cos(am), TOP + WALL_H + 0.3 + bh / 2, (Ri + 0.15) * Math.sin(am));
           g.add(beam);
           pk.beam = beam;
-          pk.acc.color.set(lvl >= 3 ? 0xff6adf : 0xffd040); pk.base = new THREE.Color(lvl >= 3 ? 0xff6adf : 0xffd040);
+          pk.acc.color.set(hc); pk.base = new THREE.Color(hc);
         }
         if (key === 't2' && c.t === 'H') {                       // ホールドの穴：ガラスのかご（ボールが残る）。屋根と、むらさきの光る柱
-          const cage = new THREE.Mesh(new THREE.BoxGeometry(ow * 1.02, 1.5, 1.7), new THREE.MeshBasicMaterial({ color: 0xd2a0ff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }));
+          const cage = new THREE.Mesh(new THREE.BoxGeometry(ow * 1.02, 1.5, 1.7), new THREE.MeshBasicMaterial({ color: 0x4fd8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
           cage.position.set((Ri - 0.5) * Math.cos(am), TOP + 0.95, (Ri - 0.5) * Math.sin(am));
           cage.rotation.y = yawOf(am);
           g.add(cage);
-          const roof = new THREE.Mesh(new THREE.BoxGeometry(ow * 1.1, 0.14, 1.9), new THREE.MeshBasicMaterial({ color: 0xe0b8ff }));
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(ow * 1.1, 0.14, 1.9), new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
           roof.position.set((Ri - 0.4) * Math.cos(am), TOP + 1.78, (Ri - 0.4) * Math.sin(am));
           roof.rotation.y = yawOf(am);
           g.add(roof);
@@ -193,7 +201,7 @@ const Hyozan3D = (() => {
             tw.position.set((Ri + 0.2) * Math.cos(aa), TOP + 1.4, (Ri + 0.2) * Math.sin(aa));
             g.add(tw);
           }
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(Math.min(1.5, ow * 0.62), 0.09, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffe14a }));
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(Math.min(1.5, ow * 0.62), 0.09, 8, 28), new THREE.MeshBasicMaterial({ color: key === 't1' ? 0xdfe9f7 : 0xff7ac8 }));
           ring.rotation.x = Math.PI / 2;
           ring.position.set((Ri + 1.1) * Math.cos(am), TOP + 0.35, (Ri + 1.1) * Math.sin(am));
           g.add(ring);
