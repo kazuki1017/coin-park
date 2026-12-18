@@ -20,7 +20,7 @@ const Hyozan3D = (() => {
   const KEYS = ['t1', 't2', 't3', 't4'];
   const BALL_R = 0.45, TOP = 0.35, WALL_H = 1.5;
   // ドラマチック／追尾：手前側の窓に、カメラを向ける [距離, 高さ（その段から）, 見る先の手前寄り（中心からの前方向の距離）]
-  const DRAMA = { t1: [36, 5.2, 8], t2: [27.5, 4.6, 6], t3: [20.5, 3.9, 4.2], t4: [14.5, 3.4, 3] };
+  const DRAMA = { t1: [41, 9.5, 9], t2: [27.5, 4.6, 6], t3: [20.5, 3.9, 4.2], t4: [14.5, 3.4, 3] };
   // 効果のいい穴（目立たせる）：3＝ブリザードラッシュ、2＝UP・天井の×4、1＝ホールド・3段目の×3・天井の×6
   const goodLevel = (key, c) => {
     if (c.t === 'RUSH') return 3;
@@ -292,6 +292,18 @@ const Hyozan3D = (() => {
     scene.add(new THREE.Points(snowGeo, snowMat));
 
     // ボール
+    // ボールのまわりの光の輪：奥の壁や穴の板に隠れても、ボールの居場所が分かる（手前に重ねて描く）
+    const haloTex = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 4, 32, 32, 31);
+      gr.addColorStop(0, 'rgba(255,190,80,0.0)'); gr.addColorStop(0.45, 'rgba(255,170,50,0.0)'); gr.addColorStop(0.62, 'rgba(255,200,90,0.95)'); gr.addColorStop(0.8, 'rgba(255,150,40,0.35)'); gr.addColorStop(1, 'rgba(255,140,30,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+      const t = new THREE.CanvasTexture(c); return t;
+    })();
+    const halos = [0, 1, 2, 3].map(() => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthTest: false, depthWrite: false, opacity: 0.7, blending: THREE.AdditiveBlending }));
+      s.visible = false; s.renderOrder = 50; scene.add(s); return s;
+    });
     const ballPool = [0, 1, 2, 3].map(() => {
       const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 20), new THREE.MeshStandardMaterial({ color: 0xff9a1a, metalness: 0.45, roughness: 0.28, emissive: 0x8a3c00 }));     // 暗い背景にも、明るい氷の床にも、はっきり見える色
       m.visible = false;
@@ -372,7 +384,7 @@ const Hyozan3D = (() => {
       let pos = null;
       ballPool.forEach((mesh, bi) => {
         const b = list[bi];
-        if (!b) { mesh.visible = false; return; }
+        if (!b) { mesh.visible = false; halos[bi].visible = false; return; }
         const T = TIER[b.tier], g = groups[b.tier];
         let bp;
         if (b.mode === 'roll') {                                   // 皿の上：物理計算で動いた位置（皿の座標）
@@ -401,6 +413,9 @@ const Hyozan3D = (() => {
         }
         mesh.position.copy(bp);
         mesh.visible = true;
+        const hl = halos[bi];
+        hl.position.copy(bp); hl.visible = true;
+        hl.scale.setScalar((3.6 + 0.5 * Math.sin(a.now / 140 + bi)) * (b.mode === 'roll' && b.done ? 0.7 : 1));
         if (bi === 0) pos = bp;
       });
 
@@ -411,7 +426,7 @@ const Hyozan3D = (() => {
       else if ((a.camMode === 'drama' || a.camMode === 'follow') && a.playing) {
         const [dist, hgt, lz] = DRAMA[a.curKey] || DRAMA.t1;
         const Ty = TIER[a.curKey].y;
-        tp = [0, Ty + hgt, dist]; tl = [0, Ty + 1.2, lz];
+        tp = [0, Ty + hgt, dist]; tl = [0, Ty + (a.curKey === 't1' ? 0.1 : 1.2), lz];     // 1段目は、少し下を見る（皿の手前の半分も、画面に入れる）
         if (a.focus > 0.01 && pos) {                                    // ボールに寄る：正面から動かさず、ボールの左右・高さに、少しだけ合わせる
           const f = sm(Math.min(1, a.focus));
           const near = a.camMode === 'follow' ? 0.85 : 0.78;            // 寄る距離（元の距離との割合）。近づきすぎると、ボールの動きが大きく見えて酔いやすい
@@ -423,6 +438,7 @@ const Hyozan3D = (() => {
             tl[2] = tl[2] * 0.5 + pos.z * 0.5;
           }
         }
+        if (a.camMode === 'drama' && pos) { tp[0] += pos.x * 0.12; tl[0] += pos.x * 0.25; }   // 端を走るボールが、画面の外に出ないよう、横に少しだけ付いていく
       } else { tp = [0, 10, 56]; tl = [0, 6.5, 0]; }
       // なめらかに：位置はゆっくり、見る先は少し速く。動く速さにも上限をつける
       const fl = a.camMode === 'follow';                                // 追尾モードは、強め（それでも、タワーの周りは、回らない）
