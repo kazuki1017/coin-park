@@ -24,9 +24,9 @@ const HyozanPhys = (() => {
   // ボールが皿に入る場所（皿の外から見た角度）。スロープ・リフターの出口。3D の管も、この位置につなぐ
   const ENTRY = { launch: Math.PI / 2, ramp12: 0.8 * Math.PI + 0.34, ramp23: 0.25 * Math.PI + 0.32 };
   const P = {
-    bowl: 3.2,        // 中心へ向かう傾き（加速度）
-    drag: 0.36,        // 速さに比例する抵抗
-    mu: 1.0,          // 一定の転がり摩擦（減速）
+    bowl: 6.0,        // 中心へ向かう傾き（加速度）
+    drag: 0.62,        // 速さに比例する抵抗
+    mu: 1.7,          // 一定の転がり摩擦（減速）
     hopV: 1.8,        // しきりを乗り越えるのに必要な、円周方向の速さ
     hopLoss: 0.84,    // 乗り越えるときに残る速さの割合
     wallRest: 0.15,   // 壁の反発
@@ -47,6 +47,7 @@ const HyozanPhys = (() => {
   function create(key, init, rnd, core) {
     const T = TIER[key];
     const Rw = T.R - BALL_R * 1.1, Ri = T.k * T.R + BALL_R * 1.1;
+    const band = Ri + 1.4;                   // 氷のブロックが立っている、内側の壁ぎわの幅
     const omega = OMEGA0 * T.spd;
     const n = core.TABLES[key].length;
     const ball = {
@@ -71,7 +72,7 @@ const HyozanPhys = (() => {
       ball.done = true;
       ball.idx = ball.j;
       const e = core.layout(key);
-      const am = -Math.PI / 2 + (e[ball.j] + e[ball.j + 1]) / 2, rc = T.R * (1 + T.k) / 2;
+      const am = -Math.PI / 2 + (e[ball.j] + e[ball.j + 1]) / 2, rc = T.k * T.R - 0.35;      // 壁の穴の奥へ
       ball.cx = rc * Math.cos(am); ball.cz = rc * Math.sin(am);
       ball.x0 = ball.x; ball.z0 = ball.z;
     }
@@ -107,8 +108,10 @@ const HyozanPhys = (() => {
       // しきり：穴が変わるところ
       const phi2 = Math.atan2(z, x);
       const j = core.pocketAt(key, (((phi2 + Math.PI / 2) % TAU) + TAU) % TAU);
-      if (j !== ball.j) {
-        r = Math.hypot(x, z) || 1e-6;
+      r = Math.hypot(x, z) || 1e-6;
+      if (j !== ball.j && r > band) {
+        ball.j = j;                                           // 壁から離れたところでは、しきりはない（自由に回る）
+      } else if (j !== ball.j) {
         const tx = -z / r, tz = x / r;
         const vt2 = vx * tx + vz * tz;
         if (Math.abs(vt2) >= P.hopV) {                        // 乗り越える
@@ -127,7 +130,7 @@ const HyozanPhys = (() => {
       // 止まったら、その穴に入る
       const rr = Math.hypot(x, z) || 1e-6;
       const vtan = Math.abs(vx * (-z / rr) + vz * (x / rr));
-      if (vtan < P.stopV && Math.hypot(vx, vz) < P.stopV * 1.6) capture();
+      if (vtan < P.stopV && Math.hypot(vx, vz) < P.stopV * 1.6 && rr <= band + 0.4) capture();
     }
 
     ball.step = (dt) => {
