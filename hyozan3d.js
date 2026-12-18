@@ -256,6 +256,7 @@ const Hyozan3D = (() => {
     // ボール
     const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 18), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.22, emissive: 0x1b3a58 }));
     ball.visible = false;
+    ball.scale.setScalar(1.3);                                 // 穴に入るところが見やすいように、少し大きく
     scene.add(ball);
 
     const camPos = new THREE.Vector3(0, 10, 56), camLook = new THREE.Vector3(0, 6.5, 0);
@@ -352,6 +353,11 @@ const Hyozan3D = (() => {
         const [dist, hgt] = DRAMA[a.curKey] || DRAMA.t1;
         tp = [0, TIER[a.curKey].y + hgt, dist]; tl = [0, TIER[a.curKey].y + 1.6, 0];
       } else { tp = [0, 10, 56]; tl = [0, 6.5, 0]; }
+      if (a.focus > 0.01 && pos && a.camMode === 'drama') {           // ボールが穴に入るところに、寄る
+        const f = a.focus * a.focus * (3 - 2 * a.focus);
+        tp = [tp[0] + (pos.x * 0.5 - tp[0]) * f, tp[1] + (pos.y + 3.0 - tp[1]) * f, tp[2] + (pos.z + 9.5 - tp[2]) * f];
+        tl = [tl[0] + (pos.x - tl[0]) * f, tl[1] + (pos.y + 0.5 - tl[1]) * f, tl[2] + (pos.z - tl[2]) * f];
+      }
       const k = 1 - Math.exp(-5 * dt);
       camPos.lerp(v.set(tp[0], tp[1], tp[2]), k);
       camLook.lerp(v.set(tl[0], tl[1], tl[2]), k);
