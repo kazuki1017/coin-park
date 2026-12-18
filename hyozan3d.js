@@ -236,12 +236,16 @@ const Hyozan3D = (() => {
     pen.position.set(0, TIER.t2.y + TOP + 1.5, 0);
     scene.add(pen);
 
-    // ホールドされたボール（2段目の中央）
-    const heldBalls = [0, 1, 2].map((k) => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.5, roughness: 0.25, emissive: 0x15324a }));
-      m.position.set(-1.7 + k * 1.7, TIER.t2.y + TOP + BALL_R, 1.5);
+    // ホールドされたボール：2段目の穴の中に、そのまま残る（皿といっしょに回る）
+    const E2 = layout('t2');
+    const holdPos = tables.t2.map((c, i) => {
+      const am = -Math.PI / 2 + (E2[i] + E2[i + 1]) / 2, r = TIER.t2.k * TIER.t2.R - 0.2;
+      return [r * Math.cos(am), r * Math.sin(am)];
+    });
+    const heldBalls = [0, 1, 2].map(() => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R * 1.25, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.5, roughness: 0.25, emissive: 0x15324a }));
       m.visible = false;
-      scene.add(m);
+      groups.t2.add(m);
       return m;
     });
 
@@ -254,10 +258,13 @@ const Hyozan3D = (() => {
     scene.add(new THREE.Points(snowGeo, snowMat));
 
     // ボール
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 18), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.22, emissive: 0x1b3a58 }));
-    ball.visible = false;
-    ball.scale.setScalar(1.3);                                 // 穴に入るところが見やすいように、少し大きく
-    scene.add(ball);
+    const ballPool = [0, 1, 2, 3].map(() => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 18), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.22, emissive: 0x1b3a58 }));
+      m.visible = false;
+      m.scale.setScalar(1.3);                                 // 穴に入るところが見やすいように、少し大きく
+      scene.add(m);
+      return m;
+    });
 
     const camPos = new THREE.Vector3(0, 10, 56), camLook = new THREE.Vector3(0, 6.5, 0);
     camera.position.copy(camPos);
@@ -278,7 +285,11 @@ const Hyozan3D = (() => {
         });
         if (bubbles[k]) { const s = k === a.curKey ? 1.15 : 1; bubbles[k].scale.set(5.2 * s, 2.27 * s, 1); }
       }
-      heldBalls.forEach((m, i) => { m.visible = i < a.held; });
+      heldBalls.forEach((m, i) => {
+        const idx = a.slots && a.slots[i];
+        m.visible = idx !== undefined;
+        if (m.visible) m.position.set(holdPos[idx][0], TOP + BALL_R - 0.1, holdPos[idx][1]);
+      });
 
       // 縁を流れる青いLED
       for (const L of leds) {
@@ -312,53 +323,60 @@ const Hyozan3D = (() => {
       p.needsUpdate = true;
       snowMat.opacity = a.rush ? 1 : 0.75;
 
-      // ボール
+      // ボール（最大4つ。複数球抽選では、同時に皿に乗って転がる）
+      const list = a.balls || (a.ball ? [a.ball] : []);
       let pos = null;
-      if (a.ball) {
-        const b = a.ball, T = TIER[b.tier], g = groups[b.tier];
+      ballPool.forEach((mesh, bi) => {
+        const b = list[bi];
+        if (!b) { mesh.visible = false; return; }
+        const T = TIER[b.tier], g = groups[b.tier];
+        let bp;
         if (b.mode === 'roll') {                                   // 皿の上：物理計算で動いた位置（皿の座標）
           const settle = b.done ? Math.min(1, b.settleP * 1.4) : 0;
-          pos = g.localToWorld(new THREE.Vector3(b.x, TOP + BALL_R + b.hop * 0.4 - 0.2 * settle, b.z));
+          bp = g.localToWorld(new THREE.Vector3(b.x, TOP + BALL_R + b.hop * 0.4 - 0.2 * settle, b.z));
         } else {                                                    // 皿のあいだ：エスカレーターや、中央の柱を通る
           const p2 = Math.min(1, Math.max(0, b.p)), s = p2 * p2 * (3 - 2 * p2);
           const rEnd = b.inner ? T.R * T.k + BALL_R * 1.1 + 0.15 : T.R - BALL_R * 1.1;
           const phiL = b.phiWorld - a.wheelRot * T.spd;
           const end = g.localToWorld(new THREE.Vector3(rEnd * Math.cos(phiL), TOP + BALL_R, rEnd * Math.sin(phiL)));
           if (b.kind === 'ramp12' || b.kind === 'ramp23') {
-            pos = rampCurves[b.kind].getPointAt(Math.min(0.999, p2)).clone();   // 一定の速さで、上へ
-            pos.y -= 0.0;
+            bp = rampCurves[b.kind].getPointAt(Math.min(0.999, p2)).clone();   // 一定の速さで、上へ
           } else if (b.kind === 'launch') {
-            pos = new THREE.Vector3(0, 3, 24).lerp(end, s);
-            pos.y += 2.6 * Math.sin(Math.PI * p2);
+            bp = new THREE.Vector3(0, 3, 24).lerp(end, s);
+            bp.y += 2.6 * Math.sin(Math.PI * p2);
           } else {
             const [y0, yPeak] = CENTER[b.kind];
-            if (p2 < 0.55) { const u = p2 / 0.55; pos = new THREE.Vector3(0, y0 + (yPeak - y0) * (1 - (1 - u) * (1 - u)), 0); }
-            else { const u = (p2 - 0.55) / 0.45; pos = new THREE.Vector3(end.x * u, yPeak + (end.y - yPeak) * u * u, end.z * u); }
+            if (p2 < 0.55) { const u = p2 / 0.55; bp = new THREE.Vector3(0, y0 + (yPeak - y0) * (1 - (1 - u) * (1 - u)), 0); }
+            else { const u = (p2 - 0.55) / 0.45; bp = new THREE.Vector3(end.x * u, yPeak + (end.y - yPeak) * u * u, end.z * u); }
           }
         }
-        if (ball.visible) {
-          const dx = pos.x - ball.position.x, dz = pos.z - ball.position.z;
-          ball.rotation.z -= dx / BALL_R * 0.6; ball.rotation.x += dz / BALL_R * 0.6;
+        if (mesh.visible) {
+          const dx = bp.x - mesh.position.x, dz = bp.z - mesh.position.z;
+          mesh.rotation.z -= dx / BALL_R * 0.6; mesh.rotation.x += dz / BALL_R * 0.6;
         }
-        ball.position.copy(pos);
-        ball.visible = true;
-      } else {
-        ball.visible = false;
-      }
+        mesh.position.copy(bp);
+        mesh.visible = true;
+        if (bi === 0) pos = bp;
+      });
 
       // カメラ（プレイヤーの席から、少し見上げる。ドラマチック＝動いている段に寄る／全体／真上）
       let tp, tl;
       if (a.camMode === 'top') { tp = [0, 70, 0.01]; tl = [0, 6, 0]; }
-      else if (a.camMode === 'drama' && a.playing) {
+      else if ((a.camMode === 'drama' || a.camMode === 'follow') && a.playing) {
         const [dist, hgt] = DRAMA[a.curKey] || DRAMA.t1;
         tp = [0, TIER[a.curKey].y + hgt, dist]; tl = [0, TIER[a.curKey].y + 1.6, 0];
       } else { tp = [0, 10, 56]; tl = [0, 6.5, 0]; }
-      if (a.focus > 0.01 && pos && a.camMode === 'drama') {           // ボールが穴に入るところに、寄る
+      if (a.focus > 0.01 && pos && (a.camMode === 'drama' || a.camMode === 'follow')) {           // ボールが穴に入るところに、寄る
         const f = a.focus * a.focus * (3 - 2 * a.focus);
-        tp = [tp[0] + (pos.x * 0.5 - tp[0]) * f, tp[1] + (pos.y + 3.0 - tp[1]) * f, tp[2] + (pos.z + 9.5 - tp[2]) * f];
+        let cx = pos.x * 0.5, cz = pos.z + 9.5;
+        if (pos.z > 0.5) {                                              // 手前側の穴：皿の内側から、穴を向く（壁の外から見ると、ブロックと表示板に隠れるため）
+          const d = Math.hypot(pos.x, pos.z) || 1;
+          cx = pos.x - (pos.x / d) * 9; cz = pos.z - (pos.z / d) * 9;
+        }
+        tp = [tp[0] + (cx - tp[0]) * f, tp[1] + (pos.y + 3.2 - tp[1]) * f, tp[2] + (cz - tp[2]) * f];
         tl = [tl[0] + (pos.x - tl[0]) * f, tl[1] + (pos.y + 0.5 - tl[1]) * f, tl[2] + (pos.z - tl[2]) * f];
       }
-      const k = 1 - Math.exp(-5 * dt);
+      const k = 1 - Math.exp(-(a.camMode === 'follow' ? 3.2 : 5) * dt);
       camPos.lerp(v.set(tp[0], tp[1], tp[2]), k);
       camLook.lerp(v.set(tl[0], tl[1], tl[2]), k);
       camera.position.copy(camPos);
