@@ -275,7 +275,7 @@ const Hyozan3D = (() => {
 
     // ボール
     const ballPool = [0, 1, 2, 3].map(() => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 20), new THREE.MeshStandardMaterial({ color: 0xc8d4e4, metalness: 0.9, roughness: 0.22, emissive: 0x06101c }));
+      const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 20), new THREE.MeshStandardMaterial({ color: 0xff9a1a, metalness: 0.45, roughness: 0.28, emissive: 0x8a3c00 }));     // 暗い背景にも、明るい氷の床にも、はっきり見える色
       m.visible = false;
       m.scale.setScalar(1.6);                                 // 穴に入るところが見やすいように、少し大きく
       scene.add(m);
@@ -303,7 +303,11 @@ const Hyozan3D = (() => {
           p.rec.emissive.setRGB(f * 0.6, f * 0.8, f);
           p.acc.color.copy(p.base); if (on) p.acc.color.lerp(new THREE.Color(0xffffff), 0.5 + 0.4 * Math.sin(a.now / 90));
         });
-        if (bubbles[k]) { const s = k === a.curKey ? 1.15 : 1; bubbles[k].scale.set(5.2 * s, 2.27 * s, 1); }
+        if (bubbles[k]) {
+          const s = k === a.curKey ? 1.15 : 1; bubbles[k].scale.set(5.2 * s, 2.27 * s, 1);
+          const hide = a.playing && (a.camMode === 'drama' || a.camMode === 'follow');          // 遊んでいる間は、吹き出しを薄く（ボールを遮らないように）
+          bubbles[k].material.opacity += ((hide ? 0.12 : 1) - bubbles[k].material.opacity) * 0.15;
+        }
       }
       heldBalls.forEach((m, i) => {
         const idx = a.slots && a.slots[i];
@@ -392,16 +396,22 @@ const Hyozan3D = (() => {
           const near = a.camMode === 'follow' ? 0.85 : 0.78;            // 寄る距離（元の距離との割合）。近づきすぎると、ボールの動きが大きく見えて酔いやすい
           tp = [tp[0] + (pos.x * 0.15 - tp[0]) * f, tp[1] + (Math.max(pos.y, TIER[a.curKey].y) + 2.8 - tp[1]) * f, tp[2] + (dist * near - tp[2]) * f];
           tl = [tl[0] + (pos.x * 0.4 - tl[0]) * f, tl[1] + (pos.y + 0.4 - tl[1]) * f, tl[2] + (Math.max(pos.z, lz * 0.6) * 0.5 + lz * 0.5 - tl[2]) * f];
+          if (a.camMode === 'follow') {                                  // ボール追尾：ボールを、画面の中央付近に、ずっと入れる
+            tp[0] = pos.x * 0.85; tl[0] = pos.x;
+            tl[1] = Math.max(pos.y, Ty) + 0.8;
+            tl[2] = tl[2] * 0.5 + pos.z * 0.5;
+          }
         }
       } else { tp = [0, 10, 56]; tl = [0, 6.5, 0]; }
       // なめらかに：位置はゆっくり、見る先は少し速く。動く速さにも上限をつける
-      const kPos = 1 - Math.exp(-1.6 * dt), kLook = 1 - Math.exp(-1.5 * dt);
+      const fl = a.camMode === 'follow';                                // 追尾モードは、強め（それでも、タワーの周りは、回らない）
+      const kPos = 1 - Math.exp(-(fl ? 3.4 : 1.6) * dt), kLook = 1 - Math.exp(-(fl ? 4.6 : 1.5) * dt);
       v.set(tp[0], tp[1], tp[2]).sub(camPos).multiplyScalar(kPos);
-      const maxStep = 7 * dt;
+      const maxStep = (fl ? 15 : 7) * dt;
       if (v.length() > maxStep) v.setLength(maxStep);
       camPos.add(v);
       tmp.set(tl[0], tl[1], tl[2]).sub(camLook).multiplyScalar(kLook);
-      const maxLook = 6 * dt;                                   // 見る先も、動く速さに上限
+      const maxLook = (fl ? 13 : 6) * dt;                       // 見る先も、動く速さに上限
       if (tmp.length() > maxLook) tmp.setLength(maxLook);
       camLook.add(tmp);
       camera.position.copy(camPos);
