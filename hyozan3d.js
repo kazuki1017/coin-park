@@ -21,6 +21,14 @@ const Hyozan3D = (() => {
   const BALL_R = 0.45, TOP = 0.35, WALL_H = 1.5;
   // ドラマチック／追尾：手前側の窓に、カメラを向ける [距離, 高さ（その段から）, 見る先の手前寄り（中心からの前方向の距離）]
   const DRAMA = { t1: [36, 5.2, 8], t2: [27.5, 4.6, 6], t3: [20.5, 3.9, 4.2], t4: [14.5, 3.4, 3] };
+  // 効果のいい穴（目立たせる）：3＝ブリザードラッシュ、2＝UP・天井の×4、1＝ホールド・3段目の×3・天井の×6
+  const goodLevel = (key, c) => {
+    if (c.t === 'RUSH') return 3;
+    if (c.t === 'UP' && (key === 't1' || key === 't2')) return 2;
+    if (key === 't4' && c.t === 'C' && c.m >= 4) return 2;
+    if (c.t === 'H' || (key === 't3' && c.t === 'M' && c.m >= 3) || (key === 't4' && c.t === 'END')) return 1;
+    return 0;
+  };
   const BELT_SPEED = 0.55;                               // エスカレーターの動く速さ（1秒あたりの割合）
 
   const texCache = new Map();
@@ -138,14 +146,24 @@ const Hyozan3D = (() => {
         blk.rotation.y = yawOf(a0);
         g.add(blk);
         // 表示板（HOLD ×3、OUT など。いつもカメラの方を向く）
-        const accent = '#' + new THREE.Color(fill).getHexString();
+        const lvl = goodLevel(key, c);
+        const accent = lvl >= 3 ? '#ff6adf' : lvl >= 1 ? '#ffd84d' : '#' + new THREE.Color(fill).getHexString();
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: plateTex(c.label, accent), transparent: true, depthWrite: false }));
-        const ps = Math.max(1.0, Math.min(2.3, ow * 1.15));
+        const ps = Math.max(1.0, Math.min(2.3, ow * 1.15)) * (lvl >= 3 ? 1.35 : lvl === 2 ? 1.12 : 1);
         sp.scale.set(ps, ps * 0.58, 1);
         sp.position.set((Ri + 0.15) * Math.cos(am), TOP + WALL_H + 0.7, (Ri + 0.15) * Math.sin(am));
         g.add(sp);
         const pk = pockets[key][pockets[key].length - 1];
-        pk.sp = sp; pk.am = am;
+        pk.sp = sp; pk.am = am; pk.lvl = lvl;
+        if (lvl >= 1) {                                          // 効果のいい穴：光の柱と、光る足もと
+          const bh = lvl >= 3 ? 7.5 : lvl === 2 ? 5 : 3.6;
+          const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.2, lvl >= 3 ? 1.0 : 0.75, bh, 16, 1, true),
+            new THREE.MeshBasicMaterial({ color: lvl >= 3 ? 0xff6adf : 0xffd040, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+          beam.position.set((Ri + 0.15) * Math.cos(am), TOP + WALL_H + 0.3 + bh / 2, (Ri + 0.15) * Math.sin(am));
+          g.add(beam);
+          pk.beam = beam;
+          pk.acc.color.set(lvl >= 3 ? 0xff6adf : 0xffd040); pk.base = new THREE.Color(lvl >= 3 ? 0xff6adf : 0xffd040);
+        }
         // UP のゲート：両側に氷の塔
         if (c.t === 'UP' && (key === 't1' || key === 't2')) {
           for (const s of [-1, 1]) {
@@ -213,17 +231,17 @@ const Hyozan3D = (() => {
         polar(g23 + 0.22, TIER.t3.R + 1.8, TIER.t3.y + 2.6), polar(EN.ramp23, TIER.t3.R - BALL_R * 1.1, topY('t3')),
       ]),
     };
-    const tubeMat = new THREE.MeshStandardMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.26, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false });
+    const tubeMat = new THREE.MeshStandardMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.07, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false });
     const railMat = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, roughness: 0.25, metalness: 0.3 });
     const cleatMat = new THREE.MeshStandardMaterial({ color: 0xffe9a0, roughness: 0.4, emissive: 0x4a3a10 });
     const belts = [];
     for (const k of ['ramp12', 'ramp23']) {
       const cv = rampCurves[k];
-      scene.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 40, 0.85, 10, false), tubeMat));
+      scene.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 40, 1.05, 10, false), tubeMat));
       // ベルト（エスカレーターの段）：ボールといっしょに、上へ動く
       const cleats = [];
       for (let i = 0; i < 22; i++) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 0.34), cleatMat);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.26), cleatMat);
         scene.add(m); cleats.push(m);
       }
       // 手すり
@@ -296,7 +314,9 @@ const Hyozan3D = (() => {
         const rotK = a.wheelRot * TIER[k].spd;
         pockets[k].forEach((p, i) => {
           const wd = Math.abs((((p.am + rotK - HyozanPhys.WIN.c + Math.PI) % TAU) + TAU) % TAU - Math.PI);
-          const op = wd < HyozanPhys.WIN.half + 0.12 ? 1 : 0.28;                  // 正面の窓の外の表示板は、暗く
+          const inW = wd < HyozanPhys.WIN.half + 0.12;
+          const op = inW ? 1 : (p.lvl ? 0.75 : 0.28);                              // 正面の窓の外の表示板は、暗く（効果のいい穴は、見える）
+          if (p.beam) p.beam.material.opacity = (p.lvl >= 3 ? 0.55 : p.lvl === 2 ? 0.36 : 0.24) * (0.65 + 0.35 * Math.sin(a.now / 200 + i)) * (inW ? 1 : 0.6);
           p.sp.material.opacity += (op - p.sp.material.opacity) * 0.2;
           const on = k === a.curKey && i === a.hi;
           const f = on ? 0.5 + 0.4 * Math.sin(a.now / 90) : 0;
@@ -330,7 +350,7 @@ const Hyozan3D = (() => {
         B.cleats.forEach((m, i) => {
           const u = (i / B.cleats.length + phase) % 1;
           const p = B.cv.getPointAt(u), t = B.cv.getTangentAt(u);
-          m.position.copy(p); m.position.y -= 0.32;
+          m.position.copy(p); m.position.y -= 0.62;
           m.lookAt(tmp.copy(m.position).add(t));
         });
       }
@@ -365,6 +385,7 @@ const Hyozan3D = (() => {
           const end = g.localToWorld(new THREE.Vector3(rEnd * Math.cos(phiL), TOP + BALL_R, rEnd * Math.sin(phiL)));
           if (b.kind === 'ramp12' || b.kind === 'ramp23') {
             bp = rampCurves[b.kind].getPointAt(Math.min(0.999, p2)).clone();   // 一定の速さで、上へ
+            bp.y += 0.45;                                                       // ボールは、段の上に乗る（段に隠れない）
           } else if (b.kind === 'launch') {
             bp = new THREE.Vector3(0, 3, 24).lerp(end, s);
             bp.y += 2.6 * Math.sin(Math.PI * p2);
