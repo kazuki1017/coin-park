@@ -47,6 +47,7 @@ const Hyozan = (() => {
   let playing = false, curKey = 't1', wheelRot = 0, hi = -1, last = 0, raf = 0, running = false;
   let rushTotal = 0, autoTimer = 0, bigTimer = 0, ballWin = 0;
   let lastBallPos = null, lastDt = 0.016;
+  let timeScale = 1, focus = 0;          // 穴に入る間際の、スローモーションと、ボールへの寄り（0〜1）
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
 
@@ -78,7 +79,7 @@ const Hyozan = (() => {
       const [x, z] = pb.pos();
       ball = { mode: 'roll', tier: pb.key, x, z, hop: pb.hopAmp, done: pb.done, settleP: pb.settleP };
     }
-    g3.render({ now, dt: lastDt, wheelRot, curKey, hi, camMode, playing, held: view.held, rush: !!rushView, ball });
+    g3.render({ now, dt: lastDt, wheelRot, curKey, hi, camMode, playing, held: view.held, rush: !!rushView, ball, focus });
     ctx.clearRect(0, 0, CW, CH);
     drawHud(now);
   }
@@ -620,7 +621,17 @@ const Hyozan = (() => {
   function buzzSafe(p) { try { Haptics.buzz(p); } catch { /* 振動が使えなくても遊べる */ } }
 
   function update(dt0) {
-    const dt = fast ? dt0 * 2.2 : dt0;                 // 倍速：皿もボールも、速く進める
+    // 勢いが落ちて、内側の壁の穴に近づいたら、ゆっくり（スローモーション）、ボールに寄る。入った穴は、そのまま寄って見せる
+    let tsT = 1, focusT = 0;
+    if (playing && pb && (phase === 'roll' || phase === 'settle' || phase === 'hold')) {
+      if (phase === 'roll') {
+        const sp = Math.hypot(pb.vx, pb.vz), r = Math.hypot(pb.x, pb.z);
+        if (sp < 7 && r < pb.Ri + 3.5) { focusT = 1; if (!fast && sp < 4.5) tsT = 0.45; }
+      } else focusT = 1;
+    }
+    timeScale += (tsT - timeScale) * (1 - Math.exp(-8 * dt0));
+    focus += (focusT - focus) * (1 - Math.exp(-5 * dt0));
+    const dt = (fast ? dt0 * 2.2 : dt0) * timeScale;       // 倍速：皿もボールも、速く進める
     wheelRot += dt * 0.38;
     updateCam(dt0);
     if (torchShow) { torchShow.t -= dt0; if (torchShow.t <= 0) torchShow = null; }
@@ -636,7 +647,7 @@ const Hyozan = (() => {
     } else if (phase === 'roll' || phase === 'settle') {
       pb.step(dt);
       for (const e of pb.takeEvents()) { if (!fast || e.amp > 0.5) Sfx.wheelTick(); }          // しきりを乗り越えるたびに、コツン
-      if (phase === 'roll' && pb.done) { phase = 'settle'; settleT = 0; }
+      if (phase === 'roll' && pb.done) { phase = 'settle'; settleT = 0; hi = pb.idx; Sfx.coin(); buzzSafe(15); }
       else if (phase === 'settle') { settleT += dt; if (settleT >= 0.5) onLanded(); }
     } else if (phase === 'hold') {
       holdLeft -= dt;
