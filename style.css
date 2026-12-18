@@ -330,3 +330,10 @@ canvas[hidden] { display: none; }
 .views[hidden] { display: none; }
 .views-label { color: var(--muted); font-size: .8rem; margin-right: 4px; }
 .views .chip { min-width: 52px; padding: 6px 12px; font-size: .85rem; }
+
+/* ───── double-up modal ───── */
+#jpcCv { display: block; width: 100%; max-width: 300px; margin: 0 auto 8px; border-radius: 12px; }
+.du-round { margin: 0 0 6px; color: var(--muted); font-size: .85rem; }
+.du-amount { margin: 4px 0 10px; display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+.du-amount b { font-size: 2.6rem; color: var(--gold); font-variant-numeric: tabular-nums; }
+.du-amount span { color: var(--muted); }

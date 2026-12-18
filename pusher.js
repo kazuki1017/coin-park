@@ -70,8 +70,9 @@
   let power = { stroke: 0, lucky: 0 };
   let combo = 0, comboT = 0, comboPop = 0, slotGlow = 0;
   let jpQueue = 0, spinning = false, simulating = false;
+  let jpc = null, jpcPending = false;                      // ジャックポットチャレンジ（挑戦中の状態／ボール抽選中）
   let raf = 0, last = 0, holdTimer = 0, lastDrop = 0, bigTimer = 0;
-  const dbg = { slot: 0, entries: 0, outs: 0, fever: 0, combo: 0, climbs: 0 };
+  const dbg = { slot: 0, entries: 0, outs: 0, fever: 0, combo: 0, climbs: 0, jpcStart: 0, jpcWin: 0, jpcPaid: 0 };
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const sAt = (y) => 0.6 + 0.3 * (y / H);                 // 横方向の拡大率（奥0.6 → 手前0.9）
@@ -120,6 +121,7 @@
   const newCoin = (x, y, v) => ({
     id: ++coinSeq, x, y, vx: 0, vy: 0, v, pop: 0, fall: 0, kind: '', dx: 0, deck: false, z: 0,
     lv: 0, hz: 0, vz: 0, sp: Math.random() * 6.283, w: 0, cd: 0,       // 積み重なりの段・高さ・向き・回転の速さ
+    jt: 0, jf: 0, soft: 0, pullTo: null, pullT: 0, air: false,        // 詰まりの時間・押し返しをやわらげる時間・乗り上げ中の相手・縁から落下中
   });
   const sfx = (name, arg) => { if (!simulating) Sfx[name](arg); };
   const buzz = (p) => { if (!simulating) Haptics.buzz(p); };
@@ -272,7 +274,7 @@
     simulating = false;
     stats = { ins: 0, won: 0, jp: 0 };
     pot = POT_START;
-    feverT = 0; combo = 0; comboT = 0; jpQueue = 0;
+    feverT = 0; combo = 0; comboT = 0; jpQueue = 0; jpc = null;
     power = { stroke: 0, lucky: 0 };
     popups = []; particles = [];
     dropX = W / 2;
@@ -533,16 +535,128 @@
     }, ms));
   }
 
+  /* ───── ジャックポットチャレンジ ─────
+   * 7️⃣7️⃣7️⃣ が揃うと、ボール抽選で JPチャンスの色が決まる（青・緑・赤）。
+   * 40秒以内に、広がった JP ポケットへコインを入れると、ポットが払い出される。
+   *   青：1回入れば、ポットの50%　／　緑：3回入れると、ポットの100%
+   *   赤：最初の1枚で決まる。中央に入れば150%、左右に入れば70%
+   * 入れるたびに、下の台に小さなメダルタワーが降ってくる。
+   */
+  const JPC_COLORS = [{ id: 'blue', label: '青', w: 50 }, { id: 'green', label: '緑', w: 35 }, { id: 'red', label: '赤', w: 15 }];
+  const JPC_TIME = 40;
+  const jpcLabel = (id) => JPC_COLORS.find((c) => c.id === id).label;
+  function rollColor() {
+    let r = Math.random() * JPC_COLORS.reduce((a, c) => a + c.w, 0);
+    for (const c of JPC_COLORS) { if ((r -= c.w) < 0) return c.id; }
+    return 'blue';
+  }
+
+  function beginChallenge(color) {
+    jpcPending = false;
+    jpc = { color, need: color === 'green' ? 3 : 1, got: 0, t: JPC_TIME, shown: -1 };
+    dbg.jpcStart++;
+    power.lucky = Math.max(power.lucky, 1);
+    slotGlow = 1;
+    if (simulating) return;
+    showChallenge();
+    say(`🎯 ${jpcLabel(color)}のJPチャンス！ ${JPC_TIME}秒以内に、光るJPポケットへコインを入れよう`);
+  }
+
+  function startChallenge(o) {
+    startFever(o.fever);
+    if (simulating) { beginChallenge(rollColor()); return; }       // 計測中は、抽選の演出なしで、そのまま挑戦へ
+    jpcPending = true;
+    Sfx.jackpot();
+    confetti(60);
+    buzz([60, 40, 60]);
+    setJp('7️⃣7️⃣7️⃣  ジャックポットチャレンジ！', 'hit');
+    JPChallenge.lottery(rollColor(), beginChallenge);
+  }
+
+  function showChallenge() {
+    if (simulating) return;
+    const s = Math.ceil(jpc.t);
+    if (s === jpc.shown && jpc.got === jpc.gotShown) return;
+    jpc.shown = s; jpc.gotShown = jpc.got;
+    const need = jpc.color === 'green' ? `あと${jpc.need - jpc.got}回` : jpc.color === 'red' ? '中央で150%' : 'あと1回';
+    setJp(`🎯 JPチャンス【${jpcLabel(jpc.color)}】 ${need}　残り${s}秒`, 'hit');
+  }
+
+  function challengeEntry(c) {
+    jpc.got++;
+    if (coins.length + 4 <= coinCap) {                         // 入るたびに、小さなメダルタワー
+      dropTower(100 + Math.random() * 160, FRONT_BASE + 70, 4, 1, 0);
+    }
+    sfx('win');
+    if (jpc.color === 'red') {
+      const rel = (c.x - jpX0()) / (jpX1() - jpX0());
+      endChallenge(true, rel > 1 / 3 && rel < 2 / 3 ? 1.5 : 0.7);
+    } else if (jpc.got >= jpc.need) {
+      endChallenge(true, jpc.color === 'green' ? 1 : 0.5);
+    } else {
+      jpc.gotShown = -1;
+      showChallenge();
+    }
+  }
+
+  function endChallenge(win, frac) {
+    const color = jpc.color;
+    jpc = null;
+    if (!win) {
+      if (!simulating) {
+        setJp('JPチャンス終了… 次のチャンスへ');
+        say('⏱ 時間切れ。次の 7️⃣7️⃣7️⃣ を狙おう');
+      }
+      return;
+    }
+    const pay = Math.floor(pot * frac);
+    pot = Math.max(POT_START, pot - pay);
+    stats.jp++;
+    dbg.jpcWin++; dbg.jpcPaid += pay; dbg.slot += pay;
+    stats.won += pay;
+    if (simulating) { Wallet.add(pay); return; }
+    renderPot();
+    prog('jackpot'); prog('won', pay); prog('payout', pay); xp(30);
+    DoubleUp.offer(pay, (amt) => {
+      if (amt > 0) Wallet.add(amt);
+      stats.won += amt - pay;
+      renderStats();
+    });
+    Sfx.jackpot();
+    bigWin('JACKPOT!', `${jpcLabel(color)}  +${pay.toLocaleString('ja-JP')} コイン`);
+    confetti(90);
+    buzz([60, 40, 60, 40, 140]);
+    shake = 0.6; flash = 1;
+    setJp(`🎉 ジャックポット獲得！ +${pay.toLocaleString('ja-JP')} コイン`, 'hit');
+    renderStats();
+  }
+
   function applyOutcome(o) {
-    const prize = o.prize === 'pot' ? Math.floor(pot) : (o.prize || 0);
+    // 7️⃣7️⃣7️⃣：実際の遊びではチャレンジへ。すでに挑戦中・抽選中、または計測中は、ポットの一部をそのまま払う
+    if (o.id === 'seven' && !jpc && !jpcPending && (simulating || (typeof JPChallenge !== 'undefined' && typeof DoubleUp !== 'undefined'))) {
+      startChallenge(o);
+      renderStats();
+      return;
+    }
+    const potFrac = 0.5;
+    const prize = o.prize === 'pot' ? Math.floor(pot * potFrac) : (o.prize || 0);
     if (prize) {
-      Wallet.add(prize);
+      if (!simulating && prize >= 15) {
+        // 大きな当たりは、ダブルアップ（賭けるか、そのまま受け取るか）を選べる
+        DoubleUp.offer(prize, (amt) => {
+          if (amt > 0) Wallet.add(amt);
+          stats.won += amt - prize;
+          renderStats();
+        });
+      } else {
+        Wallet.add(prize);
+      }
       stats.won += prize;
       dbg.slot += prize;
       prog('won', prize);
       prog('payout', prize);
       xp(5);
-      if (o.prize === 'pot') { pot = POT_START; stats.jp++; renderPot(); prog('jackpot'); xp(30); }
+      if (o.prize === 'pot') { pot = Math.max(POT_START, pot - prize); stats.jp++; renderPot(); prog('jackpot'); xp(30); }
     }
     if (o.fever) startFever(o.fever);
     if (!simulating) {
@@ -594,11 +708,13 @@
         const d = Math.sqrt(d2) || 0.001;
         const nx = dx / d, ny = dy / d;
         const pen = minD - d;
-        if (jam && pen > 0.4) jam.push(a, b, nx, ny);      // 何度解いても離れられない＝押し合いで詰まっている
+        const soft = a.soft > 0 || b.soft > 0;              // 落ちた直後のコインは、ゆっくり押し出す（一瞬で飛ばさない）
+        if (jam && !soft && pen > 0.4) jam.push(a, b, nx, ny);      // 何度解いても離れられない＝押し合いで詰まっている
+        const pe = soft ? Math.min(pen * 0.25, 0.6) : pen;          // 1回に動かす量にも上限をつける
         // 押す力は前（手前の台の側）へ伝わりやすい：後ろのコインは動かされにくく、前のコインが押し出される
         const fa = ny > 0.35 ? 0.25 : ny < -0.35 ? 0.75 : 0.5;
-        a.x -= nx * pen * fa; a.y -= ny * pen * fa;
-        b.x += nx * pen * (1 - fa); b.y += ny * pen * (1 - fa);
+        a.x -= nx * pe * fa; a.y -= ny * pe * fa;
+        b.x += nx * pe * (1 - fa); b.y += ny * pe * (1 - fa);
 
         const rvn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
         if (rvn < 0) {
@@ -633,6 +749,7 @@
     for (const c of layer) lows[c.lv].push(c);
     for (let lv = 1; lv <= MAX_LV; lv++) {
       for (const c of lows[lv]) {
+        if (c.pullTo !== null) continue;                      // 乗り上げている最中は、段を保つ
         let n = 0, sx = 0, sy = 0, vx = 0, vy = 0;
         for (const j of lows[lv - 1]) {
           const dx = j.x - c.x;
@@ -641,7 +758,7 @@
           if (dx * dx + dy * dy > R * R * 1.5625) continue;      // 中心が下のコインの上に乗っている
           n++; sx += dx; sy += dy; vx += j.vx; vy += j.vy;
         }
-        if (n === 0) { c.lv--; c.cd = 0.3; c.hasSup = false; continue; }      // 支えを失って落ちる
+        if (n === 0) { c.lv--; c.cd = 0.3; c.soft = 0.35; c.hasSup = false; continue; }      // 支えを失って落ちる
         c.hasSup = true;
         c.supVx = vx / n; c.supVy = vy / n;
         const dist = Math.hypot(sx / n, sy / n);
@@ -676,6 +793,23 @@
       (c.deck ? deck : plat).push(c);
       if (c.cd > 0) c.cd -= h;
     }
+    // 乗り上げ中のコインは、相手の上へ、少しずつ体を寄せる（一瞬では動かさない）
+    const byId = new Map();
+    for (const c of coins) byId.set(c.id, c);
+    for (const c of coins) {
+      if (c.fall) continue;
+      if (c.soft > 0) c.soft -= h;
+      c.jf = 0;
+      if (c.pullTo === null) continue;
+      const o = byId.get(c.pullTo);
+      c.pullT += h;
+      if (!o || o.fall || o.lv !== c.lv - 1 || c.pullT > 0.6) { c.pullTo = null; continue; }
+      const px = o.x - c.x, py = o.y - c.y, pd = Math.hypot(px, py) || 0.001;
+      if (pd <= R * 0.6) { c.pullTo = null; continue; }
+      const mv = Math.min(pd - R * 0.45, 110 * h);
+      c.x += (px / pd) * mv; c.y += (py / pd) * mv;
+    }
+
     const sway = Math.min(1, Math.abs(plateV) / 40);
     updateSupport(deck, h, sway);
     updateSupport(plat, h, sway * 0.3);
@@ -687,7 +821,7 @@
       let svx = 0, svy = 0, mu = MU_FLOOR;
       if (onCoin) { svx = c.supVx; svy = c.supVy; mu = MU_COIN; }
       else if (c.deck) { svy = plateV; mu = MU_PLATE; }          // 板の上：板の速さに引かれる
-      friction(c, svx, svy, mu, h);
+      if (!c.air) friction(c, svx, svy, mu, h);                  // 縁から落ちている最中は、床の摩擦を受けない
       c.x += c.vx * h; c.y += c.vy * h;
       if (c.w !== 0) { c.w -= Math.sign(c.w) * Math.min(Math.abs(c.w), wDecay); c.sp += c.w * h; }
       if (c.vx > 420) c.vx = 420; else if (c.vx < -420) c.vx = -420;
@@ -711,33 +845,42 @@
           if (c.x < R) { c.x = R; c.vx = Math.abs(c.vx) * 0.3; }
           else if (c.x > W - R) { c.x = W - R; c.vx = -Math.abs(c.vx) * 0.3; }
         }
-        if (c.y - R < front) { c.y = front + R; if (c.vy < pushV) c.vy = pushV; }
+        if (c.y - R < front) {
+          if (c.air && c.z > 4) { if (c.vy < 70) c.vy = 70; }       // 縁から落ちている途中：板に押し込まず、前へ倒れ込ませる
+          else {                                                     // 板に押される：深くめり込んでいても、一瞬では動かさない
+            c.y = Math.min(front + R, c.y + 300 * h);
+            if (c.vy < pushV) c.vy = pushV;
+            if (c.y - R >= front - 0.01) c.air = false;
+          }
+        }
       }
     }
 
-    // 詰まって逃げ場のないコインは、隣のコインに乗り上げる
+    // 詰まって逃げ場のないコインは、少し（0.04秒）押され続けたら、隣のコインに乗り上げる
+    for (let k = 0; k < jam.length; k += 4) { jam[k].jf = 1; jam[k + 1].jf = 1; }
+    for (const c of coins) { if (!c.fall) c.jt = c.jf ? c.jt + h : Math.max(0, c.jt - 2 * h); }
     for (let k = 0; k < jam.length; k += 4) {
       const a = jam[k], b = jam[k + 1], nx = jam[k + 2], ny = jam[k + 3];
       if (a.lv !== b.lv) continue;
       const sa = a.vx * nx + a.vy * ny, sb = -(b.vx * nx + b.vy * ny);   // 相手に向かう勢い
       const climber = sa > sb || (sa === sb && a.id > b.id) ? a : b;
-      if (climber.lv < JAM_LV && climber.cd <= 0) {
-        const other = climber === a ? b : a;                  // 相手の上へ体を寄せる（中心が相手の上に来るまで）
-        const ddx = other.x - climber.x, ddy = other.y - climber.y;
-        const dd = Math.hypot(ddx, ddy) || 0.001;
-        if (dd > R * 1.05) { climber.x += (ddx / dd) * (dd - R * 1.05); climber.y += (ddy / dd) * (dd - R * 1.05); }
-        climber.lv++; climber.cd = 0.22; dbg.climbs++;
+      if (climber.lv < JAM_LV && climber.cd <= 0 && climber.jt >= 0.04 && climber.pullTo === null) {
+        const other = climber === a ? b : a;
+        climber.lv++; climber.cd = 0.25; climber.jt = 0;
+        climber.pullTo = other.id; climber.pullT = 0;        // 相手の上へ、少しずつ体を寄せていく
+        dbg.climbs++;
       }
     }
 
     // デッキの前縁を越えたコインは、下の台へ落ちる
     for (const c of deck) {
-      if (c.y > front) {
+      if (c.y > front) {                               // 縁を越えたら、瞬間移動はさせず、前へ倒れ込みながら落ちる
         c.deck = false; c.z = ZD + c.hz; c.vz = 0; c.hz = 0; c.lv = 0;
-        c.y = front + R; c.vy = Math.max(c.vy, 30);
+        c.air = true; c.soft = 0.4; c.pullTo = null; c.vy = Math.max(c.vy, 40);
       }
     }
     for (const c of plat) {
+      if (c.air && c.z <= 4) c.air = false;
       if (c.y > H) settle(c);
       else if (c.y >= GUTTER_Y && (c.x < 3 || c.x > W - 3)) lose(c);
     }
@@ -782,7 +925,11 @@
     } else if (c.v >= 3) {
       buzz(15);
     }
-    if (inJp) { dbg.entries++; prog('jpEntry'); xp(3); enqueueJp(); }
+    if (inJp) {
+      dbg.entries++; prog('jpEntry'); xp(3);
+      if (jpc) challengeEntry(c);
+      else if (!jpcPending) enqueueJp();                   // ボール抽選の間は、スロットを回さない
+    }
     renderStats();
   }
 
@@ -869,6 +1016,12 @@
 
     for (const k of ['stroke', 'lucky']) {
       if (power[k] > 0) { power[k] -= dt; if (power[k] <= 0) { power[k] = 0; renderPowers(); } }
+    }
+    if (jpc) {                                              // チャレンジ中は、JPポケットが広がったまま
+      power.lucky = Math.max(power.lucky, 1);
+      jpc.t -= dt;
+      if (jpc.t <= 0) endChallenge(false, 0);
+      else showChallenge();
     }
     pwT += dt;
     if (pwT > 0.25) { pwT = 0; renderPowers(); }
@@ -1395,6 +1548,7 @@
     const wasAuto = auto;
     auto = false;
     simulating = true;
+    jpc = null; jpcPending = false;
     power = { stroke: opts.stroke ? 1e9 : 0, lucky: opts.lucky ? 1e9 : 0 };
     combo = 0; comboT = 0;
     const dt = 1 / 60;
@@ -1420,6 +1574,7 @@
     const s = JSON.parse(snap);
     coins = s.coins; incoming = s.incoming; front = s.front; dir = s.dir; phase = s.phase; fmCur = s.fmCur;
     pot = s.pot; stats = s.stats; feverT = s.feverT; power = s.power; combo = s.combo; comboT = s.comboT;
+    jpc = null;
     popups = []; particles = [];
     simulating = false;
     auto = wasAuto;
