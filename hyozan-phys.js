@@ -24,14 +24,18 @@ const HyozanPhys = (() => {
   // ボールが皿に入る場所（皿の外から見た角度）。スロープ・リフターの出口。3D の管も、この位置につなぐ
   const ENTRY = { launch: Math.PI / 2, ramp12: 0.8 * Math.PI + 0.34, ramp23: 0.25 * Math.PI + 0.32 };
   const P = {
-    bowl: 6.0,        // 中心へ向かう傾き（加速度）
-    drag: 0.62,        // 速さに比例する抵抗
-    mu: 1.7,          // 一定の転がり摩擦（減速）
+    bowl: 8.5,        // 中心へ向かう傾き（加速度）
+    drag: 0.8,        // 速さに比例する抵抗
+    mu: 2.2,          // 一定の転がり摩擦（減速）
     hopV: 1.8,        // しきりを乗り越えるのに必要な、円周方向の速さ
     hopLoss: 0.84,    // 乗り越えるときに残る速さの割合
     wallRest: 0.15,   // 壁の反発
+    winHalf: 0.78,    // 正面のゲートの窓の、半分の幅（rad）。穴に落ちるのは、この窓の中だけ
+    guideA: 11,        // 窓の外の壁ぎわで、ボールを窓へ案内する力
+    guideV: 5,      // 案内で進む、速さの上限
+    winBrake: 2.5,    // 窓の中の壁ぎわで、ボールが止まりやすくなる強さ
     stopV: 0.9,       // これより遅いと、穴に止まる
-    maxT: 12,         // 長くなりすぎたら、その場の穴に止まる
+    maxT: 20,         // 長くなりすぎたら、その場の穴に止まる
     h: 1 / 240,       // 計算の刻み
   };
 
@@ -52,7 +56,7 @@ const HyozanPhys = (() => {
     const n = core.TABLES[key].length;
     const ball = {
       key, R: T.R, k: T.k, omega, Rw, Ri, n,
-      x: 0, z: 0, vx: 0, vz: 0, t: 0, done: false, idx: -1, hops: 0, bounced: false, settleP: 0,
+      rot0: init.rot0, x: 0, z: 0, vx: 0, vz: 0, t: 0, done: false, idx: -1, hops: 0, bounced: false, settleP: 0,
       events: [], cx: 0, cz: 0, hopAmp: 0,
     };
     let r, phi, vt, vr;
@@ -79,6 +83,7 @@ const HyozanPhys = (() => {
 
     function sub(h) {
       const px = ball.x, pz = ball.z;
+      const rotW = ball.rot0 + omega * ball.t;                  // 皿の、いまの回転角
       let x = ball.x, z = ball.z, vx = ball.vx, vz = ball.vz;
       const r0 = Math.hypot(x, z) || 1e-6;
       // 加速度：中心へ傾いた底・遠心力・コリオリ力
@@ -109,8 +114,11 @@ const HyozanPhys = (() => {
       const phi2 = Math.atan2(z, x);
       const j = core.pocketAt(key, (((phi2 + Math.PI / 2) % TAU) + TAU) % TAU);
       r = Math.hypot(x, z) || 1e-6;
-      if (j !== ball.j && r > band) {
-        ball.j = j;                                           // 壁から離れたところでは、しきりはない（自由に回る）
+      // 正面のゲートの窓の中か（皿の外から見た角度で）
+      const dW = ((((Math.atan2(z, x) + rotW) - Math.PI / 2 + Math.PI) % TAU) + TAU) % TAU - Math.PI;
+      const inWin = Math.abs(dW) < P.winHalf;
+      if (j !== ball.j && (r > band || !inWin)) {
+        ball.j = j;                                           // 壁から離れたところ、窓の外では、しきりも穴もない（自由に回る）
       } else if (j !== ball.j) {
         const tx = -z / r, tz = x / r;
         const vt2 = vx * tx + vz * tz;
@@ -126,11 +134,16 @@ const HyozanPhys = (() => {
           ball.bounced = true;
         }
       }
+      if (!inWin && r <= band + 0.8) {                      // 窓の外の壁ぎわ：ゆるく、窓の方へ案内する
+        const sg = dW > 0 ? -1 : 1, tx = -z / r, tz = x / r;
+        if ((vx * tx + vz * tz) * sg < P.guideV) { vx += sg * tx * P.guideA * h; vz += sg * tz * P.guideA * h; }
+      }
+      if (inWin && r <= band + 0.6) { const kb = Math.exp(-P.winBrake * h); vx *= kb; vz *= kb; }     // 窓の中の壁ぎわでは、穴に落ちやすく、ゆっくり止まる
       ball.x = x; ball.z = z; ball.vx = vx; ball.vz = vz;
-      // 止まったら、その穴に入る
+      // 止まったら、その穴に入る（正面の窓の中だけ）
       const rr = Math.hypot(x, z) || 1e-6;
       const vtan = Math.abs(vx * (-z / rr) + vz * (x / rr));
-      if (vtan < P.stopV && Math.hypot(vx, vz) < P.stopV * 1.6 && rr <= band + 0.4) capture();
+      if (vtan < P.stopV && Math.hypot(vx, vz) < P.stopV * 1.6 && rr <= band + 0.4 && inWin) capture();
     }
 
     ball.step = (dt) => {
@@ -166,5 +179,5 @@ const HyozanPhys = (() => {
     return { counts, meanTime: total / n, meanHops: hops / n };
   }
 
-  return { create, sample, TIER, BALL_R, OMEGA0, P, ENTRY };
+  return { create, sample, TIER, BALL_R, OMEGA0, P, ENTRY, WIN: { c: Math.PI / 2, half: P.winHalf } };
 })();
