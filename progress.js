@@ -17,6 +17,8 @@ const Progress = (() => {
     { id: 'combo6', ev: 'combo', mode: 'max', target: 6, reward: 30, text: '6コンボを達成する' },
     { id: 'toss5', ev: 'tossWin', mode: 'sum', target: 5, reward: 25, text: 'コイントスで5回勝つ' },
     { id: 'catch60', ev: 'catchPts', mode: 'sum', target: 60, reward: 30, text: 'コインキャッチで合計60点を稼ぐ' },
+    { id: 'blizzard1', ev: 'blizzard', mode: 'sum', target: 1, reward: 40, text: '氷山クルーンでブリザードラッシュに突入する' },
+    { id: 'hyo15', ev: 'hyoPlay', mode: 'sum', target: 15, reward: 25, text: '氷山クルーンでボールを15球遊ぶ' },
   ];
 
   const ACH = [
@@ -28,12 +30,14 @@ const Progress = (() => {
     { id: 'rich', icon: '💰', text: '大富豪', desc: '所持コインが1,000枚', test: () => Wallet.get() >= 1000 },
     { id: 'streak5', icon: '🎯', text: '5連勝', desc: 'コイントスで5連勝', test: (s) => s.rec.streak >= 5 },
     { id: 'catch100', icon: '🧺', text: 'キャッチ名人', desc: 'コインキャッチで100点', test: (s) => s.rec.catch >= 100 },
+    { id: 'blizzard', icon: '❄️', text: 'ブリザード！', desc: '氷山クルーンでブリザードラッシュに突入', test: (s) => s.total.blizzard >= 1 },
+    { id: 'rush10', icon: '🧊', text: '10連荘', desc: 'ブリザードラッシュで10連荘', test: (s) => s.rec.rush >= 10 },
     { id: 'lv10', icon: '🏅', text: 'レベル10', desc: 'レベル10に到達', test: (s) => s.level >= 10 },
   ];
   const ACH_REWARD = 30;
 
-  const TOTAL_KEYS = ['drop', 'won', 'fever', 'jpEntry', 'jackpot', 'bigCoin', 'tossWin', 'catchPlay', 'catchPts'];
-  const REC_KEYS = ['combo', 'streak', 'catch', 'payout'];
+  const TOTAL_KEYS = ['drop', 'won', 'fever', 'jpEntry', 'jackpot', 'bigCoin', 'tossWin', 'catchPlay', 'catchPts', 'blizzard', 'hyoPlay'];
+  const REC_KEYS = ['combo', 'streak', 'catch', 'payout', 'rush'];
 
   const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
   const xpNeed = (level) => 40 + 25 * (level - 1);

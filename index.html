@@ -6,8 +6,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>COIN PARK - コインゲーム広場</title>
-<meta name="description" content="コインプッシャー・コイントス・コインキャッチが遊べるコインゲームサイト。ミッションやレベルアップも。">
-<link rel="stylesheet" href="style.css?v=20261218p">
+<meta name="description" content="コインプッシャー・氷山クルーン・コイントス・コインキャッチが遊べるコインゲームサイト。ミッションやレベルアップも。">
+<link rel="stylesheet" href="style.css?v=20261218q">
 </head>
 <body>
 
@@ -28,6 +28,7 @@
 
 <nav class="tabs" role="tablist" aria-label="ゲーム選択">
   <button class="tab" role="tab" data-game="pusher">コインプッシャー</button>
+  <button class="tab" role="tab" data-game="hyozan">氷山クルーン</button>
   <button class="tab" role="tab" data-game="toss">コイントス</button>
   <button class="tab" role="tab" data-game="catch">コインキャッチ</button>
   <button class="tab" role="tab" data-game="quest">ミッション</button>
@@ -161,6 +162,54 @@
     </details>
   </section>
 
+  <!-- ───── 氷山クルーン ───── -->
+  <section class="game" id="game-hyozan">
+    <p class="lead">ボールを3段のクルーンに落として、ブリザードラッシュを目指そう。セガのメダルゲーム「100&amp;メダル HYOZAAAN!!」の遊び方を参考にした、非公式のゲームです。</p>
+    <div class="hy-status">
+      <div class="hy-tiers" id="hyTiers"><span data-t="t1">1段目</span><span data-t="t2">2段目</span><span data-t="t3">3段目</span><span data-t="t4">天井</span></div>
+      <div class="hy-gauges">
+        <div>ホールド<b id="hyHeld">○○○</b></div>
+        <div>🟡<b id="hyTy">○○○</b></div>
+        <div>🟢<b id="hyTg">○○○</b></div>
+        <div>◆<b id="hyDia">0</b>/8</div>
+      </div>
+    </div>
+    <div class="canvas-box">
+      <canvas id="hyCv" aria-label="クルーン"></canvas>
+      <div class="bigwin" id="hyBig" hidden><b id="hyBigT"></b><span id="hyBigS"></span></div>
+    </div>
+    <div class="row bets" role="group" aria-label="ベット">
+      <button class="chip" data-hybet="1" aria-pressed="false">1</button>
+      <button class="chip" data-hybet="5" aria-pressed="false">5</button>
+      <button class="chip" data-hybet="10" aria-pressed="false">10</button>
+      <button class="chip" data-hybet="30" aria-pressed="false">30</button>
+      <button class="seg toggle" id="hyFast" aria-pressed="false">高速</button>
+    </div>
+    <div class="row controls">
+      <button class="primary" id="hyGo">ボールを発射（1）</button>
+      <button class="seg toggle" id="hyAuto" aria-pressed="false">オート</button>
+    </div>
+    <p id="hyMsg" class="msg" aria-live="polite">ベットを選んで、ボールを発射しよう。10枚以上のベットで、ダイヤチャレンジに挑戦できます。</p>
+    <div class="stats">
+      <div>投入 <b id="hyIn">0</b></div>
+      <div>獲得 <b id="hyWon">0</b></div>
+      <div>収支 <b id="hyNet">0</b></div>
+      <div>ラッシュ <b id="hyRush">0</b>回</div>
+      <div>最高 <b id="hyBest">0</b>連荘</div>
+    </div>
+    <details class="howto">
+      <summary>遊び方</summary>
+      <ul>
+        <li>ボールはクルーン（回る皿）を回って、どれかの穴に入ります。<b>1段目</b>の <b>UP</b> に入ると2段目へ、2段目の <b>UP</b> に入ると3段目へ進みます。</li>
+        <li>2段目の <b>×3・×2（ホールド）</b>に入ると配当をもらえて、ボールが残ります（最大3球）。残ったボールは、3段目に進んだとき、あわせて最大4球で抽選します。</li>
+        <li>3段目の <b>❄</b> に入ると<b>ブリザードラッシュ</b>！天井のクルーンを回り続け、<b>×6（終了）</b>に入るまで続きます（継続率 約83%）。10連荘以降は獲得が2倍、100連荘で打ち止めです。</li>
+        <li>1段目の <b>🔥</b> でトーチを獲得。<b>イエロー3つ</b>で次の3段目が3倍以上、<b>グリーン3つ</b>で次のダイヤボーナスが2倍。3段目にホールドなしで進むと、トーチが全点灯します。</li>
+        <li>10枚以上ベットしたときの <b>◆</b> で、ダイヤチャレンジ。ダイヤが8個たまると、ベットの4倍のボーナスです。</li>
+        <li>1段目のUP以外は、はずれ（OUT）です。ダイヤ・トーチ以外は、獲得できません。</li>
+      </ul>
+    </details>
+  </section>
+
   <!-- ───── ミッション・成長 ───── -->
   <section class="game" id="game-quest">
     <div class="q-level">
@@ -230,16 +279,18 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script src="main.js?v=20261218p"></script>
-<script src="progress.js?v=20261218p"></script>
-<script src="toss.js?v=20261218p"></script>
-<script src="catch.js?v=20261218p"></script>
-<script src="three.min.js?v=20261218p"></script>
-<script src="pusher3d.js?v=20261218p"></script>
-<script src="pusher.js?v=20261218p"></script>
-<script src="doubleup.js?v=20261218p"></script>
-<script src="jpchallenge.js?v=20261218p"></script>
-<script src="wheel.js?v=20261218p"></script>
-<script src="boot.js?v=20261218p"></script>
+<script src="main.js?v=20261218q"></script>
+<script src="progress.js?v=20261218q"></script>
+<script src="toss.js?v=20261218q"></script>
+<script src="catch.js?v=20261218q"></script>
+<script src="three.min.js?v=20261218q"></script>
+<script src="pusher3d.js?v=20261218q"></script>
+<script src="pusher.js?v=20261218q"></script>
+<script src="doubleup.js?v=20261218q"></script>
+<script src="jpchallenge.js?v=20261218q"></script>
+<script src="hyozan-core.js?v=20261218q"></script>
+<script src="hyozan.js?v=20261218q"></script>
+<script src="wheel.js?v=20261218q"></script>
+<script src="boot.js?v=20261218q"></script>
 </body>
 </html>
