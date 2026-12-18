@@ -25,7 +25,7 @@ const HyozanCore = (() => {
   const cells = (spec) => spec.map(([t, m, label, w = 1, pw = w]) => ({ t, m, label, w, pw }));
 
   const T1 = cells('U T U T D T U T U D T U T D U T D T'.split(' ').map((c) => (
-    c === 'U' ? ['UP', 0, 'UP', 0.47, 0.49] : c === 'T' ? ['TORCH', 0, '🔥'] : ['DIA', 0, '◆'])));
+    c === 'U' ? ['UP', 0, 'UP', 0.34, 0.49] : c === 'T' ? ['TORCH', 0, '🔥'] : ['DIA', 0, '◆'])));
   const T2 = cells([
     ['UP', 0, 'UP'], ['M', 1, '×1'], ['H', 3, '×3'], ['Q', 0, '?'], ['M', 2, '×2'],
     ['H', 3, '×3'], ['M', 1, '×1'], ['Q', 0, '?'], ['H', 2, '×2'], ['DIA', 0, '◆'],
