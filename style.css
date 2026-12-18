@@ -346,3 +346,14 @@ canvas[hidden] { display: none; }
 .du-amount { margin: 4px 0 10px; display: flex; align-items: baseline; justify-content: center; gap: 8px; }
 .du-amount b { font-size: 2.6rem; color: var(--gold); font-variant-numeric: tabular-nums; }
 .du-amount span { color: var(--muted); }
+
+/* ───── 氷山クルーン ───── */
+.hy-status { display: grid; gap: 8px; max-width: 360px; margin: 0 auto 8px; }
+.hy-tiers { display: flex; gap: 6px; }
+.hy-tiers span { flex: 1; text-align: center; padding: 5px 0; border-radius: 8px; background: var(--bg2); color: var(--muted); font-size: .78rem; font-weight: 800; }
+.hy-tiers span.on { background: #2fb7e8; color: #02222e; box-shadow: 0 0 12px rgba(47,183,232,.5); }
+.hy-gauges { display: flex; justify-content: space-between; gap: 6px; font-size: .78rem; color: var(--muted); }
+.hy-gauges div { background: var(--surface2); border-radius: 8px; padding: 4px 8px; white-space: nowrap; }
+.hy-gauges b { color: var(--text); margin-left: 4px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+#hyCv { display: block; width: 100%; border-radius: 16px; background: #071427; }
+@media (max-width: 520px) { .tab { font-size: .8rem; padding: 10px 2px; } }
