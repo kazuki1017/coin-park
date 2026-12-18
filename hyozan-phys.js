@@ -37,7 +37,10 @@ const HyozanPhys = (() => {
     guideV: 5,      // 案内で進む、速さの上限
     winBrake: 0,      // 窓の中の壁ぎわで、ボールが止まりやすくなる強さ
     stopV: 0.9,
-    stillT: 0.45,     // 坂の途中で、地面に対して、これだけ止まって見えたら、その下の穴に入る（折り返しの一瞬は、含まない）
+    stillT: 0.85,     // 坂の途中で、地面に対して、これだけ止まって見えたら、その下の穴に入る（折り返しの一瞬は、含まない）
+    lipP: 0.45,       // 止まりかけたとき、しきりのきわだと、この確率で、となりの穴へこぼれる（あと一歩！のドキドキ）
+    lipMax: 2,        // こぼれる回数の上限（1球につき）
+    lipV: 2.8,        // こぼれるときの、押し出す速さ
     stopW: 1.0,       // 地面に対する、止まって見える速さ
           // これより遅いと、穴に止まる
     maxT: 20,         // 長くなりすぎたら、その場の穴に止まる
@@ -62,7 +65,7 @@ const HyozanPhys = (() => {
     const ball = {
       key, R: T.R, k: T.k, omega, Rw, Ri, n,
       rot0: init.rot0, x: 0, z: 0, vx: 0, vz: 0, t: 0, done: false, idx: -1, hops: 0, bounced: false, settleP: 0,
-      events: [], cx: 0, cz: 0, hopAmp: 0, still: 0,
+      events: [], cx: 0, cz: 0, hopAmp: 0, still: 0, lips: 0, tense: 0,
     };
     let r, phi, vt, vr;
     if (init.mode === 'inner') {
@@ -152,7 +155,16 @@ const HyozanPhys = (() => {
       if (P.tilt) {                                         // 坂道：皿に運ばれて、地面に対して止まって見えたら、いま下にある穴に落ちる
         const wv = Math.hypot(vx - omega * z, vz + omega * x);
         ball.still = (wv < P.stopW && rr <= band + 0.4 && inWin) ? ball.still + h : 0;
-        if (ball.still > P.stillT) capture();
+        ball.tense = Math.min(1, ball.still / P.stillT);
+        if (ball.still > P.stillT) {
+          const e = core.layout(key), u = (((Math.atan2(z, x) + Math.PI / 2) % TAU) + TAU) % TAU;
+          const fr = (u - e[ball.j]) / (e[ball.j + 1] - e[ball.j]);
+          if (ball.lips < P.lipMax && (fr < 0.22 || fr > 0.78) && rnd() < P.lipP) {      // しきりのきわ：となりの穴へ、こぼれる
+            const sg = fr > 0.5 ? 1 : -1, tx = -z / rr, tz = x / rr;
+            ball.vx += sg * tx * P.lipV; ball.vz += sg * tz * P.lipV;
+            ball.lips++; ball.still = 0; ball.tense = 0; ball.events.push({ type: 'lip', amp: 0.8 });
+          } else capture();
+        }
       } else if (vtan < P.stopV && Math.hypot(vx, vz) < P.stopV * 1.6 && rr <= band + 0.4 && inWin) capture();
     }
 
