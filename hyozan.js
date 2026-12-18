@@ -42,6 +42,7 @@ const Hyozan = (() => {
   let view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia };
   let queue = [], anim = null, playing = false, curKey = 't1', wheelRot = 0, hi = -1, tickT = 0, last = 0, raf = 0, running = false;
   let rushTotal = 0, autoTimer = 0, bigTimer = 0, ballWin = 0;
+  let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
 
   const save = () => store.set(KEY, { st, bet, stats, fast, cam: camMode });
@@ -232,6 +233,17 @@ const Hyozan = (() => {
     ctx.shadowColor = active ? '#7ff3ff' : '#4ec9ff'; ctx.shadowBlur = active ? 14 : 6;
     ctx.strokeStyle = '#c9f4ff'; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.shadowBlur = 0;
+    const nd = Math.round(t.rx / 8);
+    for (let k = 0; k <= nd; k++) {
+      const a = 0.08 * Math.PI + (k / nd) * 0.84 * Math.PI;
+      const lx = CX + t.rx * Math.cos(a), ly = t.cy + t.ry * Math.sin(a) + t.h * 0.55;
+      const br = 0.35 + 0.65 * Math.max(0, Math.sin(k * 0.7 - now / 140));
+      ctx.beginPath(); ctx.arc(lx, ly, 1.7 + 0.9 * t.rx / 152, 0, TAU);
+      ctx.fillStyle = `rgba(90,235,255,${0.3 + 0.7 * br})`;
+      ctx.shadowColor = '#4fe6ff'; ctx.shadowBlur = 9 * br;
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
     // 皿の中央（穴）
     ctx.beginPath(); ctx.ellipse(CX, t.cy, t.rx * t.k, t.ry * t.k, 0, 0, TAU);
     ctx.fillStyle = '#12365e'; ctx.fill();
@@ -263,11 +275,70 @@ const Hyozan = (() => {
     ctx.restore();
   }
 
+  function spawnSparks() {
+    for (let i = 0; i < 80; i++) {
+      const a = Math.random() * TAU, v = 60 + Math.random() * 190;
+      sparks.push({ x: CW / 2, y: 120, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0.9 + Math.random() * 0.8, c: ['#ffffff', '#7ff3ff', '#ff9ae0', '#ffe14a'][i % 4] });
+    }
+  }
+
+  // ブリザードラッシュ：吹雪と、連荘数・獲得枚数を、大きな数字で交互に（実機の演出）
+  function drawRush(now) {
+    if (!rushView) return;
+    ctx.fillStyle = 'rgba(235,250,255,.8)';
+    for (let i = 0; i < 80; i++) {
+      const x = (i * 61 + now * 0.16 * (1 + (i % 3))) % CW, y = (i * 37 + now * 0.4 * (1 + (i % 4))) % CH;
+      ctx.fillRect(x, y, 2.2, 2.2);
+    }
+    const alt = Math.floor(rushView.t / 0.9) % 2;
+    const text = rushView.round ? (alt ? String(rushView.total) : `${rushView.round}連荘`) : 'RUSH!!';
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 12px system-ui, sans-serif'; ctx.fillStyle = '#bff3ff';
+    ctx.fillText(alt && rushView.round ? '獲得メダル' : 'BLIZZARD RUSH', CW / 2, 22);
+    ctx.font = '900 46px system-ui, sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#0a3a9a';
+    ctx.shadowColor = '#6ff0ff'; ctx.shadowBlur = 16;
+    ctx.strokeText(text, CW / 2, 60);
+    const g = ctx.createLinearGradient(0, 36, 0, 82);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8fe8ff');
+    ctx.fillStyle = g; ctx.fillText(text, CW / 2, 60);
+    ctx.restore();
+    for (const p of sparks) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+      ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 「OUT トーチチャンス!!」の表示（1段目でハズレても、トーチを獲得できる）
+  function drawTorchPanel() {
+    if (!torchShow) return;
+    const x = CW - 150, y = CH - 100, a = Math.min(1, torchShow.t * 2);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(4,18,44,.88)';
+    ctx.beginPath(); ctx.roundRect(x, y, 138, 56, 10); ctx.fill();
+    ctx.strokeStyle = '#7ff3ff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '900 22px system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1a78d8'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    ctx.strokeText('OUT', x + 10, y + 18); ctx.fillText('OUT', x + 10, y + 18);
+    ctx.font = '800 11px system-ui, sans-serif'; ctx.fillStyle = '#9fe8ff';
+    ctx.fillText('トーチチャンス!!', x + 10, y + 42);
+    for (const [k, col, dim] of [[0, '#3ddc5a', torchShow.color !== 'g'], [1, '#ffd23a', torchShow.color !== 'y']]) {
+      const tx = x + 98 + k * 20;
+      ctx.globalAlpha = a * (dim ? 0.35 : 1);
+      ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = dim ? 0 : 10;
+      ctx.beginPath(); ctx.moveTo(tx, y + 12); ctx.lineTo(tx + 8, y + 26); ctx.lineTo(tx + 5, y + 42); ctx.lineTo(tx - 5, y + 42); ctx.lineTo(tx - 8, y + 26); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawTower(now) {
     // 背景（暗い青の洞窟に、水色の光）
     ctx.clearRect(0, 0, CW, CH);
     const bg = ctx.createLinearGradient(0, 0, 0, CH);
-    bg.addColorStop(0, '#04122c'); bg.addColorStop(0.5, '#0a3560'); bg.addColorStop(1, '#0d6a9c');
+    bg.addColorStop(0, '#020a24'); bg.addColorStop(0.5, '#06326e'); bg.addColorStop(1, '#0a64b8');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, CW, CH);
 
@@ -310,6 +381,10 @@ const Hyozan = (() => {
     ctx.font = '26px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff';
     ctx.fillText('🐧', CX, TIERS[2].cy - 3);
+    if (view.held > 0) {
+      ctx.fillStyle = '#9fe8ff'; ctx.font = '900 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`HOLD ×${view.held}`, CX, TIERS[2].cy + 26);
+    }
     for (let k = 0; k < view.held; k++) {
       const x = CX - 22 + k * 22, y = TIERS[2].cy + 8;
       const g = ctx.createRadialGradient(x - 2, y - 2, 1, x, y, 6);
@@ -343,6 +418,8 @@ const Hyozan = (() => {
     }
     ctx.restore();
 
+    drawRush(now);
+    drawTorchPanel();
     // 結果の表示（下の帯）
     ctx.fillStyle = 'rgba(4,18,44,.78)';
     ctx.beginPath(); ctx.roundRect(12, CH - 34, CW - 24, 26, 8); ctx.fill();
@@ -437,6 +514,8 @@ const Hyozan = (() => {
       case 'torch':
         Sfx.power();
         view.ty = s.ty; view.tg = s.tg;
+        torchShow = { t: 1.8, color: s.color, got: s.got };
+        if (s.got) big('BONUS!', s.color === 'y' ? '3段目 3倍以上 確定!' : 'ダイヤボーナス ×2倍!');
         line = `🔥 トーチチャンス！ ${s.color === 'y' ? 'イエロー' : 'グリーン'}トーチ獲得` + (s.got ? (s.color === 'y' ? '　→ イエロートーチボーナス！ 次の3段目は3倍以上' : '　→ グリーントーチボーナス！ 次のダイヤボーナスが2倍') : '');
         break;
       case 'out':
@@ -460,6 +539,7 @@ const Hyozan = (() => {
         big('BLIZZARD RUSH!!', '天井へ');
         stats.rushes++; prog('blizzard'); xp(20);
         rushTotal = 0;
+        rushView = { t: 0, round: 0, total: 0 };
         break;
       case 'mult':
         Sfx[s.pay > 0 ? 'win' : 'tick']();
@@ -471,6 +551,7 @@ const Hyozan = (() => {
         Sfx[s.end ? 'jackpot' : 'win']();
         line = `${s.round}連荘！ ×${s.m}${s.dbl ? '（10連荘以降は2倍）' : ''}　+${s.pay}` + (s.end ? `　ラッシュ終了　合計 +${rushTotal}` : '　継続！');
         prog('rush', s.round);
+        if (rushView) { rushView.round = s.round; rushView.total = rushTotal; if (s.end) spawnSparks(); }
         if (s.round > stats.best) stats.best = s.round;
         if (s.end) { big(`${s.round}連荘`, `合計 +${rushTotal} コイン`); xp(s.round * 2); }
         break;
@@ -487,6 +568,12 @@ const Hyozan = (() => {
   function update(dt) {
     wheelRot += dt * 0.38;
     updateCam(dt);
+    if (torchShow) { torchShow.t -= dt; if (torchShow.t <= 0) torchShow = null; }
+    if (rushView) { rushView.t += dt; if (rushView.done !== undefined) { rushView.done -= dt; if (rushView.done <= 0) rushView = null; } }
+    if (sparks.length) {
+      for (const p of sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; p.life -= dt; }
+      sparks = sparks.filter((p) => p.life > 0);
+    }
     if (!anim) return;
     anim.t += dt;
     const spin = anim.t < anim.spinT;
@@ -503,6 +590,7 @@ const Hyozan = (() => {
 
   function finishBall() {
     playing = false;
+    if (rushView) rushView.done = 2.5;
     view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia };
     curKey = 't1'; hi = -1;
     center = ['氷山クルーン', ''];
