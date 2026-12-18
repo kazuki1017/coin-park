@@ -392,3 +392,10 @@ canvas[hidden] { display: none; }
 .hy-launch:disabled { filter: grayscale(.55) brightness(.8); }
 .hy-detail { max-width: 372px; margin: 0 auto 6px; }
 @media (max-width: 520px) { .tab { font-size: .8rem; padding: 10px 2px; } }
+
+/* 氷山クルーンの3D表示：3D の上に、2D（数字・表示）を重ねる */
+#hyGl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+#hyGl[hidden] { display: none; }
+.hy-stage.gl { background: linear-gradient(180deg, #020a24 0%, #06326e 50%, #0a64b8 100%); }
+.hy-stage.gl #hyCv { position: relative; background: transparent; }
+.hy-stage .hy-fast { z-index: 2; }

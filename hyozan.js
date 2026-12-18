@@ -18,6 +18,9 @@ const Hyozan = (() => {
   const camBtn = $('#hyCam'), camName = $('#hyCamName'), betBtn = $('#hyBetBtn'), betBtnN = $('#hyBetBtnN'), stage = $('#hyStage');
   const torchEls = $$('.hy-torches i', sec), diaEls = $$('.hy-dias i', sec);
   const CAMS = [['drama', 'ドラマチック'], ['all', '全体'], ['top', '真上']];
+  const glCv = $('#hyGl');
+  let g3 = null;                         // 3D 表示（Three.js）。使えないときは null のままで、2D で描く
+  function drop3d() { g3 = null; if (glCv) glCv.hidden = true; stage.classList.remove('gl'); }
   const msg = $('#hyMsg');
   const bigEl = $('#hyBig'), bigT = $('#hyBigT'), bigS = $('#hyBigS');
   const prog = (ev, n = 1) => { try { Progress.event(ev, n); } catch { /* 進行状況が使えなくても遊べる */ } };
@@ -42,6 +45,7 @@ const Hyozan = (() => {
   let view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia };
   let queue = [], anim = null, playing = false, curKey = 't1', wheelRot = 0, hi = -1, tickT = 0, last = 0, raf = 0, running = false;
   let rushTotal = 0, autoTimer = 0, bigTimer = 0, ballWin = 0;
+  let lastBallPos = null, lastDt = 0.016;
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
 
@@ -58,7 +62,30 @@ const Hyozan = (() => {
     return ['#6b7c98', '#fff'];
   }
 
-  function drawWheel(now) { if (camMode === 'top') drawTop(now); else drawTower(now); }
+  function drawWheel(now) {
+    if (g3) renderGl(now);
+    else if (camMode === 'top') drawTop(now);
+    else drawTower(now);
+  }
+
+  // 3D：ボールの状態を、3D 表示に渡す。重ねた 2D には、メダル数字・トーチの表示などだけを描く
+  function renderGl(now) {
+    let ball = null;
+    if (anim) {
+      const n = HyozanCore.TABLES[curKey].length;
+      if (anim.t < 0) {
+        const p0 = ballPose(n, 0);
+        ball = { mode: 'fly', tier: curKey, from: anim.from, p: 1 + anim.t / anim.pre, phi: p0.phi, f: p0.f };
+      } else {
+        const p = ballPose(n);
+        ball = { mode: 'roll', tier: curKey, phi: p.phi, f: p.f, e: p.e, n, hop: p.hop };
+      }
+    }
+    const pos = g3.render({ now, dt: lastDt, wheelRot, curKey, hi, camMode, playing, held: view.held, rush: !!rushView, ball });
+    if (ball) lastBallPos = pos;
+    ctx.clearRect(0, 0, CW, CH);
+    drawHud(now);
+  }
 
   function drawTop(now) {
     const cells = HyozanCore.TABLES[curKey], n = cells.length, seg = TAU / n;
@@ -120,17 +147,17 @@ const Hyozan = (() => {
   }
 
   // ボールの位置（皿の上の角度と、中心からの距離）。真上の視点も、筐体の視点も、これを使う
-  function ballPose(n) {
+  function ballPose(n, tOverride) {
     const s = anim.step;
     const phiT = (s.i + 0.5) * TAU / n - Math.PI / 2;
-    const e = Math.min(1, anim.t / anim.spinT);
+    const e = Math.min(1, Math.max(0, (tOverride !== undefined ? tOverride : anim.t) / anim.spinT));
     const phi = phiT + anim.dir * TAU * anim.K * Math.pow(1 - e, 2.4);
     const rp = (RO + RI) / 2;
     let r = RO - 12;
     if (e > 0.45) { const k = Math.min(1, (e - 0.45) / 0.4); r = RO - 12 + (rp - (RO - 12)) * (k * k * (3 - 2 * k)); }
     let hop = 0;
     if (e > 0.8) hop = 5 * Math.abs(Math.sin((e - 0.8) * Math.PI * 9)) * (1 - e) / 0.2;
-    return { phi, r, hop };
+    return { phi, r, hop, e, f: Math.min(1, Math.max(0, (r - RI) / (RO - RI))) };
   }
 
   function drawBall(n) {
@@ -418,6 +445,10 @@ const Hyozan = (() => {
     }
     ctx.restore();
 
+    drawHud(now);
+  }
+
+  function drawHud(now) {
     drawRush(now);
     drawTorchPanel();
     // 結果の表示（下の帯）
@@ -485,8 +516,9 @@ const Hyozan = (() => {
     curKey = step.wheel;
     hi = -1;
     const isRush = step.wheel === 't4';
+    const pre = g3 ? (fast ? 0.3 : 0.75) : 0;
     anim = {
-      step, t: 0, applied: false, dir: Math.random() < 0.5 ? 1 : -1, K: 2 + Math.random() * 1.5,
+      step, t: -pre, pre, from: lastBallPos, applied: false, dir: Math.random() < 0.5 ? 1 : -1, K: 2 + Math.random() * 1.5,
       spinT: fast ? 0.7 : isRush ? 1.7 : 2.4, holdT: fast ? 0.3 : isRush ? 0.6 : 1.1,
     };
     center = [step.wheel === 't4' ? '天井 ブリザードラッシュ' : `${{ t1: '1', t2: '2', t3: '3' }[step.wheel]}段目`, ''];
@@ -578,8 +610,8 @@ const Hyozan = (() => {
     anim.t += dt;
     const spin = anim.t < anim.spinT;
     if (spin) {
-      tickT -= dt;
-      if (tickT <= 0) { Sfx.wheelTick(); tickT = 0.07 + 0.3 * Math.pow(anim.t / anim.spinT, 2); }
+      if (anim.t > 0) tickT -= dt;
+      if (tickT <= 0 && anim.t > 0) { Sfx.wheelTick(); tickT = 0.07 + 0.3 * Math.pow(anim.t / anim.spinT, 2); }
     } else if (!anim.applied) { anim.applied = true; applyStep(anim.step); }
     if (anim.t >= anim.spinT + anim.holdT) {
       anim = null;
@@ -607,7 +639,7 @@ const Hyozan = (() => {
   function launch() {
     if (playing) return;
     if (!Wallet.spend(bet)) { say('コインが足りません。（ほかのゲームで稼ごう）'); if (auto) { auto = false; renderStatus(); } return; }
-    stats.ins += bet; stats.balls++; ballWin = 0;
+    stats.ins += bet; stats.balls++; ballWin = 0; lastBallPos = null;
     prog('hyoPlay'); xp(1);
     Sfx.drop();
     const r = HyozanCore.playBall(st, bet);
@@ -636,6 +668,7 @@ const Hyozan = (() => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    lastDt = dt;
     update(dt);
     drawWheel(now);
   }
@@ -667,6 +700,13 @@ const Hyozan = (() => {
     // 検証用：画面なしの高速な計測
     sim: (n, b) => HyozanCore.sim(n, b),
   });
+
+  if (glCv && typeof THREE !== 'undefined' && typeof Hyozan3D !== 'undefined') {
+    try {
+      g3 = Hyozan3D.create({ canvas: glCv, W: 340, H: 430, tables: HyozanCore.TABLES, cellStyle, onLost: drop3d });
+      stage.classList.add('gl');
+    } catch (err) { drop3d(); }
+  } else if (glCv) { glCv.hidden = true; }
 
   renderStatus();
   return {};
