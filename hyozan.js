@@ -9,13 +9,15 @@ const Hyozan = (() => {
   if (!sec) return null;
 
   const KEY = 'coinpark.hyozan';
-  const CW = 340, CH = 400, CX = 170, CY = 200, RO = 156, RI = 90, TAU = Math.PI * 2;
+  const CW = 340, CH = 430, CX = 170, CY = 215, RO = 156, RI = 90, TAU = Math.PI * 2;
   const BETS = [1, 5, 10, 30];
   const cv = $('#hyCv');
   const ctx = setupCanvas(cv, CW, CH);
   const goBtn = $('#hyGo'), autoBtn = $('#hyAuto'), fastBtn = $('#hyFast');
   const betBtns = $$('[data-hybet]', sec);
-  const viewBtns = $$('[data-hyview]', sec);
+  const camBtn = $('#hyCam'), camName = $('#hyCamName'), betBtn = $('#hyBetBtn'), betBtnN = $('#hyBetBtnN'), stage = $('#hyStage');
+  const torchEls = $$('.hy-torches i', sec), diaEls = $$('.hy-dias i', sec);
+  const CAMS = [['drama', 'ドラマチック'], ['all', '全体'], ['top', '真上']];
   const msg = $('#hyMsg');
   const bigEl = $('#hyBig'), bigT = $('#hyBigT'), bigS = $('#hyBigS');
   const prog = (ev, n = 1) => { try { Progress.event(ev, n); } catch { /* 進行状況が使えなくても遊べる */ } };
@@ -33,7 +35,7 @@ const Hyozan = (() => {
   let bet = BETS.includes(saved.bet) ? saved.bet : 1;
   let stats = { ins: +(saved.stats && saved.stats.ins) || 0, won: +(saved.stats && saved.stats.won) || 0, balls: +(saved.stats && saved.stats.balls) || 0, rushes: +(saved.stats && saved.stats.rushes) || 0, best: +(saved.stats && saved.stats.best) || 0 };
   let fast = !!saved.fast;
-  let viewMode = saved.view === 'top' ? 'top' : 'play';          // play = 筐体の視点（氷山を斜め前から）／top = 真上
+  let camMode = CAMS.some((c) => c[0] === saved.cam) ? saved.cam : (saved.view === 'top' ? 'top' : 'drama');   // drama = 動いている段に寄る／all = 全体／top = 真上
   let auto = false;
 
   // 表示用（アニメーションの進みに合わせて動く）
@@ -42,7 +44,7 @@ const Hyozan = (() => {
   let rushTotal = 0, autoTimer = 0, bigTimer = 0, ballWin = 0;
   let center = ['氷山クルーン', ''];
 
-  const save = () => store.set(KEY, { st, bet, stats, fast, view: viewMode });
+  const save = () => store.set(KEY, { st, bet, stats, fast, cam: camMode });
 
   /* ───── 描画 ───── */
   const COLORS = { UP: ['#f5c242', '#2a1d00'], DIA: ['#2fb7e8', '#02222e'], TORCH: ['#ff8a3d', '#2e1200'], RUSH: ['#ff4d6d', '#fff'], END: ['#8a1c3a', '#fff'], Q: ['#e24fb2', '#fff'], CQ: ['#e24fb2', '#fff'] };
@@ -55,7 +57,7 @@ const Hyozan = (() => {
     return ['#6b7c98', '#fff'];
   }
 
-  function drawWheel(now) { if (viewMode === 'play') drawTower(now); else drawTop(now); }
+  function drawWheel(now) { if (camMode === 'top') drawTop(now); else drawTower(now); }
 
   function drawTop(now) {
     const cells = HyozanCore.TABLES[curKey], n = cells.length, seg = TAU / n;
@@ -141,42 +143,99 @@ const Hyozan = (() => {
     ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1.4; ctx.stroke();
   }
 
-  /* ───── 筐体の視点：氷山（3段のクルーンと天井のルーレット）を、斜め前から見る ───── */
+  /* ───── 筐体の視点：ガラスのような氷山（3段のクルーンと天井のルーレット）を、斜め前から見る ───── */
   const TIERS = [
-    { key: 't4', cy: 96, rx: 50, ry: 15, h: 10, k: 0.42, spd: -1.7, name: '天井' },
-    { key: 't3', cy: 158, rx: 80, ry: 24, h: 12, k: 0.48, spd: 1.2, name: '3段目' },
-    { key: 't2', cy: 228, rx: 114, ry: 34, h: 14, k: 0.5, spd: -0.9, name: '2段目' },
-    { key: 't1', cy: 296, rx: 152, ry: 46, h: 16, k: 0.52, spd: 0.7, name: '1段目' },
+    { key: 't4', cy: 104, rx: 50, ry: 15, h: 10, wall: 20, k: 0.42, spd: -1.7, name: '天井' },
+    { key: 't3', cy: 172, rx: 82, ry: 25, h: 12, wall: 28, k: 0.48, spd: 1.2, name: '3段目' },
+    { key: 't2', cy: 246, rx: 116, ry: 35, h: 14, wall: 32, k: 0.5, spd: -0.9, name: '2段目' },
+    { key: 't1', cy: 326, rx: 152, ry: 47, h: 16, wall: 34, k: 0.52, spd: 0.7, name: '1段目' },
   ];
+  const CAM = { t1: [1.12, 300], t2: [1.3, 236], t3: [1.5, 172], t4: [1.9, 110] };
+  let cam = { s: 1, fy: CH / 2 };
 
-  function iceCrystals() {
-    const spikes = [[0, 26, 120], [26, 40, 96], [50, 62, 118], [292, 306, 112], [314, 326, 92], [330, 340, 120]];
-    ctx.fillStyle = 'rgba(190,235,255,.28)';
-    for (const [x0, xm, h] of spikes) {
-      ctx.beginPath(); ctx.moveTo(x0 - 14, CH); ctx.lineTo(xm, CH - h); ctx.lineTo(x0 + 22, CH); ctx.closePath(); ctx.fill();
+  // 氷の白に混ぜて、やわらかい色にする
+  function ice(hex, t) {
+    const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return `rgb(${Math.round(r + (226 - r) * t)},${Math.round(g + (246 - g) * t)},${Math.round(b + (255 - b) * t)})`;
+  }
+
+  function updateCam(dt) {
+    let s = 1, fy = CH / 2;
+    if (camMode === 'drama' && playing) [s, fy] = CAM[curKey] || [1, CH / 2];
+    const k = 1 - Math.exp(-6 * dt);
+    cam.s += (s - cam.s) * k;
+    cam.fy += (fy - cam.fy) * k;
+  }
+
+  function bubble(x, y, text, tx, ty, on) {
+    ctx.save();
+    ctx.translate(x, y);
+    const s = on ? 1.1 : 1;
+    ctx.scale(s, s);
+    ctx.font = '900 14px system-ui, sans-serif';
+    const w = ctx.measureText(text).width + 22, h = 24;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, 9);
+    ctx.fillStyle = on ? '#fff26a' : '#ffd84d'; ctx.fill();
+    ctx.strokeStyle = '#1559d8'; ctx.lineWidth = 3; ctx.stroke();
+    // 吹き出しのしっぽ
+    const dx = (tx - x) / s, dy = (ty - y) / s, L = Math.hypot(dx, dy) || 1;
+    ctx.beginPath();
+    ctx.moveTo(-6, h / 2 - 1); ctx.lineTo(dx * 0.55, dy * 0.55 + h / 2 * 0.0 + (dy > 0 ? 6 : -2)); ctx.lineTo(6, h / 2 - 1);
+    ctx.fillStyle = '#ffd84d'; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#14307a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, 0, 1);
+    ctx.restore();
+  }
+
+  function arrow(x0, y0, x1, y1, bend) {
+    const mx = (x0 + x1) / 2 + bend, my = (y0 + y1) / 2;
+    ctx.lineCap = 'round';
+    for (const [col, lw] of [['#1559d8', 11], ['#ffe14a', 6]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
     }
-    ctx.fillStyle = 'rgba(255,255,255,.5)';
-    ctx.fillRect(0, CH - 6, CW, 6);
+    const a = Math.atan2(y1 - my, x1 - mx);
+    ctx.save(); ctx.translate(x1, y1); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -9); ctx.lineTo(-6, 9); ctx.closePath();
+    ctx.fillStyle = '#ffe14a'; ctx.fill(); ctx.strokeStyle = '#1559d8'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.restore();
   }
 
   function drawTier(t, active, now) {
     const cells = HyozanCore.TABLES[t.key], n = cells.length, seg = TAU / n, rot = wheelRot * t.spd;
     ctx.save();
-    ctx.globalAlpha = active ? 1 : 0.6;
-    // 側面（手前の半分）
-    const steps = 36;
+    ctx.globalAlpha = active ? 1 : 0.8;
+    // うしろ半分のガラスの壁
+    const steps = 30;
+    ctx.beginPath();
+    for (let s = 0; s <= steps; s++) { const a = Math.PI + (s / steps) * Math.PI; ctx.lineTo(CX + t.rx * Math.cos(a), t.cy + t.ry * Math.sin(a) - t.wall); }
+    for (let s = steps; s >= 0; s--) { const a = Math.PI + (s / steps) * Math.PI; ctx.lineTo(CX + t.rx * Math.cos(a), t.cy + t.ry * Math.sin(a)); }
+    ctx.closePath();
+    const wg = ctx.createLinearGradient(0, t.cy - t.ry - t.wall, 0, t.cy);
+    wg.addColorStop(0, 'rgba(210,244,255,.38)'); wg.addColorStop(1, 'rgba(120,200,240,.10)');
+    ctx.fillStyle = wg; ctx.fill();
+    ctx.strokeStyle = 'rgba(230,250,255,.55)'; ctx.lineWidth = 1; ctx.stroke();
+    for (let r = 1; r < 8; r++) {                          // 壁の縦のすじ
+      const a = Math.PI + (r / 8) * Math.PI, x = CX + t.rx * Math.cos(a), y = t.cy + t.ry * Math.sin(a);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - t.wall); ctx.strokeStyle = 'rgba(235,252,255,.35)'; ctx.stroke();
+    }
+    // 側面（手前の半分）：氷のかたまり
     ctx.beginPath();
     for (let s = 0; s <= steps; s++) { const a = (s / steps) * Math.PI; ctx.lineTo(CX + t.rx * Math.cos(a), t.cy + t.ry * Math.sin(a)); }
     for (let s = steps; s >= 0; s--) { const a = (s / steps) * Math.PI; ctx.lineTo(CX + t.rx * Math.cos(a), t.cy + t.ry * Math.sin(a) + t.h); }
     ctx.closePath();
     const sg = ctx.createLinearGradient(0, t.cy, 0, t.cy + t.ry + t.h);
-    sg.addColorStop(0, '#8fd8ff'); sg.addColorStop(1, '#2a6fb0');
+    sg.addColorStop(0, '#f2fbff'); sg.addColorStop(0.6, '#a9ddf5'); sg.addColorStop(1, '#5fb0e0');
     ctx.fillStyle = sg; ctx.fill();
-    ctx.strokeStyle = '#d8f3ff'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.shadowColor = active ? '#7ff3ff' : '#4ec9ff'; ctx.shadowBlur = active ? 14 : 6;
+    ctx.strokeStyle = '#c9f4ff'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.shadowBlur = 0;
     // 皿の中央（穴）
     ctx.beginPath(); ctx.ellipse(CX, t.cy, t.rx * t.k, t.ry * t.k, 0, 0, TAU);
-    ctx.fillStyle = '#0b2447'; ctx.fill();
-    // 穴の並び
+    ctx.fillStyle = '#12365e'; ctx.fill();
+    // 穴の並び（やわらかい色）
     for (let i = 0; i < n; i++) {
       const c = cells[i], a0 = rot + i * seg - Math.PI / 2, a1 = a0 + seg;
       const [fill, ink] = cellStyle(c);
@@ -185,52 +244,87 @@ const Hyozan = (() => {
       for (let s = 0; s <= m; s++) { const a = a0 + (a1 - a0) * s / m; ctx.lineTo(CX + t.rx * Math.cos(a), t.cy + t.ry * Math.sin(a)); }
       for (let s = m; s >= 0; s--) { const a = a0 + (a1 - a0) * s / m; ctx.lineTo(CX + t.rx * t.k * Math.cos(a), t.cy + t.ry * t.k * Math.sin(a)); }
       ctx.closePath();
-      ctx.fillStyle = fill; ctx.fill();
-      ctx.strokeStyle = 'rgba(6,20,45,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
-      if (active && i === hi) { ctx.fillStyle = `rgba(255,255,255,${0.4 + 0.3 * Math.sin(now / 90)})`; ctx.fill(); }
+      ctx.fillStyle = ice(fill, active ? 0.18 : 0.38); ctx.fill();
+      ctx.strokeStyle = 'rgba(12,40,80,.75)'; ctx.lineWidth = 1.1; ctx.stroke();
+      if (active && i === hi) { ctx.fillStyle = `rgba(255,255,255,${0.45 + 0.3 * Math.sin(now / 90)})`; ctx.fill(); }
       const am = a0 + seg / 2, f = (1 + t.k) / 2;
       if (Math.sin(am) > 0.12) {                       // 手前側の穴だけ、文字を読める
-        ctx.fillStyle = ink;
-        ctx.font = `800 ${Math.max(8, Math.round((n > 12 ? 10 : 13) * t.rx / 110))}px system-ui, sans-serif`;
+        const px = CX + t.rx * f * Math.cos(am), py = t.cy + t.ry * f * Math.sin(am);
+        ctx.fillStyle = ink === '#fff' ? '#0e2a55' : ink;
+        ctx.font = `900 ${Math.max(8, Math.round((n > 12 ? 10 : 13) * t.rx / 110))}px system-ui, sans-serif`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(c.label, CX + t.rx * f * Math.cos(am), t.cy + t.ry * f * Math.sin(am));
+        ctx.fillText(c.label, px, py);
+        if (c.t === 'UP' && (t.key === 't1' || t.key === 't2')) {     // UP の穴は、黄色い輪で目立たせる
+          ctx.beginPath(); ctx.ellipse(px, py, 8 + t.rx / 16, 5 + t.ry / 9, 0, 0, TAU);
+          ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 2.4; ctx.stroke();
+        }
       }
     }
     ctx.restore();
   }
 
   function drawTower(now) {
+    // 背景（暗い青の洞窟に、水色の光）
     ctx.clearRect(0, 0, CW, CH);
     const bg = ctx.createLinearGradient(0, 0, 0, CH);
-    bg.addColorStop(0, '#0a1740'); bg.addColorStop(0.55, '#14407a'); bg.addColorStop(1, '#2a8fd0');
+    bg.addColorStop(0, '#04122c'); bg.addColorStop(0.5, '#0a3560'); bg.addColorStop(1, '#0d6a9c');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, CW, CH);
-    ctx.fillStyle = 'rgba(255,255,255,.4)';                  // 雪
+
+    ctx.save();
+    ctx.translate(CW / 2, CH / 2);
+    ctx.scale(cam.s, cam.s);
+    ctx.translate(-CX, -cam.fy);
+
+    // 光の筋
+    for (const [x, w, al] of [[70, 40, 0.10], [150, 70, 0.16], [250, 46, 0.1]]) {
+      const lg = ctx.createLinearGradient(0, -20, 0, 330);
+      lg.addColorStop(0, `rgba(160,240,255,${al})`); lg.addColorStop(1, 'rgba(160,240,255,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.moveTo(x - w / 3, -20); ctx.lineTo(x + w / 3, -20); ctx.lineTo(x + w, 360); ctx.lineTo(x - w, 360); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.45)';                  // 雪
     for (let i = 0; i < 30; i++) {
       const x = (i * 97 + now * 0.012 * (1 + (i % 3))) % CW, y = (i * 53 + now * 0.04 * (1 + (i % 4))) % CH;
       ctx.fillRect(x, y, 1.8, 1.8);
     }
-    iceCrystals();
     // 天井の氷柱（吹雪が舞う）
-    const sp = ctx.createLinearGradient(0, 14, 0, 100);
-    sp.addColorStop(0, 'rgba(210,245,255,0)'); sp.addColorStop(1, 'rgba(210,245,255,.7)');
+    const sp = ctx.createLinearGradient(0, 8, 0, 110);
+    sp.addColorStop(0, 'rgba(210,248,255,0)'); sp.addColorStop(1, 'rgba(210,248,255,.75)');
     ctx.fillStyle = sp;
-    ctx.beginPath(); ctx.moveTo(CX - 26, 96); ctx.lineTo(CX, 16); ctx.lineTo(CX + 26, 96); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(CX - 28, 104); ctx.lineTo(CX - 4, 6); ctx.lineTo(CX + 4, 6); ctx.lineTo(CX + 28, 104); ctx.closePath(); ctx.fill();
     // 段のあいだの氷の柱
     for (let k = 0; k < TIERS.length - 1; k++) {
       const up = TIERS[k], lo = TIERS[k + 1];
-      ctx.fillStyle = 'rgba(190,235,255,.22)';
+      ctx.fillStyle = 'rgba(200,240,255,.24)';
       ctx.beginPath();
-      ctx.moveTo(CX - up.rx * 0.8, up.cy + up.ry + up.h);
-      ctx.lineTo(CX + up.rx * 0.8, up.cy + up.ry + up.h);
-      ctx.lineTo(CX + lo.rx * 0.45, lo.cy);
-      ctx.lineTo(CX - lo.rx * 0.45, lo.cy);
+      ctx.moveTo(CX - up.rx * 0.85, up.cy + up.ry + up.h);
+      ctx.lineTo(CX + up.rx * 0.85, up.cy + up.ry + up.h);
+      ctx.lineTo(CX + lo.rx * 0.5, lo.cy);
+      ctx.lineTo(CX - lo.rx * 0.5, lo.cy);
       ctx.closePath(); ctx.fill();
     }
     for (const t of TIERS) drawTier(t, t.key === curKey, now);
+
+    // 中央のペンギンと、ホールドされているボール
     ctx.font = '26px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff';
-    ctx.fillText('🐧', CX, TIERS[2].cy - 1);                // 中央のペンギン（再抽選の入り口）
+    ctx.fillText('🐧', CX, TIERS[2].cy - 3);
+    for (let k = 0; k < view.held; k++) {
+      const x = CX - 22 + k * 22, y = TIERS[2].cy + 8;
+      const g = ctx.createRadialGradient(x - 2, y - 2, 1, x, y, 6);
+      g.addColorStop(0, '#fff'); g.addColorStop(1, '#8fd6ff');
+      ctx.beginPath(); ctx.arc(x, y, 5.5, 0, TAU); ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = 'rgba(0,40,90,.6)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+
+    // 矢印と、段の吹き出し
+    arrow(40, TIERS[3].cy - 6, 54, TIERS[2].cy + 12, -16);
+    arrow(86, TIERS[2].cy - 16, 112, TIERS[1].cy + 8, -14);
+    arrow(CX + 38, TIERS[1].cy - 22, CX + 56, TIERS[0].cy + 12, 10);
+    bubble(52, TIERS[3].cy + 44, '1段目', 80, TIERS[3].cy + 20, curKey === 't1');
+    bubble(46, TIERS[2].cy - 24, '2段目', 78, TIERS[2].cy - 2, curKey === 't2');
+    bubble(CX + 104, TIERS[1].cy - 40, '3段目', CX + 70, TIERS[1].cy - 8, curKey === 't3');
 
     // ボール
     if (anim) {
@@ -239,26 +333,28 @@ const Hyozan = (() => {
       const a = wheelRot * t.spd + phi;
       const f = t.k + (1 - t.k) * Math.min(1, Math.max(0, (r - RI) / (RO - RI)));
       const x = CX + t.rx * f * Math.cos(a), y = t.cy + t.ry * f * Math.sin(a) - hop * 0.6;
-      const br = 3.6 + 5 * t.rx / 152;
-      ctx.fillStyle = 'rgba(0,0,0,.3)';
+      const br = 3.8 + 5.2 * t.rx / 152;
+      ctx.fillStyle = 'rgba(0,20,50,.35)';
       ctx.beginPath(); ctx.ellipse(x, y + br * 0.7, br, br * 0.4, 0, 0, TAU); ctx.fill();
       const g = ctx.createRadialGradient(x - br * 0.3, y - br * 0.4, 1, x, y, br);
-      g.addColorStop(0, '#fff'); g.addColorStop(1, '#9cb4d6');
+      g.addColorStop(0, '#fff'); g.addColorStop(1, '#9cc4e8');
       ctx.beginPath(); ctx.arc(x, y, br, 0, TAU); ctx.fillStyle = g; ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,30,70,.55)'; ctx.lineWidth = 1; ctx.stroke();
     }
+    ctx.restore();
+
     // 結果の表示（下の帯）
-    ctx.fillStyle = 'rgba(5,16,40,.82)';
-    ctx.beginPath(); ctx.roundRect(14, CH - 38, CW - 28, 28, 8); ctx.fill();
-    ctx.strokeStyle = '#ff5cc8'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = 'rgba(4,18,44,.78)';
+    ctx.beginPath(); ctx.roundRect(12, CH - 34, CW - 24, 26, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(127,243,255,.7)'; ctx.lineWidth = 1.2; ctx.stroke();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left'; ctx.fillStyle = '#9fd8ff'; ctx.font = '800 12px system-ui, sans-serif';
     const tn = (TIERS.find((k) => k.key === curKey) || {}).name || '';
-    ctx.fillText(anim ? tn : '氷山クルーン', 26, CH - 24);
+    ctx.fillText(anim ? tn : '氷山クルーン', 24, CH - 21);
     ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 14px system-ui, sans-serif';
-    ctx.fillText(center[1] || (anim ? center[0] : 'ボールを発射！'), CX, CH - 24, 150);
+    ctx.fillText(center[1] || (anim ? center[0] : 'ボールを発射！'), CX, CH - 21, 150);
     ctx.textAlign = 'right'; ctx.fillStyle = '#ffd45e'; ctx.font = '900 14px system-ui, sans-serif';
-    ctx.fillText(anim && center[1] ? center[0] : '', CW - 26, CH - 24, 90);
+    ctx.fillText(anim && center[1] ? center[0] : '', CW - 24, CH - 21, 90);
   }
 
   /* ───── 表示の更新 ───── */
@@ -268,12 +364,17 @@ const Hyozan = (() => {
     $('#hyTy').textContent = dots(view.ty, 3) + (st.yellow ? ' ✓' : '');
     $('#hyTg').textContent = dots(view.tg, 3) + (st.green ? ' ✓' : '');
     $('#hyDia').textContent = view.dia;
-    $$('#hyTiers [data-t]').forEach((el) => el.classList.toggle('on', el.dataset.t === curKey));
-    $('#hyLedCredit').textContent = Wallet.get().toLocaleString('ja-JP');
+    $('#hyLedCredit').textContent = String(Wallet.get()).padStart(5, '0');
     $('#hyLedBet').textContent = bet;
-    $('#hyLedWin').textContent = ballWin.toLocaleString('ja-JP');
-    viewBtns.forEach((b) => { const on = b.dataset.hyview === viewMode; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
-    goBtn.textContent = `ボールを発射（${bet}）`;
+    betBtnN.textContent = bet;
+    camName.textContent = (CAMS.find((c) => c[0] === camMode) || CAMS[0])[1];
+    stage.dataset.tier = curKey;
+    torchEls.forEach((el, i) => {
+      const yellow = i < 3, k = yellow ? i : i - 3, got = yellow ? view.ty : view.tg, ready = yellow ? st.yellow : st.green;
+      el.classList.toggle('on', ready || k < got);
+      el.classList.toggle('ready', ready);
+    });
+    diaEls.forEach((el, i) => el.classList.toggle('on', i < view.dia));
     goBtn.disabled = playing;
     betBtns.forEach((b) => { const on = +b.dataset.hybet === bet; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); b.disabled = playing; });
     autoBtn.setAttribute('aria-pressed', String(auto));
@@ -385,6 +486,7 @@ const Hyozan = (() => {
 
   function update(dt) {
     wheelRot += dt * 0.38;
+    updateCam(dt);
     if (!anim) return;
     anim.t += dt;
     const spin = anim.t < anim.spinT;
@@ -454,7 +556,8 @@ const Hyozan = (() => {
   goBtn.addEventListener('click', launch);
   autoBtn.addEventListener('click', () => { auto = !auto; renderStatus(); if (auto && !playing) launch(); });
   fastBtn.addEventListener('click', () => { fast = !fast; save(); renderStatus(); });
-  viewBtns.forEach((b) => b.addEventListener('click', () => { viewMode = b.dataset.hyview === 'top' ? 'top' : 'play'; save(); renderStatus(); }));
+  camBtn.addEventListener('click', () => { const i = CAMS.findIndex((c) => c[0] === camMode); camMode = CAMS[(i + 1) % CAMS.length][0]; save(); renderStatus(); });
+  betBtn.addEventListener('click', () => { if (playing) return; bet = BETS[(BETS.indexOf(bet) + 1) % BETS.length]; save(); renderStatus(); });
   Wallet.onChange(() => { if (running) renderStatus(); });
   window.addEventListener('pagehide', flush);
 
