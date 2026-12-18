@@ -6,6 +6,7 @@
  * 皿（クルーン）が回っていて、その上でボールが転がる。皿といっしょに回る座標（皿の座標）で計算する。
  *   ・皿の底は、中心へ向かってゆるく傾いている（ボウル形）。皿が回るので、遠心力とコリオリ力がはたらく。
  *   ・皿の面との摩擦（空気の抵抗＋転がり摩擦）で、ボールはだんだん遅くなる。
+ *   ・皿全体が、手前（プレイヤー側）へ下る「坂道」になっている（tilt）。ボールは、皿に運ばれて坂を登り、戻って、手前のみぞを左右に行き来する。
  *   ・外の壁に沿って回り、遅くなると、内側へ寄っていく。内側のふち（中央の穴のふち）でも跳ね返る。
  *   ・穴と穴のしきりがある。勢いがあれば乗り越える（少し減速して、コツンと跳ねる）。勢いが足りなければ跳ね返されて、
  *     その穴の中で止まる。止まった穴が、ボールの入った穴になる。
@@ -24,17 +25,21 @@ const HyozanPhys = (() => {
   // ボールが皿に入る場所（皿の外から見た角度）。スロープ・リフターの出口。3D の管も、この位置につなぐ
   const ENTRY = { launch: Math.PI / 2, ramp12: 0.8 * Math.PI + 0.34, ramp23: 0.25 * Math.PI + 0.32 };
   const P = {
-    bowl: 8.5,        // 中心へ向かう傾き（加速度）
+    bowl: 20,        // 中心へ向かう傾き（加速度）
+    tilt: 14,         // 皿全体が、手前（プレイヤー側）へ傾いた「坂道」。ボールは、手前の一番低いところへ向かって転がり、左右に行き来する
     drag: 0.8,        // 速さに比例する抵抗
-    mu: 2.2,          // 一定の転がり摩擦（減速）
+    mu: 3.5,          // 一定の転がり摩擦（減速）
     hopV: 1.8,        // しきりを乗り越えるのに必要な、円周方向の速さ
     hopLoss: 0.84,    // 乗り越えるときに残る速さの割合
     wallRest: 0.15,   // 壁の反発
     winHalf: 0.68,    // 正面のゲートの窓の、半分の幅（rad）。穴に落ちるのは、この窓の中だけ
-    guideA: 11,        // 窓の外の壁ぎわで、ボールを窓へ案内する力
+    guideA: 0,         // 窓の外の壁ぎわで、ボールを窓へ案内する力
     guideV: 5,      // 案内で進む、速さの上限
-    winBrake: 2.5,    // 窓の中の壁ぎわで、ボールが止まりやすくなる強さ
-    stopV: 0.9,       // これより遅いと、穴に止まる
+    winBrake: 0,      // 窓の中の壁ぎわで、ボールが止まりやすくなる強さ
+    stopV: 0.9,
+    stillT: 0.45,     // 坂の途中で、地面に対して、これだけ止まって見えたら、その下の穴に入る（折り返しの一瞬は、含まない）
+    stopW: 1.0,       // 地面に対する、止まって見える速さ
+          // これより遅いと、穴に止まる
     maxT: 20,         // 長くなりすぎたら、その場の穴に止まる
     h: 1 / 240,       // 計算の刻み
   };
@@ -57,7 +62,7 @@ const HyozanPhys = (() => {
     const ball = {
       key, R: T.R, k: T.k, omega, Rw, Ri, n,
       rot0: init.rot0, x: 0, z: 0, vx: 0, vz: 0, t: 0, done: false, idx: -1, hops: 0, bounced: false, settleP: 0,
-      events: [], cx: 0, cz: 0, hopAmp: 0,
+      events: [], cx: 0, cz: 0, hopAmp: 0, still: 0,
     };
     let r, phi, vt, vr;
     if (init.mode === 'inner') {
@@ -89,6 +94,7 @@ const HyozanPhys = (() => {
       // 加速度：中心へ傾いた底・遠心力・コリオリ力
       let ax = -P.bowl * x / r0 + omega * omega * x + 2 * omega * vz;
       let az = -P.bowl * z / r0 + omega * omega * z - 2 * omega * vx;
+      if (P.tilt) { ax += P.tilt * Math.sin(rotW); az += P.tilt * Math.cos(rotW); }       // 手前へ下る坂（世界の+z方向の重力成分を、皿の座標に直す）
       vx += ax * h; vz += az * h;
       // 摩擦（皿の面との相対速度に対して）
       const sp = Math.hypot(vx, vz);
@@ -143,7 +149,11 @@ const HyozanPhys = (() => {
       // 止まったら、その穴に入る（正面の窓の中だけ）
       const rr = Math.hypot(x, z) || 1e-6;
       const vtan = Math.abs(vx * (-z / rr) + vz * (x / rr));
-      if (vtan < P.stopV && Math.hypot(vx, vz) < P.stopV * 1.6 && rr <= band + 0.4 && inWin) capture();
+      if (P.tilt) {                                         // 坂道：皿に運ばれて、地面に対して止まって見えたら、いま下にある穴に落ちる
+        const wv = Math.hypot(vx - omega * z, vz + omega * x);
+        ball.still = (wv < P.stopW && rr <= band + 0.4 && inWin) ? ball.still + h : 0;
+        if (ball.still > P.stillT) capture();
+      } else if (vtan < P.stopV && Math.hypot(vx, vz) < P.stopV * 1.6 && rr <= band + 0.4 && inWin) capture();
     }
 
     ball.step = (dt) => {
