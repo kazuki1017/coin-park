@@ -17,7 +17,7 @@ const Hyozan = (() => {
   const betBtns = $$('[data-hybet]', sec);
   const camBtn = $('#hyCam'), camName = $('#hyCamName'), betBtn = $('#hyBetBtn'), betBtnN = $('#hyBetBtnN'), stage = $('#hyStage');
   const torchEls = $$('.hy-torches i', sec), diaEls = $$('.hy-dias i', sec);
-  const CAMS = [['drama', 'ドラマチック'], ['all', '全体'], ['top', '真上']];
+  const CAMS = [['drama', 'ドラマチック'], ['follow', 'ボール追尾'], ['all', '全体'], ['top', '真上']];
   const glCv = $('#hyGl');
   let g3 = null;                         // 3D 表示（Three.js）。使えないときは null のままで、2D で描く
   function drop3d() { g3 = null; if (glCv) glCv.hidden = true; stage.classList.remove('gl'); }
@@ -42,12 +42,16 @@ const Hyozan = (() => {
   let auto = false;
 
   // 表示用（アニメーションの進みに合わせて動く）
-  let view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia };
+  // ホールドされたボールは、2段目の穴（×3・×3・×2 の穴）の中に残る。穴の番号を覚えておく
+  const HOLD_POCKETS = [2, 5, 8];
+  const slotsFromHeld = (n) => HOLD_POCKETS.slice(0, Math.min(3, n));
+  let view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia, slots: slotsFromHeld(st.held) };
   let gen = null, phase = 'idle', pb = null, trav = null, prevStep = null, askKey = 't1', holdLeft = 0, settleT = 0;     // 1球の流れ／いまの段階／物理のボール／皿のあいだの移動
   let playing = false, curKey = 't1', wheelRot = 0, hi = -1, last = 0, raf = 0, running = false;
   let rushTotal = 0, autoTimer = 0, bigTimer = 0, ballWin = 0;
   let lastBallPos = null, lastDt = 0.016;
   let timeScale = 1, focus = 0;
+  let multi = null;                           // 複数球抽選：3段目に、同時に乗って転がるボール
   let lot = null, pendingStep = null;          // 抽選の演出（×?・トーチ・ダイヤ）／まだ結果に反映していないステップ          // 穴に入る間際の、スローモーションと、ボールへの寄り（0〜1）
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
@@ -73,14 +77,20 @@ const Hyozan = (() => {
 
   // 3D：ボールの状態を、3D 表示に渡す。重ねた 2D には、メダル数字・トーチの表示などだけを描く
   function renderGl(now) {
-    let ball = null;
-    if (playing && phase === 'travel' && trav) {
-      ball = { mode: 'travel', kind: trav.kind, p: trav.t / trav.dur, tier: askKey, phiWorld: trav.phiWorld, inner: trav.inner };
-    } else if (playing && pb) {
-      const [x, z] = pb.pos();
-      ball = { mode: 'roll', tier: pb.key, x, z, hop: pb.hopAmp, done: pb.done, settleP: pb.settleP };
-    }
-    g3.render({ now, dt: lastDt, wheelRot, curKey, hi, camMode, playing, held: view.held, rush: !!rushView, ball, focus });
+    const rollInfo = (q) => { const [x, z] = q.pos(); return { mode: 'roll', tier: q.key, x, z, hop: q.hopAmp, done: q.done, settleP: q.settleP, q }; };
+    let balls = [];
+    if (playing && multi) {                              // 複数球：同時に、皿に乗って転がる
+      for (let b = 0; b < multi.n; b++) {
+        const q = multi.pbs[b];
+        if (q) balls.push(rollInfo(q));
+        else { const tr = multi.trav[b]; if (tr.t >= 0) balls.push({ mode: 'travel', kind: tr.kind, p: tr.t / tr.dur, tier: 't3', phiWorld: tr.phiWorld, inner: tr.inner }); }
+      }
+      const ci = balls.findIndex((x) => x.q && x.q === pb);          // 結果を見せている球を、先頭に（カメラが寄る）
+      if (ci > 0) balls.unshift(balls.splice(ci, 1)[0]);
+    } else if (playing && phase === 'travel' && trav) {
+      balls = [{ mode: 'travel', kind: trav.kind, p: trav.t / trav.dur, tier: askKey, phiWorld: trav.phiWorld, inner: trav.inner }];
+    } else if (playing && pb) balls = [rollInfo(pb)];
+    g3.render({ now, dt: lastDt, wheelRot, curKey, hi, camMode, playing, held: view.held, slots: view.slots, rush: !!rushView, balls, focus });
     ctx.clearRect(0, 0, CW, CH);
     drawHud(now);
   }
@@ -568,6 +578,14 @@ const Hyozan = (() => {
   }
 
   function beginAsk(v) {
+    if (v.ask === 't3' && multi && v.ball > 1) {         // 2球目以降：すでに皿に乗って、止まっている
+      askKey = 't3'; curKey = 't3';
+      pb = multi.pbs[v.ball - 1]; hi = multi.idxs[v.ball - 1]; Sfx.coin();
+      handle(gen.next(multi.idxs[v.ball - 1]));
+      return;
+    }
+    if (v.ask !== 't3') multi = null;
+    if (v.ask === 't3' && v.balls > 1) { startMulti(v); return; }
     askKey = v.ask; curKey = askKey; hi = -1;
     const kind = travelKindFor(v, prevStep), E = HyozanPhys.ENTRY;
     const inner = !(kind === 'launch' || kind === 'ramp12' || kind === 'ramp23');
@@ -582,6 +600,33 @@ const Hyozan = (() => {
     pb = null; phase = 'travel';
     center = [askKey === 't4' ? '天井 ブリザードラッシュ' : `${{ t1: '1', t2: '2', t3: '3' }[askKey]}段目`, ''];
     renderStatus();
+  }
+
+  // 複数球抽選：2段目のUPに入ると、ホールドされていたボールと、いっしょに、3段目の皿へ（最大4球）
+  function startMulti(v) {
+    askKey = 't3'; curKey = 't3'; hi = -1; pb = null; trav = null;
+    const E = HyozanPhys.ENTRY, rnd = Math.random;
+    multi = { n: v.balls, pbs: [], idxs: [], trav: [], settleT: 0 };
+    for (let b = 0; b < v.balls; b++) {
+      const rim = b === 0;                                       // 1球目は、リフター。ホールドの球は、中央から
+      multi.trav.push({
+        kind: rim ? 'ramp23' : 'lift', inner: !rim, t: g3 ? -b * 0.6 : 0, dur: g3 ? (rim ? 1.9 : 0.9) : 0.25,
+        phiWorld: rim ? E.ramp23 : rnd() * TAU, v0: rim ? 11 + rnd() * 5 : 5 + rnd() * 6, dir: rim ? 1 : (rnd() < 0.5 ? 1 : -1),
+      });
+    }
+    view.slots = []; view.held = 0;                              // ホールドの穴から、ボールが出ていく
+    center = ['3段目', '']; phase = 'multi';
+    renderStatus();
+  }
+
+  // ボールどうしが、ぶつかる（同じ重さの、はね返り）
+  function collideBalls(a, b) {
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+    if (d >= 0.95 || d < 1e-6) return;
+    const nx = dx / d, nz = dz / d, rel = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+    const push = (0.95 - d) / 2;
+    a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
+    if (rel < 0) { a.vx += rel * nx; a.vz += rel * nz; b.vx -= rel * nx; b.vz -= rel * nz; }
   }
 
   function startRoll() {
@@ -627,7 +672,7 @@ const Hyozan = (() => {
 
   function commitStep(s) {
     applyStep(s); prevStep = s;
-    phase = 'hold'; holdLeft = s.wheel === 't4' ? 0.6 : 1.1;
+    phase = 'hold'; holdLeft = s.wheel === 't4' ? 0.6 : (multi ? 0.75 : 1.1);
   }
 
   function onLanded() { handle(gen.next(pb.idx)); }
@@ -669,7 +714,7 @@ const Hyozan = (() => {
         if (s.full) { Sfx.jackpot(); big('DIAMOND!', `+${s.bonus} コイン`); } else Sfx.tick();
         break;
       case 'hold':
-        if (s.held) view.held = s.heldN;
+        if (s.held) { view.held = s.heldN; view.slots.push(s.i); }
         Sfx[s.pay > 0 ? 'win' : 'tick']();
         line = `${label} ホールド！` + (s.held ? `　ボールが残ります（${s.heldN}/3）` : '　（ホールドはいっぱい）') + `　+${s.pay}`;
         break;
@@ -715,6 +760,7 @@ const Hyozan = (() => {
       } else focusT = 1;
     }
     if (playing && phase === 'lottery') focusT = 1;
+    if (playing && camMode === 'follow') focusT = 1;                  // ボール追尾：ずっと、ボールを追う
     timeScale += (tsT - timeScale) * (1 - Math.exp(-8 * dt0));
     focus += (focusT - focus) * (1 - Math.exp(-5 * dt0));
     const dt = (fast ? dt0 * 2.2 : dt0) * timeScale;       // 倍速：皿もボールも、速く進める
@@ -730,6 +776,34 @@ const Hyozan = (() => {
     if (phase === 'travel') {
       trav.t += dt;
       if (trav.t >= trav.dur) startRoll();
+    } else if (phase === 'multi') {
+      const T3 = HyozanPhys.TIER.t3;
+      let allDone = true;
+      for (let b = 0; b < multi.n; b++) {
+        const tr = multi.trav[b];
+        if (!multi.pbs[b]) {
+          tr.t += dt;
+          if (tr.t >= tr.dur) multi.pbs[b] = HyozanPhys.create('t3', { mode: tr.inner ? 'inner' : 'rim', phiWorld: tr.phiWorld, dir: tr.dir, v0: tr.v0, rot0: wheelRot * T3.spd }, Math.random, HyozanCore);
+          allDone = false;
+        }
+      }
+      const live = multi.pbs.filter((q) => q && !q.done);
+      for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) collideBalls(live[i], live[j]);
+      for (const q of multi.pbs) {
+        if (!q) continue;
+        q.step(dt);
+        for (const e of q.takeEvents()) { if (!fast || e.amp > 0.5) Sfx.wheelTick(); }
+        if (!q.done) allDone = false;
+      }
+      pb = multi.pbs.find(Boolean) || null;
+      if (allDone) {
+        multi.settleT += dt;
+        if (multi.settleT >= 0.5) {                           // 全部、止まった。1球目から、順に、結果を見せる
+          multi.idxs = multi.pbs.map((q) => q.idx);
+          pb = multi.pbs[0]; hi = multi.idxs[0]; Sfx.coin(); buzzSafe(15);
+          handle(gen.next(multi.idxs[0]));
+        }
+      }
     } else if (phase === 'roll' || phase === 'settle') {
       pb.step(dt);
       for (const e of pb.takeEvents()) { if (!fast || e.amp > 0.5) Sfx.wheelTick(); }          // しきりを乗り越えるたびに、コツン
@@ -749,7 +823,9 @@ const Hyozan = (() => {
   function finishBall() {
     playing = false; phase = 'idle'; pb = null; trav = null; gen = null;
     if (rushView) rushView.done = 2.5;
-    view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia };
+    const keepSlots = view.slots.length === st.held ? view.slots : slotsFromHeld(st.held);
+    view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia, slots: keepSlots };
+    multi = null;
     curKey = 't1'; hi = -1;
     center = ['氷山クルーン', ''];
     save();
@@ -768,6 +844,7 @@ const Hyozan = (() => {
     stats.ins += bet; stats.balls++; ballWin = 0;
     prog('hyoPlay'); xp(1);
     Sfx.drop();
+    multi = null;
     gen = HyozanCore.flow(st, bet);
     prevStep = null; playing = true;
     save();
