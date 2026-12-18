@@ -1556,7 +1556,7 @@
     const run = (secs) => {
       for (let t = 0; t < secs; t += dt) {
         acc += dt * rate;
-        while (acc >= 1) { acc -= 1; dropX = R + Math.random() * (W - R * 2); drop(true); }
+        while (acc >= 1) { acc -= 1; dropX = opts.aim != null ? clamp(opts.aim + (Math.random() - 0.5) * 24, R, W - R) : R + Math.random() * (W - R * 2); drop(true); }
         update(dt);
       }
     };
