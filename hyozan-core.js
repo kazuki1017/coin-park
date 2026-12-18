@@ -74,6 +74,8 @@ const HyozanCore = (() => {
     return 0;
   };
 
+  const TORCH_HIT = 2 / 3;      // トーチチャンスのランプ抽選：ペンギンが点灯（アタリ）になる割合
+
   const newState = () => ({ held: 0, ty: 0, tg: 0, dia: 0, yellow: false, green: false });
 
   function* flow(st, bet) {
@@ -160,10 +162,13 @@ const HyozanCore = (() => {
     else if (c.t === 'DIA') yield* diamond('t1', i);
     else {
       const color = rng.f() < 0.5 ? 'y' : 'g';
+      const hit = rng.f() < TORCH_HIT;
       let got = false;
-      if (color === 'y') { st.ty++; if (st.ty >= 3) { st.ty = 0; st.yellow = true; got = true; } }
-      else { st.tg++; if (st.tg >= 3) { st.tg = 0; st.green = true; got = true; } }
-      yield* push('t1', i, 0, { kind: 'torch', color, got, ty: st.ty, tg: st.tg });
+      if (hit) {
+        if (color === 'y') { st.ty++; if (st.ty >= 3) { st.ty = 0; st.yellow = true; got = true; } }
+        else { st.tg++; if (st.tg >= 3) { st.tg = 0; st.green = true; got = true; } }
+      }
+      yield* push('t1', i, 0, { kind: 'torch', color, hit, got, ty: st.ty, tg: st.tg });
     }
     return { steps, pay };
   }
