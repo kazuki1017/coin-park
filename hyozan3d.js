@@ -18,9 +18,16 @@ const Hyozan3D = (() => {
     t4: { R: 4.8, y: 13.2, k: 0.42, wall: 2.2, spd: -1.7 },
   };
   const KEYS = ['t1', 't2', 't3', 't4'];
+  // 段ごとの色：1段目＝青、2段目＝むらさき（ホールドのかご付き）、3段目＝みどり、天井＝ピンク。見た目で、どの段か分かる
+  const THEME = {
+    t1: { floor: 0xcfeaff, emis: 0x0a2a55, rim: 0x9ff4ff, led: [0.25, 0.9, 1.0], wall: 0xbfeaff, inner: 0xdff3ff },
+    t2: { floor: 0xe2cfff, emis: 0x2c0a66, rim: 0xd2a0ff, led: [0.78, 0.35, 1.0], wall: 0xd9bfff, inner: 0xe8dcff },
+    t3: { floor: 0xc9ffe6, emis: 0x0a5a3c, rim: 0x8fffc4, led: [0.3, 1.0, 0.6], wall: 0xbfffe0, inner: 0xdcfff0 },
+    t4: { floor: 0xffd3ec, emis: 0x66103e, rim: 0xff9ad8, led: [1.0, 0.4, 0.8], wall: 0xffc4e6, inner: 0xffe3f3 },
+  };
   const BALL_R = 0.45, TOP = 0.35, WALL_H = 1.5;
   // ドラマチック／追尾：手前側の窓に、カメラを向ける [距離, 高さ（その段から）, 見る先の手前寄り（中心からの前方向の距離）]
-  const DRAMA = { t1: [41, 9.5, 9], t2: [27.5, 4.6, 6], t3: [20.5, 3.9, 4.2], t4: [14.5, 3.4, 3] };
+  const DRAMA = { t1: [37, 8.5, 8], t2: [27.5, 4.6, 6], t3: [20.5, 3.9, 4.2], t4: [14.5, 3.4, 3] };
   // 効果のいい穴（目立たせる）：3＝ブリザードラッシュ、2＝UP・天井の×4、1＝ホールド・3段目の×3・天井の×6
   const goodLevel = (key, c) => {
     if (c.t === 'RUSH') return 3;
@@ -105,8 +112,12 @@ const Hyozan3D = (() => {
       groups[key] = g;
       pockets[key] = [];
 
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(T.R, T.R * 1.04, 0.7, 64), iceMat));        // 皿の土台（氷）
-      const floor = new THREE.Mesh(new THREE.RingGeometry(Ri, T.R * 0.99, 64, 1), floorMat);        // トラック（ボールが回る床）
+      const TH = THEME[key];
+      const tIce = iceMat.clone(); tIce.color.set(TH.inner);
+      const tFloor = floorMat.clone(); tFloor.color.set(TH.floor); tFloor.emissive.set(TH.emis);
+      const tWall = wallMat.clone(); tWall.color.set(TH.wall);
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(T.R, T.R * 1.04, 0.7, 64), tIce));        // 皿の土台（氷）
+      const floor = new THREE.Mesh(new THREE.RingGeometry(Ri, T.R * 0.99, 64, 1), tFloor);        // トラック（ボールが回る床）
       floor.rotation.x = -Math.PI / 2; floor.position.y = TOP + 0.01;
       g.add(floor);
       const hole = new THREE.Mesh(new THREE.CircleGeometry(Ri, 48), darkMat);                       // 内側の暗がり
@@ -114,10 +125,10 @@ const Hyozan3D = (() => {
       g.add(hole);
       // 内側の壁（穴が開いている）と、上のふち
       const iw = new THREE.Mesh(new THREE.CylinderGeometry(Ri, Ri, WALL_H, 64, 1, true), iceMat);
-      iw.material = iceMat.clone(); iw.material.side = THREE.DoubleSide;
+      iw.material = tIce.clone(); iw.material.side = THREE.DoubleSide;
       iw.position.y = TOP + WALL_H / 2;
       g.add(iw);
-      const cap = new THREE.Mesh(new THREE.TorusGeometry(Ri, 0.16, 8, 64), new THREE.MeshBasicMaterial({ color: 0xbfeeff }));
+      const cap = new THREE.Mesh(new THREE.TorusGeometry(Ri, 0.16, 8, 64), new THREE.MeshBasicMaterial({ color: TH.rim }));
       cap.rotation.x = Math.PI / 2; cap.position.y = TOP + WALL_H;
       g.add(cap);
 
@@ -141,7 +152,7 @@ const Hyozan3D = (() => {
         pockets[key].push({ rec: rec.material, acc: accMat, base: new THREE.Color(fill) });
         // 氷のブロック（穴と穴のしきり）
         const bw = Math.max(0.4, arc * 0.26);
-        const blk = new THREE.Mesh(new THREE.BoxGeometry(bw, WALL_H * 1.05, 1.15), iceMat);
+        const blk = new THREE.Mesh(new THREE.BoxGeometry(bw, WALL_H * 1.05, 1.15), tIce);
         blk.position.set(Ri * Math.cos(a0), TOP + WALL_H * 0.52, Ri * Math.sin(a0));
         blk.rotation.y = yawOf(a0);
         g.add(blk);
@@ -164,6 +175,16 @@ const Hyozan3D = (() => {
           pk.beam = beam;
           pk.acc.color.set(lvl >= 3 ? 0xff6adf : 0xffd040); pk.base = new THREE.Color(lvl >= 3 ? 0xff6adf : 0xffd040);
         }
+        if (key === 't2' && c.t === 'H') {                       // ホールドの穴：ガラスのかご（ボールが残る）。屋根と、むらさきの光る柱
+          const cage = new THREE.Mesh(new THREE.BoxGeometry(ow * 1.02, 1.5, 1.7), new THREE.MeshBasicMaterial({ color: 0xd2a0ff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }));
+          cage.position.set((Ri - 0.5) * Math.cos(am), TOP + 0.95, (Ri - 0.5) * Math.sin(am));
+          cage.rotation.y = yawOf(am);
+          g.add(cage);
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(ow * 1.1, 0.14, 1.9), new THREE.MeshBasicMaterial({ color: 0xe0b8ff }));
+          roof.position.set((Ri - 0.4) * Math.cos(am), TOP + 1.78, (Ri - 0.4) * Math.sin(am));
+          roof.rotation.y = yawOf(am);
+          g.add(roof);
+        }
         // UP のゲート：両側に氷の塔
         if (c.t === 'UP' && (key === 't1' || key === 't2')) {
           for (const s of [-1, 1]) {
@@ -180,10 +201,10 @@ const Hyozan3D = (() => {
       });
 
       // ガラスの外壁と、手前の青いLED（流れるように光る）
-      const wall = new THREE.Mesh(new THREE.CylinderGeometry(T.R, T.R, T.wall, 64, 1, true), wallMat);
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(T.R, T.R, T.wall, 64, 1, true), tWall);
       wall.position.y = TOP + T.wall / 2;
       g.add(wall);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(T.R, 0.1, 8, 80), new THREE.MeshBasicMaterial({ color: 0x9ff4ff }));
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(T.R, 0.1, 8, 80), new THREE.MeshBasicMaterial({ color: TH.rim }));
       rim.rotation.x = Math.PI / 2; rim.position.y = TOP + T.wall;
       g.add(rim);
       const nl = Math.round(T.R * 3.6), pos = new Float32Array(nl * 3), cc = new Float32Array(nl * 3);
@@ -192,7 +213,7 @@ const Hyozan3D = (() => {
       lg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       lg.setAttribute('color', new THREE.BufferAttribute(cc, 3));
       g.add(new THREE.Points(lg, new THREE.PointsMaterial({ size: 0.7, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
-      leds.push({ geo: lg, n: nl });
+      leds.push({ geo: lg, n: nl, col: TH.led });
 
       if (key !== 't4') {
         const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTex(`${key.slice(1)}段目`), transparent: true, depthWrite: false }));
@@ -307,7 +328,7 @@ const Hyozan3D = (() => {
     const ballPool = [0, 1, 2, 3].map(() => {
       const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 20), new THREE.MeshStandardMaterial({ color: 0xff9a1a, metalness: 0.45, roughness: 0.28, emissive: 0x8a3c00 }));     // 暗い背景にも、明るい氷の床にも、はっきり見える色
       m.visible = false;
-      m.scale.setScalar(1.6);                                 // 穴に入るところが見やすいように、少し大きく
+      m.scale.setScalar(1.9);                                 // 穴に入るところが見やすいように、少し大きく
       scene.add(m);
       return m;
     });
@@ -352,7 +373,7 @@ const Hyozan3D = (() => {
         const c = L.geo.attributes.color;
         for (let k = 0; k < L.n; k++) {
           const br = 0.25 + 0.75 * Math.max(0, Math.sin(k * 0.55 - a.now / 130));
-          c.setXYZ(k, 0.25 * br, 0.9 * br, 1.0 * br);
+          c.setXYZ(k, L.col[0] * br, L.col[1] * br, L.col[2] * br);
         }
         c.needsUpdate = true;
       }
@@ -438,7 +459,6 @@ const Hyozan3D = (() => {
             tl[2] = tl[2] * 0.5 + pos.z * 0.5;
           }
         }
-        if (a.camMode === 'drama' && pos) { tp[0] += pos.x * 0.12; tl[0] += pos.x * 0.25; }   // 端を走るボールが、画面の外に出ないよう、横に少しだけ付いていく
       } else { tp = [0, 10, 56]; tl = [0, 6.5, 0]; }
       // なめらかに：位置はゆっくり、見る先は少し速く。動く速さにも上限をつける
       const fl = a.camMode === 'follow';                                // 追尾モードは、強め（それでも、タワーの周りは、回らない）

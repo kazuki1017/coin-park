@@ -17,7 +17,7 @@ const Hyozan = (() => {
   const betBtns = $$('[data-hybet]', sec);
   const camBtn = $('#hyCam'), camName = $('#hyCamName'), betBtn = $('#hyBetBtn'), betBtnN = $('#hyBetBtnN'), stage = $('#hyStage');
   const torchEls = $$('.hy-torches i', sec), diaEls = $$('.hy-dias i', sec);
-  const CAMS = [['follow', 'ボール追尾'], ['drama', 'ドラマチック（固定）'], ['all', '全体'], ['top', '真上']];
+  const CAMS = [['drama', '実機ビュー'], ['follow', 'ボール追尾'], ['all', '全体'], ['top', '真上']];
   const glCv = $('#hyGl');
   let g3 = null;                         // 3D 表示（Three.js）。使えないときは null のままで、2D で描く
   function drop3d() { g3 = null; if (glCv) glCv.hidden = true; stage.classList.remove('gl'); }
@@ -38,7 +38,7 @@ const Hyozan = (() => {
   let bet = BETS.includes(saved.bet) ? saved.bet : 1;
   let stats = { ins: +(saved.stats && saved.stats.ins) || 0, won: +(saved.stats && saved.stats.won) || 0, balls: +(saved.stats && saved.stats.balls) || 0, rushes: +(saved.stats && saved.stats.rushes) || 0, best: +(saved.stats && saved.stats.best) || 0 };
   let fast = !!saved.fast;
-  let camMode = CAMS.some((c) => c[0] === saved.cam) && saved.camV === 2 ? saved.cam : (saved.view === 'top' ? 'top' : 'follow');   // 初期は、ボール追尾（camV＝カメラ設定の版。古い保存値は、追尾にもどす）   // drama = 動いている段に寄る／all = 全体／top = 真上
+  let camMode = CAMS.some((c) => c[0] === saved.cam) && saved.camV === 3 ? saved.cam : (saved.view === 'top' ? 'top' : 'drama');   // 初期は、実機ビュー＝正面に固定（camV＝カメラ設定の版。古い保存値は、もどす）   // drama = 動いている段に寄る／all = 全体／top = 真上
   let auto = false;
 
   // 表示用（アニメーションの進みに合わせて動く）
@@ -53,10 +53,11 @@ const Hyozan = (() => {
   let timeScale = 1, focus = 0;
   let multi = null;                           // 複数球抽選：3段目に、同時に乗って転がるボール
   let lot = null, pendingStep = null;          // 抽選の演出（×?・トーチ・ダイヤ）／まだ結果に反映していないステップ          // 穴に入る間際の、スローモーションと、ボールへの寄り（0〜1）
+  let rushVerdict = null;                                        // 最上階（ラッシュ）で、球が入った直後の「継続／終了」の大きな表示
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
 
-  const save = () => store.set(KEY, { st, bet, stats, fast, cam: camMode, camV: 2 });
+  const save = () => store.set(KEY, { st, bet, stats, fast, cam: camMode, camV: 3 });
 
   /* ───── 描画 ───── */
   const COLORS = { UP: ['#f5c242', '#2a1d00'], DIA: ['#2fb7e8', '#02222e'], TORCH: ['#ff8a3d', '#2e1200'], RUSH: ['#ff4d6d', '#fff'], END: ['#8a1c3a', '#fff'], Q: ['#e24fb2', '#fff'], CQ: ['#e24fb2', '#fff'] };
@@ -333,6 +334,22 @@ const Hyozan = (() => {
     g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8fe8ff');
     ctx.fillStyle = g; ctx.fillText(text, CW / 2, 60);
     ctx.restore();
+    if (rushVerdict) {                                    // 継続／終了：入った直後に、画面の中ほどに、大きく
+      const v = rushVerdict, k = Math.min(1, v.t / 0.22), pop = 1 + 0.35 * (1 - k) * (1 - k), fade = Math.min(1, (v.life - v.t) / 0.4);
+      const col = v.cont ? ['#59ffa0', '#0b6b3a', '#1fbf6a'] : ['#ff7a8a', '#7a0f26', '#e0314f'];
+      const cy = CH * 0.42, bw = Math.min(CW - 40, 300), bh = 92;
+      ctx.save(); ctx.globalAlpha = fade; ctx.translate(CW / 2, cy); ctx.scale(pop, pop);
+      ctx.fillStyle = 'rgba(2,12,36,.82)'; ctx.strokeStyle = col[0]; ctx.lineWidth = 3;
+      ctx.shadowColor = col[0]; ctx.shadowBlur = 22 + 10 * Math.sin(v.t * 12);
+      ctx.beginPath(); ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 16); ctx.fill(); ctx.stroke();
+      ctx.shadowBlur = 0; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 40px system-ui, sans-serif'; ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = col[1];
+      const big1 = v.cont ? '継続！' : 'ラッシュ終了';
+      ctx.strokeText(big1, 0, -16); ctx.fillStyle = col[0]; ctx.fillText(big1, 0, -16);
+      ctx.font = '800 15px system-ui, sans-serif'; ctx.fillStyle = '#e8f6ff';
+      ctx.fillText(v.cont ? `${v.round}連荘 ×${v.m}　+${v.pay}　→ 次の球へ` : `${v.round}連荘で終了　合計 +${v.total}`, 0, 24);
+      ctx.restore();
+    }
     for (const p of sparks) {
       ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
       ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 3, 3);
@@ -737,8 +754,9 @@ const Hyozan = (() => {
         line = `${s.round}連荘！ ×${s.m}${s.dbl ? '（10連荘以降は2倍）' : ''}　+${s.pay}` + (s.end ? `　ラッシュ終了　合計 +${rushTotal}` : '　継続！');
         prog('rush', s.round);
         if (rushView) { rushView.round = s.round; rushView.total = rushTotal; if (s.end) spawnSparks(); }
+        rushVerdict = { t: 0, life: s.end ? 2.4 : 2.0, cont: !s.end, round: s.round, m: s.m, pay: s.pay, total: rushTotal };
         if (s.round > stats.best) stats.best = s.round;
-        if (s.end) { big(`${s.round}連荘`, `合計 +${rushTotal} コイン`); xp(s.round * 2); }
+        if (s.end) xp(s.round * 2);                                  // 終了の表示は、rushVerdict（画面の中ほど）で、大きく出す
         break;
       default:
     }
@@ -767,6 +785,7 @@ const Hyozan = (() => {
     wheelRot += dt * 0.38;
     updateCam(dt0);
     if (torchShow) { torchShow.t -= dt0; if (torchShow.t <= 0) torchShow = null; }
+    if (rushVerdict) { rushVerdict.t += dt0; if (rushVerdict.t >= rushVerdict.life) rushVerdict = null; }
     if (rushView) { rushView.t += dt0; if (rushView.done !== undefined) { rushView.done -= dt0; if (rushView.done <= 0) rushView = null; } }
     if (sparks.length) {
       for (const p of sparks) { p.x += p.vx * dt0; p.y += p.vy * dt0; p.vy += 120 * dt0; p.life -= dt0; }
