@@ -51,7 +51,7 @@ const Hyozan3D = (() => {
     return new THREE.CanvasTexture(c);
   }
 
-  function create({ canvas, W, H, tables, cellStyle, onLost }) {
+  function create({ canvas, W, H, tables, cellStyle, layout, onLost }) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(W, H, false);
@@ -74,7 +74,7 @@ const Hyozan3D = (() => {
     const ice = new THREE.Color(0xe2f6ff);
 
     for (const key of KEYS) {
-      const T = TIER[key], cells = tables[key], n = cells.length, seg = TAU / n;
+      const T = TIER[key], cells = tables[key], n = cells.length, E = layout(key);
       const g = new THREE.Group();
       g.position.y = T.y;
       scene.add(g);
@@ -89,7 +89,7 @@ const Hyozan3D = (() => {
       const rm = T.R * (1 + T.k) / 2;
       const labelSize = Math.max(0.9, Math.min(1.7, T.R * (1 - T.k) * 0.4));
       cells.forEach((c, i) => {
-        const a0 = i * seg - Math.PI / 2, a1 = a0 + seg, am = a0 + seg / 2;
+        const a0 = E[i] - Math.PI / 2, a1 = E[i + 1] - Math.PI / 2, am = (a0 + a1) / 2, seg = a1 - a0;
         const [fill, ink] = cellStyle(c);
         const geo = new THREE.RingGeometry(T.R * T.k, T.R * 0.985, 8, 1, -a1, seg);
         geo.rotateX(-Math.PI / 2);
@@ -155,6 +155,28 @@ const Hyozan3D = (() => {
     pen.scale.set(2.2, 2.2, 1);
     pen.position.set(0, TIER.t2.y + TOP + 1.5, 0);
     scene.add(pen);
+
+    // ゲート：1段目のUP → スロープ → 2段目、2段目のUP → リフター → 3段目。ボールは、この管の中を通る
+    const polar = (a, r, y) => new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a));
+    const EN = HyozanPhys.ENTRY, g12 = EN.ramp12 - 0.34, g23 = EN.ramp23 - 0.32;
+    const topY = (k) => TIER[k].y + TOP + BALL_R;
+    const rampCurves = {
+      ramp12: new THREE.CatmullRomCurve3([
+        polar(g12, TIER.t1.R * 0.74, topY('t1') + 0.2), polar(g12 + 0.1, TIER.t1.R * 1.12, topY('t1') + 1.2),
+        polar(g12 + 0.24, TIER.t2.R + 1.8, TIER.t2.y + 2.8), polar(EN.ramp12, TIER.t2.R - BALL_R * 1.1, topY('t2')),
+      ]),
+      ramp23: new THREE.CatmullRomCurve3([
+        polar(g23, TIER.t2.R * 0.74, topY('t2') + 0.2), polar(g23 + 0.1, TIER.t2.R * 1.12, topY('t2') + 1.2),
+        polar(g23 + 0.22, TIER.t3.R + 1.8, TIER.t3.y + 2.6), polar(EN.ramp23, TIER.t3.R - BALL_R * 1.1, topY('t3')),
+      ]),
+    };
+    const tubeMat = new THREE.MeshStandardMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.3, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false });
+    for (const k of ['ramp12', 'ramp23']) scene.add(new THREE.Mesh(new THREE.TubeGeometry(rampCurves[k], 40, 0.8, 10, false), tubeMat));
+    // 発射口
+    const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 6, 12, 1, true), tubeMat);
+    chute.rotation.x = Math.PI / 2 - 0.2; chute.position.set(0, 2.2, 21.5);
+    scene.add(chute);
+    const CENTER = { lift: [TIER.t2.y + 1.2, TIER.t3.y + 2.4], column: [TIER.t3.y + 0.9, TIER.t4.y + 3.2], center2: [TIER.t2.y + 5.2, TIER.t2.y + 5.2] };
 
     // ホールドされたボール（2段目の中央）
     const heldBalls = [0, 1, 2].map((k) => {
@@ -223,20 +245,24 @@ const Hyozan3D = (() => {
       let pos = null;
       if (a.ball) {
         const b = a.ball, T = TIER[b.tier], g = groups[b.tier];
-        const local = (phi, f, lift) => {
-          const r = T.R * (T.k + (1 - T.k) * f);
-          return v.set(r * Math.cos(phi), TOP + BALL_R + lift, r * Math.sin(phi)).clone();
-        };
-        if (b.mode === 'roll') {
-          const bump = 0.22 * Math.pow(1 - b.e, 1.5) * Math.abs(Math.sin(b.phi * b.n / 2));     // しきりを乗り越える揺れ
-          const dip = b.e > 0.85 ? 0.22 * Math.min(1, (b.e - 0.85) / 0.15) : 0;                // 穴に落ちる
-          pos = g.localToWorld(local(b.phi, b.f, bump + b.hop * 0.08 - dip));
-        } else {                                                                                  // 次の段（または発射口）から、皿のふちへ、弧を描いて飛ぶ
-          const to = g.localToWorld(local(b.phi, b.f, 0));
-          const from = b.from ? new THREE.Vector3(b.from[0], b.from[1], b.from[2]) : new THREE.Vector3(0, 2.4, 20);
-          const q = Math.min(1, Math.max(0, b.p)), s = q * q * (3 - 2 * q);
-          pos = from.clone().lerp(to, s);
-          pos.y += 3.4 * Math.sin(Math.PI * q);
+        if (b.mode === 'roll') {                                   // 皿の上：物理計算で動いた位置（皿の座標）
+          const settle = b.done ? Math.min(1, b.settleP * 1.4) : 0;
+          pos = g.localToWorld(new THREE.Vector3(b.x, TOP + BALL_R + b.hop * 0.45 - 0.3 * settle, b.z));
+        } else {                                                    // 皿のあいだ：ゲート（管）や中央の柱を通る
+          const p = Math.min(1, Math.max(0, b.p)), s = p * p * (3 - 2 * p);
+          const rEnd = b.inner ? T.R * T.k + BALL_R * 1.1 + 0.15 : T.R - BALL_R * 1.1;
+          const phiL = b.phiWorld - a.wheelRot * T.spd;
+          const end = g.localToWorld(new THREE.Vector3(rEnd * Math.cos(phiL), TOP + BALL_R, rEnd * Math.sin(phiL)));
+          if (b.kind === 'ramp12' || b.kind === 'ramp23') {
+            pos = rampCurves[b.kind].getPoint(Math.min(0.999, s)).clone();
+          } else if (b.kind === 'launch') {
+            pos = new THREE.Vector3(0, 3, 24).lerp(end, s);
+            pos.y += 2.6 * Math.sin(Math.PI * p);
+          } else {                                                  // lift / center2 / column：中央の柱を上がり（または上から落ち）、皿のふちへ落ちる
+            const [y0, yPeak] = CENTER[b.kind];
+            if (p < 0.55) { const u = p / 0.55; pos = new THREE.Vector3(0, y0 + (yPeak - y0) * (1 - (1 - u) * (1 - u)), 0); }
+            else { const u = (p - 0.55) / 0.45; pos = new THREE.Vector3(end.x * u, yPeak + (end.y - yPeak) * u * u, end.z * u); }
+          }
         }
         if (ball.visible) {                                       // 転がる向きに、ボールを回す
           const dx = pos.x - ball.position.x, dz = pos.z - ball.position.z;

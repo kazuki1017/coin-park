@@ -43,7 +43,8 @@ const Hyozan = (() => {
 
   // 表示用（アニメーションの進みに合わせて動く）
   let view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia };
-  let queue = [], anim = null, playing = false, curKey = 't1', wheelRot = 0, hi = -1, tickT = 0, last = 0, raf = 0, running = false;
+  let gen = null, phase = 'idle', pb = null, trav = null, prevStep = null, askKey = 't1', holdLeft = 0, settleT = 0;     // 1球の流れ／いまの段階／物理のボール／皿のあいだの移動
+  let playing = false, curKey = 't1', wheelRot = 0, hi = -1, last = 0, raf = 0, running = false;
   let rushTotal = 0, autoTimer = 0, bigTimer = 0, ballWin = 0;
   let lastBallPos = null, lastDt = 0.016;
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
@@ -71,24 +72,19 @@ const Hyozan = (() => {
   // 3D：ボールの状態を、3D 表示に渡す。重ねた 2D には、メダル数字・トーチの表示などだけを描く
   function renderGl(now) {
     let ball = null;
-    if (anim) {
-      const n = HyozanCore.TABLES[curKey].length;
-      if (anim.t < 0) {
-        const p0 = ballPose(n, 0);
-        ball = { mode: 'fly', tier: curKey, from: anim.from, p: 1 + anim.t / anim.pre, phi: p0.phi, f: p0.f };
-      } else {
-        const p = ballPose(n);
-        ball = { mode: 'roll', tier: curKey, phi: p.phi, f: p.f, e: p.e, n, hop: p.hop };
-      }
+    if (playing && phase === 'travel' && trav) {
+      ball = { mode: 'travel', kind: trav.kind, p: trav.t / trav.dur, tier: askKey, phiWorld: trav.phiWorld, inner: trav.inner };
+    } else if (playing && pb) {
+      const [x, z] = pb.pos();
+      ball = { mode: 'roll', tier: pb.key, x, z, hop: pb.hopAmp, done: pb.done, settleP: pb.settleP };
     }
-    const pos = g3.render({ now, dt: lastDt, wheelRot, curKey, hi, camMode, playing, held: view.held, rush: !!rushView, ball });
-    if (ball) lastBallPos = pos;
+    g3.render({ now, dt: lastDt, wheelRot, curKey, hi, camMode, playing, held: view.held, rush: !!rushView, ball });
     ctx.clearRect(0, 0, CW, CH);
     drawHud(now);
   }
 
   function drawTop(now) {
-    const cells = HyozanCore.TABLES[curKey], n = cells.length, seg = TAU / n;
+    const cells = HyozanCore.TABLES[curKey], n = cells.length, E = HyozanCore.layout(curKey), rot = wheelRot * HyozanPhys.TIER[curKey].spd;
     ctx.clearRect(0, 0, CW, CH);
     const bg = ctx.createRadialGradient(CX, CY, 20, CX, CY, 190);
     bg.addColorStop(0, '#1b4a7c'); bg.addColorStop(1, '#071427');
@@ -107,7 +103,7 @@ const Hyozan = (() => {
     ctx.fillStyle = '#0a1a33'; ctx.fill();
 
     for (let i = 0; i < n; i++) {
-      const c = cells[i], a0 = wheelRot + i * seg - Math.PI / 2, a1 = a0 + seg;
+      const c = cells[i], a0 = rot + E[i] - Math.PI / 2, a1 = rot + E[i + 1] - Math.PI / 2, seg = a1 - a0;
       const [fill, ink] = cellStyle(c);
       ctx.beginPath();
       ctx.arc(CX, CY, RO, a0, a1);
@@ -143,27 +139,21 @@ const Hyozan = (() => {
     ctx.font = `900 ${center[1] ? 26 : 12}px system-ui, sans-serif`;
     ctx.fillText(center[1] || `BET ${bet}`, CX, CY + 16, RI * 1.6);
 
-    if (anim) drawBall(n);
+    if (playing && pb && phase !== 'travel') drawBall2D();
   }
 
-  // ボールの位置（皿の上の角度と、中心からの距離）。真上の視点も、筐体の視点も、これを使う
-  function ballPose(n, tOverride) {
-    const s = anim.step;
-    const phiT = (s.i + 0.5) * TAU / n - Math.PI / 2;
-    const e = Math.min(1, Math.max(0, (tOverride !== undefined ? tOverride : anim.t) / anim.spinT));
-    const phi = phiT + anim.dir * TAU * anim.K * Math.pow(1 - e, 2.4);
-    const rp = (RO + RI) / 2;
-    let r = RO - 12;
-    if (e > 0.45) { const k = Math.min(1, (e - 0.45) / 0.4); r = RO - 12 + (rp - (RO - 12)) * (k * k * (3 - 2 * k)); }
-    let hop = 0;
-    if (e > 0.8) hop = 5 * Math.abs(Math.sin((e - 0.8) * Math.PI * 9)) * (1 - e) / 0.2;
-    return { phi, r, hop, e, f: Math.min(1, Math.max(0, (r - RI) / (RO - RI))) };
+  // 物理のボールの位置を、皿の角度と、中心からの距離の割合（0〜1）にする
+  function ballPolar() {
+    const [x, z] = pb.pos();
+    const T = HyozanPhys.TIER[pb.key];
+    return { phi: Math.atan2(z, x), ratio: Math.min(1, Math.hypot(x, z) / T.R) };
   }
 
-  function drawBall(n) {
-    const { phi, r, hop } = ballPose(n);
-    const a = wheelRot + phi, rr = r + hop;
-    const x = CX + rr * Math.cos(a), y = CY + rr * Math.sin(a);
+  function drawBall2D() {
+    const { phi, ratio } = ballPolar();
+    const T = HyozanPhys.TIER[pb.key];
+    const a = wheelRot * T.spd + phi, rr = RI + (RO - RI) * Math.min(1, Math.max(0, (ratio - T.k) / (1 - T.k)));
+    const x = CX + rr * Math.cos(a), y = CY + rr * Math.sin(a) - pb.hopAmp * 6;
     const g = ctx.createRadialGradient(x - 2.5, y - 3, 1, x, y, 9);
     g.addColorStop(0, '#fff'); g.addColorStop(1, '#9cb4d6');
     ctx.beginPath(); ctx.arc(x, y, 8.5, 0, TAU);
@@ -232,7 +222,7 @@ const Hyozan = (() => {
   }
 
   function drawTier(t, active, now) {
-    const cells = HyozanCore.TABLES[t.key], n = cells.length, seg = TAU / n, rot = wheelRot * t.spd;
+    const cells = HyozanCore.TABLES[t.key], n = cells.length, E = HyozanCore.layout(t.key), rot = wheelRot * t.spd;
     ctx.save();
     ctx.globalAlpha = active ? 1 : 0.8;
     // うしろ半分のガラスの壁
@@ -276,7 +266,7 @@ const Hyozan = (() => {
     ctx.fillStyle = '#12365e'; ctx.fill();
     // 穴の並び（やわらかい色）
     for (let i = 0; i < n; i++) {
-      const c = cells[i], a0 = rot + i * seg - Math.PI / 2, a1 = a0 + seg;
+      const c = cells[i], a0 = rot + E[i] - Math.PI / 2, a1 = rot + E[i + 1] - Math.PI / 2, seg = a1 - a0;
       const [fill, ink] = cellStyle(c);
       ctx.beginPath();
       const m = 7;
@@ -429,12 +419,10 @@ const Hyozan = (() => {
     bubble(CX + 104, TIERS[1].cy - 40, '3段目', CX + 70, TIERS[1].cy - 8, curKey === 't3');
 
     // ボール
-    if (anim) {
-      const t = TIERS.find((k) => k.key === curKey), n = HyozanCore.TABLES[curKey].length;
-      const { phi, r, hop } = ballPose(n);
+    if (playing && pb && phase !== 'travel') {
+      const t = TIERS.find((k) => k.key === pb.key), { phi, ratio } = ballPolar();
       const a = wheelRot * t.spd + phi;
-      const f = t.k + (1 - t.k) * Math.min(1, Math.max(0, (r - RI) / (RO - RI)));
-      const x = CX + t.rx * f * Math.cos(a), y = t.cy + t.ry * f * Math.sin(a) - hop * 0.6;
+      const x = CX + t.rx * ratio * Math.cos(a), y = t.cy + t.ry * ratio * Math.sin(a) - pb.hopAmp * 3;
       const br = 3.8 + 5.2 * t.rx / 152;
       ctx.fillStyle = 'rgba(0,20,50,.35)';
       ctx.beginPath(); ctx.ellipse(x, y + br * 0.7, br, br * 0.4, 0, 0, TAU); ctx.fill();
@@ -458,11 +446,11 @@ const Hyozan = (() => {
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left'; ctx.fillStyle = '#9fd8ff'; ctx.font = '800 12px system-ui, sans-serif';
     const tn = (TIERS.find((k) => k.key === curKey) || {}).name || '';
-    ctx.fillText(anim ? tn : '氷山クルーン', 24, CH - 21);
+    ctx.fillText(playing ? tn : '氷山クルーン', 24, CH - 21);
     ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 14px system-ui, sans-serif';
-    ctx.fillText(center[1] || (anim ? center[0] : 'ボールを発射！'), CX, CH - 21, 150);
+    ctx.fillText(center[1] || (playing ? center[0] : 'ボールを発射！'), CX, CH - 21, 150);
     ctx.textAlign = 'right'; ctx.fillStyle = '#ffd45e'; ctx.font = '900 14px system-ui, sans-serif';
-    ctx.fillText(anim && center[1] ? center[0] : '', CW - 24, CH - 21, 90);
+    ctx.fillText(playing && center[1] ? center[0] : '', CW - 24, CH - 21, 90);
   }
 
   /* ───── 表示の更新 ───── */
@@ -511,19 +499,53 @@ const Hyozan = (() => {
     bigTimer = setTimeout(() => { bigEl.hidden = true; }, 2200);
   }
 
-  /* ───── 1つのステップ（1つの穴に入るまで）の進行 ───── */
-  function startStep(step) {
-    curKey = step.wheel;
-    hi = -1;
-    const isRush = step.wheel === 't4';
-    const pre = g3 ? (fast ? 0.3 : 0.75) : 0;
-    anim = {
-      step, t: -pre, pre, from: lastBallPos, applied: false, dir: Math.random() < 0.5 ? 1 : -1, K: 2 + Math.random() * 1.5,
-      spinT: fast ? 0.7 : isRush ? 1.7 : 2.4, holdT: fast ? 0.3 : isRush ? 0.6 : 1.1,
+  /* ───── ボールの進行：発射 → 皿を転がる（物理）→ 穴に入る → 結果 → 次の段へ（ゲート） ───── */
+  // 次の皿へ、どこを通って入るか
+  function travelKindFor(ask, prev) {
+    if (!prev) return 'launch';                                      // 発射口から、1段目へ
+    if (ask.ask === 't2' && !ask.redraw) return 'ramp12';            // 1段目のUP → スロープ
+    if (ask.ask === 't3' && prev.kind === 'up') return 'ramp23';     // 2段目のUP → リフター
+    if (ask.ask === 't3') return 'lift';                             // 残りのボール（ホールド）が、中央から上がる
+    if (ask.ask === 't2') return 'center2';                          // 3段目を終えたボールが、中央から2段目へ戻る（再抽選）
+    return 'column';                                                 // ブリザードラッシュ：中央の柱から、天井へ
+  }
+
+  function beginAsk(v) {
+    askKey = v.ask; curKey = askKey; hi = -1;
+    const kind = travelKindFor(v, prevStep), E = HyozanPhys.ENTRY;
+    const inner = !(kind === 'launch' || kind === 'ramp12' || kind === 'ramp23');
+    const rnd = Math.random;
+    trav = {
+      kind, t: 0, inner,
+      dur: g3 ? (kind === 'launch' ? 0.8 : inner ? 0.9 : 1.2) : 0.25,
+      phiWorld: kind === 'launch' ? E.launch : kind === 'ramp12' ? E.ramp12 : kind === 'ramp23' ? E.ramp23 : rnd() * TAU,
+      v0: inner ? 5 + rnd() * 6 : kind === 'launch' ? 15 + rnd() * 7 : kind === 'ramp12' ? 13 + rnd() * 6 : 11 + rnd() * 5,
+      dir: inner ? (rnd() < 0.5 ? 1 : -1) : 1,
     };
-    center = [step.wheel === 't4' ? '天井 ブリザードラッシュ' : `${{ t1: '1', t2: '2', t3: '3' }[step.wheel]}段目`, ''];
+    pb = null; phase = 'travel';
+    center = [askKey === 't4' ? '天井 ブリザードラッシュ' : `${{ t1: '1', t2: '2', t3: '3' }[askKey]}段目`, ''];
     renderStatus();
   }
+
+  function startRoll() {
+    const T = HyozanPhys.TIER[askKey];
+    pb = HyozanPhys.create(askKey, { mode: trav.inner ? 'inner' : 'rim', phiWorld: trav.phiWorld, dir: trav.dir, v0: trav.v0, rot0: wheelRot * T.spd }, Math.random, HyozanCore);
+    phase = 'roll';
+  }
+
+  // 流れが返したものを受ける：結果（ステップ）なら表示して少し止まり、次の穴が必要なら、次のボールを動かす
+  function handle(r) {
+    if (r.done) { finishBall(); return; }
+    const v = r.value;
+    if (v.step) {
+      applyStep(v.step); prevStep = v.step;
+      phase = 'hold'; holdLeft = v.step.wheel === 't4' ? 0.6 : 1.1;
+      return;
+    }
+    beginAsk(v);
+  }
+
+  function onLanded() { handle(gen.next(pb.idx)); }
 
   function applyStep(s) {
     hi = s.i;
@@ -597,31 +619,33 @@ const Hyozan = (() => {
 
   function buzzSafe(p) { try { Haptics.buzz(p); } catch { /* 振動が使えなくても遊べる */ } }
 
-  function update(dt) {
+  function update(dt0) {
+    const dt = fast ? dt0 * 2.2 : dt0;                 // 倍速：皿もボールも、速く進める
     wheelRot += dt * 0.38;
-    updateCam(dt);
-    if (torchShow) { torchShow.t -= dt; if (torchShow.t <= 0) torchShow = null; }
-    if (rushView) { rushView.t += dt; if (rushView.done !== undefined) { rushView.done -= dt; if (rushView.done <= 0) rushView = null; } }
+    updateCam(dt0);
+    if (torchShow) { torchShow.t -= dt0; if (torchShow.t <= 0) torchShow = null; }
+    if (rushView) { rushView.t += dt0; if (rushView.done !== undefined) { rushView.done -= dt0; if (rushView.done <= 0) rushView = null; } }
     if (sparks.length) {
-      for (const p of sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; p.life -= dt; }
+      for (const p of sparks) { p.x += p.vx * dt0; p.y += p.vy * dt0; p.vy += 120 * dt0; p.life -= dt0; }
       sparks = sparks.filter((p) => p.life > 0);
     }
-    if (!anim) return;
-    anim.t += dt;
-    const spin = anim.t < anim.spinT;
-    if (spin) {
-      if (anim.t > 0) tickT -= dt;
-      if (tickT <= 0 && anim.t > 0) { Sfx.wheelTick(); tickT = 0.07 + 0.3 * Math.pow(anim.t / anim.spinT, 2); }
-    } else if (!anim.applied) { anim.applied = true; applyStep(anim.step); }
-    if (anim.t >= anim.spinT + anim.holdT) {
-      anim = null;
-      if (queue.length) startStep(queue.shift());
-      else finishBall();
+    if (!playing) return;
+    if (phase === 'travel') {
+      trav.t += dt;
+      if (trav.t >= trav.dur) startRoll();
+    } else if (phase === 'roll' || phase === 'settle') {
+      pb.step(dt);
+      for (const e of pb.takeEvents()) { if (!fast || e.amp > 0.5) Sfx.wheelTick(); }          // しきりを乗り越えるたびに、コツン
+      if (phase === 'roll' && pb.done) { phase = 'settle'; settleT = 0; }
+      else if (phase === 'settle') { settleT += dt; if (settleT >= 0.5) onLanded(); }
+    } else if (phase === 'hold') {
+      holdLeft -= dt;
+      if (holdLeft <= 0) handle(gen.next());
     }
   }
 
   function finishBall() {
-    playing = false;
+    playing = false; phase = 'idle'; pb = null; trav = null; gen = null;
     if (rushView) rushView.done = 2.5;
     view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia };
     curKey = 't1'; hi = -1;
@@ -639,26 +663,30 @@ const Hyozan = (() => {
   function launch() {
     if (playing) return;
     if (!Wallet.spend(bet)) { say('コインが足りません。（ほかのゲームで稼ごう）'); if (auto) { auto = false; renderStatus(); } return; }
-    stats.ins += bet; stats.balls++; ballWin = 0; lastBallPos = null;
+    stats.ins += bet; stats.balls++; ballWin = 0;
     prog('hyoPlay'); xp(1);
     Sfx.drop();
-    const r = HyozanCore.playBall(st, bet);
-    queue = r.steps.slice();
-    playing = true;
+    gen = HyozanCore.flow(st, bet);
+    prevStep = null; playing = true;
     save();
-    startStep(queue.shift());
+    handle(gen.next());
   }
 
   // ページを離れる／タブを切り替えるときは、残りの獲得分を先に受け取る
   function flush() {
     if (!playing) return;
-    const rest = (anim && !anim.applied ? [anim.step] : []).concat(queue);
-    for (const s of rest) {
-      if (s.pay > 0) { Wallet.add(s.pay); stats.won += s.pay; }
-      if (s.kind === 'enter') stats.rushes++;
-      if (s.kind === 'rush' && s.round > stats.best) stats.best = s.round;
+    // 動いている途中のボールは、重みで決めて、最後まで進める（獲得分を、先に受け取る）
+    let r = phase === 'hold' ? gen.next() : gen.next(pb && pb.done ? pb.idx : HyozanCore.pickIndex(askKey));
+    while (!r.done) {
+      const v = r.value;
+      if (v.step) {
+        const s = v.step;
+        if (s.pay > 0) { Wallet.add(s.pay); stats.won += s.pay; }
+        if (s.kind === 'enter') stats.rushes++;
+        if (s.kind === 'rush' && s.round > stats.best) stats.best = s.round;
+        r = gen.next();
+      } else r = gen.next(HyozanCore.pickIndex(v.ask));
     }
-    anim = null; queue = [];
     finishBall();
   }
 
@@ -703,7 +731,7 @@ const Hyozan = (() => {
 
   if (glCv && typeof THREE !== 'undefined' && typeof Hyozan3D !== 'undefined') {
     try {
-      g3 = Hyozan3D.create({ canvas: glCv, W: 340, H: 430, tables: HyozanCore.TABLES, cellStyle, onLost: drop3d });
+      g3 = Hyozan3D.create({ canvas: glCv, W: 340, H: 430, tables: HyozanCore.TABLES, cellStyle, layout: HyozanCore.layout, onLost: drop3d });
       stage.classList.add('gl');
     } catch (err) { drop3d(); }
   } else if (glCv) { glCv.hidden = true; }
