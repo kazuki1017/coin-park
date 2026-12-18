@@ -10,7 +10,7 @@ const Hyozan = (() => {
 
   const KEY = 'coinpark.hyozan';
   const CW = 340, CH = 430, CX = 170, CY = 215, RO = 156, RI = 90, TAU = Math.PI * 2;
-  const BETS = [1, 5, 10, 30];
+  const BETS = [1, 5, 10, 30, 50, 99];
   const cv = $('#hyCv');
   const ctx = setupCanvas(cv, CW, CH);
   const goBtn = $('#hyGo'), autoBtn = $('#hyAuto'), fastBtn = $('#hyFast');
@@ -517,7 +517,7 @@ const Hyozan = (() => {
     const rnd = Math.random;
     trav = {
       kind, t: 0, inner,
-      dur: g3 ? (kind === 'launch' ? 0.8 : inner ? 0.9 : 1.2) : 0.25,
+      dur: g3 ? (kind === 'launch' ? 0.8 : inner ? 0.9 : 1.9) : 0.25,      // スロープ・リフター（エスカレーター）は、一定の速さで、ゆっくり上がる
       phiWorld: kind === 'launch' ? E.launch : kind === 'ramp12' ? E.ramp12 : kind === 'ramp23' ? E.ramp23 : rnd() * TAU,
       v0: inner ? 5 + rnd() * 6 : kind === 'launch' ? 15 + rnd() * 7 : kind === 'ramp12' ? 13 + rnd() * 6 : 11 + rnd() * 5,
       dir: inner ? (rnd() < 0.5 ? 1 : -1) : 1,
