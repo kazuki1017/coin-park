@@ -359,26 +359,31 @@ const Hyozan3D = (() => {
         if (bi === 0) pos = bp;
       });
 
-      // カメラ（プレイヤーの席から、少し見上げる。ドラマチック＝動いている段に寄る／全体／真上）
+      // カメラ（プレイヤーの席側＝正面の外側に、固定。画面酔いしないよう、タワーの周りは回らず、ゆっくり、なめらかに動く）
+      const sm = (x) => x * x * (3 - 2 * x);
       let tp, tl;
       if (a.camMode === 'top') { tp = [0, 70, 0.01]; tl = [0, 6, 0]; }
       else if ((a.camMode === 'drama' || a.camMode === 'follow') && a.playing) {
         const [dist, hgt] = DRAMA[a.curKey] || DRAMA.t1;
-        tp = [0, TIER[a.curKey].y + hgt, dist]; tl = [0, TIER[a.curKey].y + 1.6, 0];
-      } else { tp = [0, 10, 56]; tl = [0, 6.5, 0]; }
-      if (a.focus > 0.01 && pos && (a.camMode === 'drama' || a.camMode === 'follow')) {           // ボールが穴に入るところに、寄る
-        const f = a.focus * a.focus * (3 - 2 * a.focus);
-        let cx = pos.x * 0.5, cz = pos.z + 9.5;
-        if (pos.z > 0.5) {                                              // 手前側の穴：皿の内側から、穴を向く（壁の外から見ると、ブロックと表示板に隠れるため）
-          const d = Math.hypot(pos.x, pos.z) || 1;
-          cx = pos.x - (pos.x / d) * 9; cz = pos.z - (pos.z / d) * 9;
+        const Ty = TIER[a.curKey].y;
+        tp = [0, Ty + hgt, dist]; tl = [0, Ty + 1.6, 0];
+        if (a.focus > 0.01 && pos) {                                    // ボールに寄る：正面から動かさず、ボールの左右・高さに、少しだけ合わせる
+          const f = sm(Math.min(1, a.focus));
+          const near = a.camMode === 'follow' ? 0.78 : 0.7;             // 寄る距離（元の距離との割合）。近づきすぎると、ボールの動きが大きく見えて酔いやすい
+          tp = [tp[0] + (pos.x * 0.15 - tp[0]) * f, tp[1] + (pos.y + 4.2 - tp[1]) * f, tp[2] + (dist * near - tp[2]) * f];
+          tl = [tl[0] + (pos.x * 0.4 - tl[0]) * f, tl[1] + (pos.y + 0.4 - tl[1]) * f, tl[2] + (pos.z * 0.35 - tl[2]) * f];
         }
-        tp = [tp[0] + (cx - tp[0]) * f, tp[1] + (pos.y + 3.2 - tp[1]) * f, tp[2] + (cz - tp[2]) * f];
-        tl = [tl[0] + (pos.x - tl[0]) * f, tl[1] + (pos.y + 0.5 - tl[1]) * f, tl[2] + (pos.z - tl[2]) * f];
-      }
-      const k = 1 - Math.exp(-(a.camMode === 'follow' ? 3.2 : 5) * dt);
-      camPos.lerp(v.set(tp[0], tp[1], tp[2]), k);
-      camLook.lerp(v.set(tl[0], tl[1], tl[2]), k);
+      } else { tp = [0, 10, 56]; tl = [0, 6.5, 0]; }
+      // なめらかに：位置はゆっくり、見る先は少し速く。動く速さにも上限をつける
+      const kPos = 1 - Math.exp(-1.6 * dt), kLook = 1 - Math.exp(-1.5 * dt);
+      v.set(tp[0], tp[1], tp[2]).sub(camPos).multiplyScalar(kPos);
+      const maxStep = 7 * dt;
+      if (v.length() > maxStep) v.setLength(maxStep);
+      camPos.add(v);
+      tmp.set(tl[0], tl[1], tl[2]).sub(camLook).multiplyScalar(kLook);
+      const maxLook = 6 * dt;                                   // 見る先も、動く速さに上限
+      if (tmp.length() > maxLook) tmp.setLength(maxLook);
+      camLook.add(tmp);
       camera.position.copy(camPos);
       camera.lookAt(camLook);
 
