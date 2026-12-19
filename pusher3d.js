@@ -95,7 +95,7 @@ const Pusher3D = (() => {
       return tex(c, rep);
     }
 
-    // 下段の台の床：格子と OUT ポケット
+    // 下段の台の床：格子
     function floorTexture() {
       const k = 2;
       const [c, g] = mkCanvas(W * k, H * k);
@@ -108,15 +108,6 @@ const Pusher3D = (() => {
       g.lineWidth = 1;
       for (let y = 40; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
       for (const x of [W / 3, (2 * W) / 3]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-      for (const [xa, xb] of [[0, 16], [W - 16, W]]) {
-        g.fillStyle = 'rgba(226,74,44,.45)';
-        g.fillRect(xa, GUTTER_Y, xb - xa, H - GUTTER_Y);
-        g.fillStyle = 'rgba(255,226,196,.95)';
-        g.font = '800 11px system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        ['O', 'U', 'T'].forEach((ch, i) => g.fillText(ch, (xa + xb) / 2, GUTTER_Y + 24 + i * 16));
-      }
       return tex(c);
     }
 

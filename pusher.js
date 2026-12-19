@@ -6,7 +6,7 @@
   const SW = 360, T0 = 96, D = 225, SH = T0 + D + TRAY;   // 画面サイズ / 台の奥の位置 / 台の奥行き(画面上)
   const ZD = 26;                                          // デッキの高さ
   const RATIO = D / (0.75 * H);                           // コインの楕円の縦横比
-  const GUTTER_Y = H - 76;           // これより手前の左右は壁なし（OUTポケット）
+  const GUTTER_Y = H;                // 左右は、手前まで壁がある（OUTポケットは、なし。コインは、横から落ちない）
   const FRONT_MIN = 130, FRONT_BASE = 236, PUSH_SPEED = 78; // px/s
   const MAX_COINS = 520;
   let coinCap = MAX_COINS;           // 動作が重い環境では、台に載せるコインの上限を自動で下げる
@@ -1189,21 +1189,6 @@
     for (const x of [W / 3, (2 * W) / 3]) {
       const a = proj(x, 0), b = proj(x, H);
       g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-    }
-
-    // OUT ポケット（左右の前面）
-    for (const [xa, xb] of [[0, 16], [W - 16, W]]) {
-      poly(g, [proj(xa, GUTTER_Y), proj(xb, GUTTER_Y), proj(xb, H), proj(xa, H)]);
-      g.fillStyle = 'rgba(255,70,110,.25)';
-      g.fill();
-      g.fillStyle = 'rgba(255,170,190,.9)';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      ['O', 'U', 'T'].forEach((ch, i) => {
-        const m = proj((xa + xb) / 2, GUTTER_Y + 22 + i * 16);
-        g.font = `800 ${Math.round(9 * m.s)}px system-ui, sans-serif`;
-        g.fillText(ch, m.x, m.y);
-      });
     }
 
     // 側壁（青い板 + マゼンタのレール）
