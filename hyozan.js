@@ -54,7 +54,7 @@ const Hyozan = (() => {
   let timeScale = 1, focus = 0;
   let multi = null;                           // 複数球抽選：3段目に、同時に乗って転がるボール
   let lot = null, pendingStep = null;          // 抽選の演出（×?・トーチ・ダイヤ）／まだ結果に反映していないステップ          // 穴に入る間際の、スローモーションと、ボールへの寄り（0〜1）
-  let meds = [], pops = [], sparks2 = [], flashA = 0, rainAcc = 0, ledShown = -1;      // ドパドパ演出（メダル・擬音・火花・光・数字のカウントアップ）
+  let meds = [], pops = [], sparks2 = [], flashA = 0, rainAcc = 0, spoutT = 0, ledShown = -1;      // ドパドパ演出（メダル・擬音・火花・光・数字のカウントアップ）
   let rushVerdict = null;                                        // 最上階（ラッシュ）で、球が入った直後の「継続／終了」の大きな表示
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
@@ -538,14 +538,15 @@ const Hyozan = (() => {
 
 
   /* ───── ドパドパ演出：メダルが噴き出す・降りそそぐ／擬音／光／数字のカウントアップ ───── */
-  const MED_MAX = 320;
+  const MED_MAX = 720;
   const rr = (a, b) => a + Math.random() * (b - a);
 
-  function fxSpout(n, power = 0.6) {                      // 下の受け皿から、メダルが、ドパドパと噴き出す
+  function fxSpout(n, power = 0.6, quiet = false) {                      // 下の受け皿から、メダルが、ドパドパと噴き出す
     for (let i = 0; i < n && meds.length < MED_MAX; i++) {
       const sp = rr(0.5, 1) * (0.6 + power);
       meds.push({ x: CW / 2 + rr(-26, 26), y: CH - 26, vx: rr(-1, 1) * (70 + 190 * power), vy: -(420 + 560 * sp * power + rr(0, 140)), a: rr(0, TAU), va: rr(-9, 9), ph: rr(0, TAU), vph: rr(6, 14), s: rr(8.5, 11.5), t: 0, rest: false });
     }
+    if (quiet) return;                                       // ラッシュ中の、続けて出る分は、音を鳴らしすぎない
     if (n >= 14) for (let k = 0; k < Math.min(9, Math.floor(n / 8)); k++) setTimeout(() => Sfx.coin(), k * 65);
     else Sfx.coin();
   }
@@ -591,7 +592,8 @@ const Hyozan = (() => {
         else { m.y = floor; m.vy = 0; m.rest = true; }
       }
     }
-    meds = meds.filter((m) => m.t < (m.rest ? 2.2 : 6) && m.y < CH + 40);
+    const restMax = rushView ? 4.5 : 2.2;                    // ラッシュ中は、積もったメダルが、長く残る
+    meds = meds.filter((m) => m.t < (m.rest ? restMax : 6) && m.y < CH + 40);
     for (const p of pops) p.t += dt;
     pops = pops.filter((p) => p.t < p.life);
     for (const p of sparks2) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
@@ -599,8 +601,10 @@ const Hyozan = (() => {
     flashA = Math.max(0, flashA - dt * 1.6);
     // ブリザードラッシュ中は、連荘が増えるほど、ずっとメダルが降る
     if (playing && rushView && !rushView.done) {
-      rainAcc += dt * (5 + Math.min(40, (rushView.round || 0) * 3.5));
+      rainAcc += dt * (24 + Math.min(110, (rushView.round || 0) * 9));          // ラッシュ中は、最初から、たくさん降り、連荘が増えるほど、増える
       const k = Math.floor(rainAcc); if (k > 0) { rainAcc -= k; fxRain(k); }
+      spoutT -= dt;
+      if (spoutT <= 0) { spoutT = 0.32; fxSpout(6 + Math.min(18, rushView.round || 0), 0.55, true); }        // 下からも、ずっと、噴き出す
     }
     // メダル枚数の表示は、増えた分を、ドパドパと数え上げる
     const target = Wallet.get();
@@ -614,11 +618,12 @@ const Hyozan = (() => {
   }
 
   function drawFx() {
+    const restMaxNow = rushView ? 4.5 : 2.2;
     if (flashA > 0.01) { ctx.fillStyle = `rgba(255,248,220,${flashA * 0.55})`; ctx.fillRect(0, 0, CW, CH); }
     for (const m of meds) {                                // メダル（くるくる回りながら）
       const w = Math.max(1.5, m.s * Math.abs(Math.cos(m.ph))), h = m.s;
       ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.a * 0.15);
-      ctx.globalAlpha = m.rest ? Math.max(0, 1 - Math.max(0, m.t - 1.4) / 0.8) : 1;
+      ctx.globalAlpha = m.rest ? Math.max(0, Math.min(1, (restMaxNow - m.t) / 0.8)) : 1;
       ctx.fillStyle = '#a87410'; ctx.beginPath(); ctx.ellipse(0, 1.2, w, h, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#f2c14a'; ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.ellipse(-w * 0.25, -h * 0.3, w * 0.45, h * 0.28, 0, 0, TAU); ctx.fill();
