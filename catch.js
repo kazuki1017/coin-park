@@ -70,7 +70,7 @@
     const isBest = score > best;
     if (isBest) { best = score; store.set('coinpark.catchBest', best); bestEl.textContent = best; }
     titleEl.textContent = 'タイムアップ！';
-    resultEl.textContent = `スコア ${score}` + (isBest && score > 0 ? '　🎉 ベスト更新！' : '') +
+    resultEl.textContent = `スコア ${score}` + (isBest && score > 0 ? '　ベスト更新！' : '') +
       `\n${score} コインを獲得しました`;
     startBtn.textContent = 'もう一回';
     overlay.hidden = false;

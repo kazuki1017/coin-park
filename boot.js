@@ -24,14 +24,14 @@
 
   const vibBtn = $('#vib');
   if (Haptics.supported) {
-    const renderVib = () => { vibBtn.textContent = Haptics.on ? '📳' : '📴'; vibBtn.setAttribute('aria-pressed', String(!Haptics.on)); };
+    const renderVib = () => { vibBtn.textContent = Haptics.on ? '振動 ON' : '振動 OFF'; vibBtn.setAttribute('aria-pressed', String(!Haptics.on)); };
     vibBtn.hidden = false;
     vibBtn.addEventListener('click', () => { Haptics.toggle(); renderVib(); });
     renderVib();
   }
 
   const renderMute = () => {
-    muteBtn.textContent = Sfx.on ? '🔊' : '🔇';
+    muteBtn.textContent = Sfx.on ? '音 ON' : '音 OFF';
     muteBtn.setAttribute('aria-pressed', String(!Sfx.on));
   };
   muteBtn.addEventListener('click', () => { Sfx.toggle(); renderMute(); });

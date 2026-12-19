@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・氷山クルーン・コイントス・コインキャッチが遊べるコインゲームサイト。ミッションやレベルアップも。">
-<link rel="stylesheet" href="style.css?v=20261219k">
+<link rel="stylesheet" href="style.css?v=20261219n">
 </head>
 <body>
 
@@ -17,8 +17,8 @@
     <span class="coin-icon sm"></span>
     <span id="coinCount" class="count">0</span>
     <button id="rescue" class="ghost" hidden>+50 もらう</button>
-    <button id="vib" class="ghost icon" aria-label="振動切り替え" hidden>📳</button>
-    <button id="mute" class="ghost icon" aria-label="サウンド切り替え">🔊</button>
+    <button id="vib" class="ghost icon" aria-label="振動切り替え" hidden>振動 ON</button>
+    <button id="mute" class="ghost icon" aria-label="サウンド切り替え">音 ON</button>
   </div>
   <div class="lvrow" aria-label="レベル">
     <b id="lvNum">Lv 1</b>
@@ -79,7 +79,7 @@
       <canvas id="catchCv"></canvas>
       <div class="overlay" id="catchOverlay">
         <h2 id="catchTitle">コインキャッチ</h2>
-        <p id="catchResult">マウス / 指でカゴを動かそう（← → キーも使えます）<br>🪙 +1　🥈 +3　🏅 +10　💣 −5</p>
+        <p id="catchResult">マウス / 指でカゴを動かそう（← → キーも使えます）<br>コイン +1　銀 +3　金 +10　爆弾 −5</p>
         <button class="primary" id="catchStart">スタート</button>
       </div>
     </div>
@@ -133,7 +133,7 @@
         <span class="pw-ico">🗼</span><span class="pw-name">コイン<br>タワー</span><span class="pw-cost">54</span><span class="pw-bar"><i></i></span>
       </button>
       <button class="power wheel" data-open-wheel title="ラッキーホイール">
-        <span class="pw-ico">🎡</span><span class="pw-name">ホイール</span><span class="pw-cost">🎫 <b class="wheel-tickets">0</b></span>
+        <span class="pw-ico">🎡</span><span class="pw-name">ホイール</span><span class="pw-cost">チケット <b class="wheel-tickets">0</b></span>
       </button>
     </div>
     <p id="pusherMsg" class="msg" aria-live="polite">画面をタップして位置を決め、コインを投入しよう。</p>
@@ -199,8 +199,8 @@
     </div>
     <div class="hy-gauges hy-detail">
       <div>ホールド<b id="hyHeld">○○○</b></div>
-      <div>🟡<b id="hyTy">○○○</b></div>
-      <div>🟢<b id="hyTg">○○○</b></div>
+      <div><i class="hy-dot y"></i><b id="hyTy">○○○</b></div>
+      <div><i class="hy-dot g"></i><b id="hyTg">○○○</b></div>
       <div>◆<b id="hyDia">0</b>/8</div>
     </div>
     <p id="hyMsg" class="msg" aria-live="polite">ベット枚数を決めて、ボールを発射!! 3段目で「ブリザードラッシュ」の穴に入れば、大量メダル獲得のチャンス。10枚以上のベットで、ダイヤチャレンジにも挑戦できます。</p>
@@ -216,8 +216,8 @@
       <ul>
         <li>ボールはクルーン（回る皿）を回って、どれかの穴に入ります。<b>1段目</b>の <b>UP</b> に入ると2段目へ、2段目の <b>UP</b> に入ると3段目へ進みます。</li>
         <li>2段目の <b>×3・×2（ホールド）</b>に入ると配当をもらえて、ボールが残ります（最大3球）。残ったボールは、3段目に進んだとき、あわせて最大4球で抽選します。3段目の抽選を終えたボールは2段目に戻ってきます（<b>再抽選</b>。また UP や ホールドに入れば、お得です）。</li>
-        <li>3段目の <b>❄</b> に入ると<b>ブリザードラッシュ</b>！天井のクルーンを回り続け、<b>×6（終了）</b>に入るまで続きます（継続率 約83%）。10連荘以降は獲得が2倍、100連荘で打ち止めです。</li>
-        <li>1段目の <b>🔥</b> でトーチを獲得。<b>イエロー3つ</b>で次の3段目が3倍以上、<b>グリーン3つ</b>で次のダイヤボーナスが2倍。3段目にホールドなしで進むと、トーチが全点灯します。</li>
+        <li>3段目の<b>ブリザードラッシュ</b>の穴に入ると、天井のクルーンを回り続け、<b>×6（終了）</b>に入るまで続きます（継続率 約83%）。10連荘以降は獲得が2倍、100連荘で打ち止めです。</li>
+        <li>1段目のトーチの穴で、トーチを獲得。<b>イエロー3つ</b>で次の3段目が3倍以上、<b>グリーン3つ</b>で次のダイヤボーナスが2倍。3段目にホールドなしで進むと、トーチが全点灯します。</li>
         <li>10枚以上ベットしたときの <b>◆</b> で、ダイヤチャレンジ。ダイヤが8個たまると、ベットの4倍のボーナスです。</li>
         <li>1段目のUP以外は、はずれ（OUT）です。ダイヤ・トーチ以外は、獲得できません。</li>
         <li><b>正面の窓</b>：穴に落ちるのは、正面の光る窓の中だけです（目の前で、入るかどうかが決まります）。<b>カメラモード</b>：実機ビュー（初期設定。正面に固定。目の前のみぞを、ボールが左右に行き来し、穴に入るところだけ寄る）・ボール追尾（ボールを画面の中央に、ずっと追う）・全体・真上を切り替えられます。<b>倍速</b>で、ボールの動きが速くなります。</li>
@@ -234,7 +234,7 @@
         <small id="questXpText">0 / 40 XP</small>
         <small id="nextUnlock"></small>
       </div>
-      <button class="primary small" data-open-wheel>🎡 ホイール <span class="tk">🎫<b id="ticketCount">0</b></span></button>
+      <button class="primary small" data-open-wheel>ホイール <span class="tk">チケット <b id="ticketCount">0</b></span></button>
     </div>
     <p class="lead">遊ぶと経験値がたまり、レベルが上がるとコインとホイールのチケットがもらえます。</p>
 
@@ -282,7 +282,7 @@
     </div>
     <p id="wheelResult" class="msg" aria-live="polite"></p>
     <div class="row">
-      <button class="primary" id="wheelSpin">回す（🎫 <b id="wheelTickets">0</b>）</button>
+      <button class="primary" id="wheelSpin">回す（チケット <b id="wheelTickets">0</b>）</button>
       <button class="seg" id="wheelClose">閉じる</button>
     </div>
   </div>
@@ -297,7 +297,7 @@
 <script src="main.js?v=20261219l"></script>
 <script src="progress.js?v=20261219l"></script>
 <script src="toss.js?v=20261219l"></script>
-<script src="catch.js?v=20261219l"></script>
+<script src="catch.js?v=20261219n"></script>
 <script src="three.min.js?v=20261219l"></script>
 <script src="pusher3d.js?v=20261219l"></script>
 <script src="pusher.js?v=20261219l"></script>
@@ -307,7 +307,7 @@
 <script src="hyozan-phys.js?v=20261219i"></script>
 <script src="hyozan3d.js?v=20261219k"></script>
 <script src="hyozan.js?v=20261219k"></script>
-<script src="wheel.js?v=20261219l"></script>
-<script src="boot.js?v=20261219l"></script>
+<script src="wheel.js?v=20261219n"></script>
+<script src="boot.js?v=20261219n"></script>
 </body>
 </html>
