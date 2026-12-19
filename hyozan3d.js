@@ -18,12 +18,12 @@ const Hyozan3D = (() => {
     t4: { R: 4.8, y: 13.2, k: 0.42, wall: 2.2, spd: -1.7 },
   };
   const KEYS = ['t1', 't2', 't3', 't4'];
-  // 段ごとの色：1段目＝青、2段目＝むらさき（ホールドのかご付き）、3段目＝みどり、天井＝ピンク。見た目で、どの段か分かる
+  // 段ごとの色（実機は、どの段も、氷の青白。派手な色分けはしない）
   const THEME = {
-    t1: { floor: 0xcfeaff, emis: 0x0a2a55, rim: 0x9ff4ff, led: [0.25, 0.9, 1.0], wall: 0xbfeaff, inner: 0xdff3ff },
-    t2: { floor: 0xe2cfff, emis: 0x2c0a66, rim: 0xd2a0ff, led: [0.78, 0.35, 1.0], wall: 0xd9bfff, inner: 0xe8dcff },
-    t3: { floor: 0xc9ffe6, emis: 0x0a5a3c, rim: 0x8fffc4, led: [0.3, 1.0, 0.6], wall: 0xbfffe0, inner: 0xdcfff0 },
-    t4: { floor: 0xffd3ec, emis: 0x66103e, rim: 0xff9ad8, led: [1.0, 0.4, 0.8], wall: 0xffc4e6, inner: 0xffe3f3 },
+    t1: { floor: 0xcfeaff, emis: 0x0a2a55, rim: 0xa8e8f6, led: [0.3, 0.8, 1.0], wall: 0xbfeaff, inner: 0xdff3ff },
+    t2: { floor: 0xcfeaff, emis: 0x0a2a55, rim: 0xa8e8f6, led: [0.3, 0.8, 1.0], wall: 0xbfeaff, inner: 0xdff3ff },
+    t3: { floor: 0xcfeaff, emis: 0x0a2a55, rim: 0xa8e8f6, led: [0.3, 0.8, 1.0], wall: 0xbfeaff, inner: 0xdff3ff },
+    t4: { floor: 0xcfeaff, emis: 0x0a2a55, rim: 0xa8e8f6, led: [0.3, 0.8, 1.0], wall: 0xbfeaff, inner: 0xdff3ff },
   };
   const BALL_R = 0.45, TOP = 0.35, WALL_H = 1.5;
   // ドラマチック／追尾：手前側の窓に、カメラを向ける [距離, 高さ（その段から）, 見る先の手前寄り（中心からの前方向の距離）]
@@ -212,7 +212,7 @@ const Hyozan3D = (() => {
         let sd = 7;
         const fg = new THREE.Group(); fg.position.y = T.y; scene.add(fg);        // 皿といっしょには回らない（正面の窓をふさがない）
         const rnd2 = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-        const shardMat = new THREE.MeshStandardMaterial({ color: 0xe8dcff, roughness: 0.25, metalness: 0.2, emissive: 0x2c0a66, transparent: true, opacity: 0.92 });
+        const shardMat = new THREE.MeshStandardMaterial({ color: 0xdff3ff, roughness: 0.3, metalness: 0.1, emissive: 0x0a2a55, transparent: true, opacity: 0.85 });
         for (let q = 0; q < 26; q++) {
           const a0 = (q / 26) * TAU + rnd2() * 0.15, rr = T.R * (1.0 + rnd2() * 0.1), hh = 0.8 + rnd2() * 2.2;
           if (Math.abs(((a0 - Math.PI / 2 + Math.PI) % TAU + TAU) % TAU - Math.PI) < 0.8) continue;     // 正面の窓の前は、あける（ボールが見える）
@@ -382,7 +382,7 @@ const Hyozan3D = (() => {
           const wd = Math.abs((((p.am + rotK - HyozanPhys.WIN.c + Math.PI) % TAU) + TAU) % TAU - Math.PI);
           const inW = wd < HyozanPhys.WIN.half + 0.12;
           const op = inW ? 1 : (p.lvl ? 0.75 : 0.28);                              // 正面の窓の外の表示板は、暗く（効果のいい穴は、見える）
-          if (p.beam) p.beam.material.opacity = (p.lvl >= 3 ? 0.55 : p.lvl === 2 ? 0.36 : 0.24) * (0.65 + 0.35 * Math.sin(a.now / 200 + i)) * (inW ? 1 : 0.6);
+          if (p.beam) p.beam.material.opacity = (p.lvl >= 3 ? 0.34 : p.lvl === 2 ? 0.2 : 0.12) * (0.75 + 0.25 * Math.sin(a.now / 260 + i)) * (inW ? 1 : 0.6);
           p.sp.material.opacity += (op - p.sp.material.opacity) * 0.2;
           const on = k === a.curKey && i === a.hi;
           const f = on ? 0.5 + 0.4 * Math.sin(a.now / 90) : 0;

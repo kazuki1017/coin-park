@@ -361,12 +361,12 @@ canvas[hidden] { display: none; }
 /* ───── 氷山クルーン：実機の画面に寄せたデザイン（メダル/BETのLED・トーチ・ダイヤ・吹き出し・黄色い発射ボタン） ───── */
 .hy-app { max-width: 372px; margin: 0 auto 8px; padding: 8px; border-radius: 16px; background: linear-gradient(180deg, #0b2a52, #071a36); box-shadow: 0 6px 20px rgba(0,0,0,.5), inset 0 0 0 2px #1d6fb8; }
 .hy-hud { display: flex; align-items: stretch; gap: 6px; margin-bottom: 6px; }
-.hy-panel { background: #0e1f12; border: 3px solid #2f6f4a; border-radius: 8px; padding: 2px 8px 3px; text-align: center; min-width: 0; }
-.hy-panel.green { border-color: #35b36b; background: #0c2416; flex: 1.5; }
-.hy-panel span { display: block; font-size: .62rem; font-weight: 800; color: #aef0c6; }
-.hy-panel b { display: block; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 1.35rem; font-weight: 800; letter-spacing: .06em; color: #ff3b3b; text-shadow: 0 0 8px rgba(255,59,59,.85); font-variant-numeric: tabular-nums; }
-.hy-panel:nth-child(2) { flex: 1; border-color: #7fb3d9; background: #1a1017; }
-.hy-panel:nth-child(2) span { color: #ffc9d2; }
+.hy-panel { background: #0a1a2e; border: 2px solid #4b7aa8; border-radius: 6px; padding: 2px 8px 3px; text-align: center; min-width: 0; }
+.hy-panel.green { border-color: #4b7aa8; background: #0a1a2e; flex: 1.5; }
+.hy-panel span { display: block; font-size: .62rem; font-weight: 700; color: #9fc3e6; }
+.hy-panel b { display: block; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 1.35rem; font-weight: 800; letter-spacing: .06em; color: #ff4a3d; text-shadow: 0 0 4px rgba(255,74,61,.5); font-variant-numeric: tabular-nums; }
+.hy-panel:nth-child(2) { flex: 1; border-color: #4b7aa8; background: #0a1a2e; }
+.hy-panel:nth-child(2) span { color: #9fc3e6; }
 .hy-marks { flex: 1.6; display: grid; gap: 5px; align-content: center; }
 .hy-torches, .hy-dias { display: flex; justify-content: space-between; gap: 3px; }
 .hy-torches i { width: 15px; height: 22px; background: #5b6677; clip-path: polygon(50% 0, 100% 45%, 80% 100%, 20% 100%, 0 45%); opacity: .75; }
@@ -374,18 +374,18 @@ canvas[hidden] { display: none; }
 .hy-torches i.g.on { background: #3ddc5a; opacity: 1; filter: drop-shadow(0 0 4px #3ddc5a); }
 .hy-torches i.ready { animation: hyPulse .8s ease-in-out infinite alternate; }
 .hy-dias i { flex: 1; height: 14px; background: #4a3550; clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
-.hy-dias i.on { background: linear-gradient(#ff9ad8, #e0359f); filter: drop-shadow(0 0 3px #ff5cc8); }
+.hy-dias i.on { background: #6ed0ff; }
 @keyframes hyPulse { from { transform: scale(1); } to { transform: scale(1.18); } }
 .hy-stage { position: relative; border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36; background: #04122c; }
 #hyCv { display: block; width: 100%; background: #04122c; }
-.hy-fast { position: absolute; top: 8px; right: 8px; padding: 3px 10px; border-radius: 12px; border: 2px solid #ff5cc8; background: rgba(20,6,40,.7); color: #ff9ae0; font-weight: 800; font-size: .78rem; }
-.hy-fast.active, .hy-fast[aria-pressed="true"] { background: #ff5cc8; color: #2a0030; }
+.hy-fast { position: absolute; top: 8px; right: 8px; padding: 3px 10px; border-radius: 6px; border: 1px solid #7fb3d9; background: rgba(6,20,40,.75); color: #cfe6ff; font-weight: 700; font-size: .78rem; }
+.hy-fast.active, .hy-fast[aria-pressed="true"] { background: #2d6fb8; color: #fff; }
 .hy-ctrl { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
 .hy-side { display: grid; gap: 6px; flex: 1; }
 .hy-cam, .hy-bet { text-align: left; border-radius: 8px; padding: 5px 10px; font-weight: 800; font-size: .72rem; line-height: 1.25; color: #fff; }
-.hy-cam { background: #2a0d3a; border: 2px solid #ff5cc8; }
-.hy-cam b, .hy-bet b { display: block; font-size: .95rem; color: #ffd45e; }
-.hy-bet { background: #0f5a36; border: 2px solid #35d07a; }
+.hy-cam { background: #0a1a2e; border: 1px solid #4b7aa8; }
+.hy-cam b, .hy-bet b { display: block; font-size: .95rem; color: #e8f2ff; }
+.hy-bet { background: #0a1a2e; border: 1px solid #4b7aa8; }
 .hy-launch { width: 96px; height: 96px; border-radius: 50%; border: 4px solid #fff3b0; background: radial-gradient(circle at 35% 30%, #fff6a8, #ffc800 55%, #e08a00); box-shadow: 0 6px 0 #b35f00, 0 8px 18px rgba(0,0,0,.5), inset 0 -6px 10px rgba(255,140,0,.5); display: grid; place-items: center; transition: transform .08s; }
 .hy-launch span { display: block; transform: rotate(-14deg); font-weight: 900; font-size: 1.05rem; line-height: 1.1; color: #fff; -webkit-text-stroke: 3px #c24a00; paint-order: stroke fill; text-shadow: 0 2px 0 #c24a00; }
 .hy-launch:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #b35f00, 0 4px 10px rgba(0,0,0,.5); }
@@ -400,7 +400,7 @@ canvas[hidden] { display: none; }
 .hy-stage.gl #hyCv { position: relative; background: transparent; }
 .hy-stage .hy-fast { z-index: 2; }
 .hy-stage.tense { animation: hyTense .5s ease-in-out infinite alternate; }
-@keyframes hyTense { from { box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36, inset 0 0 30px 4px rgba(255,216,77,0); } to { box-shadow: inset 0 0 0 2px #ffd84d, 0 0 0 2px #0a1c36, inset 0 0 46px 10px rgba(255,216,77,.55); } }
+@keyframes hyTense { from { box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36, inset 0 0 30px 4px rgba(255,216,77,0); } to { box-shadow: inset 0 0 0 2px #ffd84d, 0 0 0 2px #0a1c36, inset 0 0 30px 4px rgba(255,216,77,.35); } }
 
 /* ───── 筐体のガラス越しに見ているような、映り込みとふちの暗さ ───── */
 .canvas-box:has(#pusherGl:not([hidden]))::after {

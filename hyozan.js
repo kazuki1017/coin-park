@@ -714,12 +714,12 @@ const Hyozan = (() => {
         if (s.wheel === 't2') view.held = 0;
         break;
       case 'torch':
-        if (!s.hit) { Sfx.lose(); line = '🔥 トーチチャンス… ハズレ（ペンギンが点灯しなかった）'; head = 'ハズレ'; break; }
+        if (!s.hit) { Sfx.lose(); line = 'トーチチャンス… ハズレ（ペンギンが点灯しなかった）'; head = 'ハズレ'; break; }
         Sfx.power();
         view.ty = s.ty; view.tg = s.tg;
         torchShow = { t: 1.8, color: s.color, got: s.got };
         if (s.got) big('BONUS!', s.color === 'y' ? '3段目 3倍以上 確定!' : 'ダイヤボーナス ×2倍!');
-        line = `🔥 トーチチャンス！ ${s.color === 'y' ? 'イエロー' : 'グリーン'}トーチ獲得` + (s.got ? (s.color === 'y' ? '　→ イエロートーチボーナス！ 次の3段目は3倍以上' : '　→ グリーントーチボーナス！ 次のダイヤボーナスが2倍') : '');
+        line = `トーチチャンス！ ${s.color === 'y' ? 'イエロー' : 'グリーン'}トーチ獲得` + (s.got ? (s.color === 'y' ? '　→ イエロートーチボーナス！ 次の3段目は3倍以上' : '　→ グリーントーチボーナス！ 次のダイヤボーナスが2倍') : '');
         break;
       case 'out':
         Sfx.lose();
@@ -728,7 +728,7 @@ const Hyozan = (() => {
         break;
       case 'dia':
         view.dia = s.dia;
-        line = `◆ ダイヤチャレンジ！ +${s.k}個（${s.full ? '8個そろった！' : `${s.dia}/8`}）` + (s.full ? `　ボーナス +${s.bonus}` : '');
+        line = `ダイヤチャレンジ！ +${s.k}個（${s.full ? '8個そろった！' : `${s.dia}/8`}）` + (s.full ? `　ボーナス +${s.bonus}` : '');
         if (s.full) { Sfx.jackpot(); big('DIAMOND!', `+${s.bonus} コイン`); } else Sfx.tick();
         break;
       case 'hold':
@@ -738,7 +738,7 @@ const Hyozan = (() => {
         break;
       case 'enter':
         Sfx.jackpot(); buzzSafe([60, 40, 100]);
-        line = '❄ ブリザードラッシュ 突入！！';
+        line = 'ブリザードラッシュ 突入！！';
         big('BLIZZARD RUSH!!', '天井へ');
         stats.rushes++; prog('blizzard'); xp(20);
         rushTotal = 0;
