@@ -67,7 +67,7 @@
   let imp = [], pushN = 0, pushSpd = 0, rumble = 0, kick = 0, landN = 0;
   let coins = [], incoming = [], popups = [], particles = [];
   let dropX = W / 2;
-  let auto = false, autoT = 0;
+  let auto = false, autoT = 0, autoK = 0;
   let feverT = 0, feverSpawn = 0, feverNote = 0, shake = 0, flash = 0, saveT = 0, pwT = 0;
   let pots = { ...POT_START };
   let stats = { ins: 0, won: 0, jp: 0 };
@@ -79,6 +79,7 @@
   const dbg = { slot: 0, entries: 0, outs: 0, fever: 0, combo: 0, climbs: 0, jpcStart: 0, jpcWin: 0, jpcPaid: 0 };
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const AUTO_GAP = 0.36;                    // オートで、コインを入れる間隔（秒）
   const INTIME = 0.5;                       // 投入されたコインが、シュートを転がって台に落ちるまで（秒）
   const sAt = (y) => 0.6 + 0.3 * (y / H);                 // 横方向の拡大率（奥0.6 → 手前0.9）
   const syAt = (y) => { const t = y / H; return T0 + D * (0.6 * t + 0.15 * t * t) / 0.75; };
@@ -1066,11 +1067,17 @@
     pwT += dt;
     if (pwT > 0.25) { pwT = 0; renderPowers(); }
 
+    // オート：板が出ているあいだだけ、1枚ずつ（約0.36秒おき＝1回の前進で4枚）。場所は、台の幅いっぱいに、まんべんなくずらす
     if (auto) {
-      autoT -= dt;
-      if (autoT <= 0) {
-        autoT = 0.7;
-        if (Wallet.get() < 1) setAuto(false); else drop();
+      autoT = Math.max(0, autoT - dt);
+      if (autoT <= 0 && dir === 1) {
+        autoT = AUTO_GAP;
+        if (Wallet.get() < 1) setAuto(false);
+        else {
+          autoK++;
+          dropX = R + ((autoK * 0.6180339887) % 1) * (W - R * 2);      // 黄金比の刻み：続けて出るコインが、必ず離れた場所になる
+          drop();
+        }
       }
     }
 
@@ -1513,6 +1520,7 @@
   function setAuto(on) {
     auto = on;
     autoT = 0;
+    autoK = Math.floor(Math.random() * 100);
     autoBtn.setAttribute('aria-pressed', String(on));
   }
 
