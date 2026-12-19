@@ -79,7 +79,9 @@
   const dbg = { slot: 0, entries: 0, outs: 0, fever: 0, combo: 0, climbs: 0, jpcStart: 0, jpcWin: 0, jpcPaid: 0 };
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const AUTO_GAP = 0.36;                    // オートで、コインを入れる間隔（秒）
+  const AUTO_GAP = 0.2;                     // オートで、コインを入れる間隔（秒）
+  const HOLD_GAP = 140;                     // 押しっぱなしで、コインを入れる間隔（ミリ秒）
+  const COIN_GAIN = 2;                      // 獲得コインの倍率（集めるのに、時間がかからないように）
   const INTIME = 0.5;                       // 投入されたコインが、シュートを転がって台に落ちるまで（秒）
   const sAt = (y) => 0.6 + 0.3 * (y / H);                 // 横方向の拡大率（奥0.6 → 手前0.9）
   const syAt = (y) => { const t = y / H; return T0 + D * (0.6 * t + 0.15 * t * t) / 0.75; };
@@ -908,7 +910,7 @@
     const inJp = c.x >= jpX0() && c.x <= jpX1();
     c.fall = 0.001;
     c.kind = inJp ? 'jp' : 'pay';
-    const val = feverT > 0 ? c.v * 2 : c.v;      // FEVER 中は獲得コイン2倍
+    const val = (feverT > 0 ? c.v * 2 : c.v) * COIN_GAIN;      // FEVER 中は、さらに2倍
     Wallet.add(val);
     stats.won += val;
     popups.push({ x: c.x, y: H + 22, text: `+${val}`, t: 0, color: feverT > 0 ? '#ff9ad8' : '#f5c242' });
@@ -1530,7 +1532,12 @@
     if (view3d) { const r = cv.getBoundingClientRect(); view3d.setPointer(((e.clientX - r.left) / r.width) * 2 - 1); }
   });
   cv.addEventListener('pointerleave', () => { if (view3d) view3d.setPointer(0); });
-  cv.addEventListener('pointerdown', (e) => { dropX = pointerToX(e); drop(); });
+  cv.addEventListener('pointerdown', (e) => {
+    dropX = pointerToX(e); drop();
+    stopHold();
+    holdTimer = setInterval(() => { if (!document.hidden) drop(); }, HOLD_GAP);        // 押しっぱなしで、連続投入
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => cv.addEventListener(ev, stopHold));
 
   dropBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();

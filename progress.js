@@ -4,21 +4,21 @@
 const Progress = (() => {
   const KEY = 'coinpark.progress';
   const MISSIONS_PER_DAY = 3;
-  const LEVEL_UP_COINS = 20;
+  const LEVEL_UP_COINS = 40;
   const UNLOCKS = { 2: 'ロングストローク', 3: 'コインシャワー', 4: 'コインタワー', 5: 'ラッキータイム' };
 
   // mode: sum = 累計 / max = 最大値
   const POOL = [
-    { id: 'drop50', ev: 'drop', mode: 'sum', target: 50, reward: 20, text: 'コインを50枚投入する' },
-    { id: 'won80', ev: 'won', mode: 'sum', target: 80, reward: 25, text: 'コインを80枚獲得する' },
-    { id: 'jp4', ev: 'jpEntry', mode: 'sum', target: 4, reward: 30, text: 'JACKPOTポケットに4回入れる' },
-    { id: 'fever1', ev: 'fever', mode: 'sum', target: 1, reward: 40, text: 'FEVERを1回発動する' },
-    { id: 'big2', ev: 'bigCoin', mode: 'sum', target: 2, reward: 30, text: '赤い大コインを2枚落とす' },
-    { id: 'combo6', ev: 'combo', mode: 'max', target: 6, reward: 30, text: '6コンボを達成する' },
-    { id: 'toss5', ev: 'tossWin', mode: 'sum', target: 5, reward: 25, text: 'コイントスで5回勝つ' },
-    { id: 'catch60', ev: 'catchPts', mode: 'sum', target: 60, reward: 30, text: 'コインキャッチで合計60点を稼ぐ' },
-    { id: 'blizzard1', ev: 'blizzard', mode: 'sum', target: 1, reward: 40, text: '氷山クルーンでブリザードラッシュに突入する' },
-    { id: 'hyo15', ev: 'hyoPlay', mode: 'sum', target: 15, reward: 25, text: '氷山クルーンでボールを15球遊ぶ' },
+    { id: 'drop50', ev: 'drop', mode: 'sum', target: 50, reward: 40, text: 'コインを50枚投入する' },
+    { id: 'won80', ev: 'won', mode: 'sum', target: 80, reward: 50, text: 'コインを80枚獲得する' },
+    { id: 'jp4', ev: 'jpEntry', mode: 'sum', target: 4, reward: 60, text: 'JACKPOTポケットに4回入れる' },
+    { id: 'fever1', ev: 'fever', mode: 'sum', target: 1, reward: 80, text: 'FEVERを1回発動する' },
+    { id: 'big2', ev: 'bigCoin', mode: 'sum', target: 2, reward: 60, text: '赤い大コインを2枚落とす' },
+    { id: 'combo6', ev: 'combo', mode: 'max', target: 6, reward: 60, text: '6コンボを達成する' },
+    { id: 'toss5', ev: 'tossWin', mode: 'sum', target: 5, reward: 50, text: 'コイントスで5回勝つ' },
+    { id: 'catch60', ev: 'catchPts', mode: 'sum', target: 60, reward: 60, text: 'コインキャッチで合計60点を稼ぐ' },
+    { id: 'blizzard1', ev: 'blizzard', mode: 'sum', target: 1, reward: 80, text: '氷山クルーンでブリザードラッシュに突入する' },
+    { id: 'hyo15', ev: 'hyoPlay', mode: 'sum', target: 15, reward: 50, text: '氷山クルーンでボールを15球遊ぶ' },
   ];
 
   const ACH = [
@@ -34,7 +34,7 @@ const Progress = (() => {
     { id: 'rush10', icon: '🧊', text: '10連荘', desc: 'ブリザードラッシュで10連荘', test: (s) => s.rec.rush >= 10 },
     { id: 'lv10', icon: '🏅', text: 'レベル10', desc: 'レベル10に到達', test: (s) => s.level >= 10 },
   ];
-  const ACH_REWARD = 30;
+  const ACH_REWARD = 50;
 
   const TOTAL_KEYS = ['drop', 'won', 'fever', 'jpEntry', 'jackpot', 'bigCoin', 'tossWin', 'catchPlay', 'catchPts', 'blizzard', 'hyoPlay'];
   const REC_KEYS = ['combo', 'streak', 'catch', 'payout', 'rush'];
@@ -125,7 +125,7 @@ const Progress = (() => {
       s.tickets++;
       Wallet.add(LEVEL_UP_COINS);
       const unlock = UNLOCKS[s.level];
-      Toast.show(`🎉 レベル${s.level}！ +${LEVEL_UP_COINS}コイン＆ホイールチケット` + (unlock ? `　「${unlock}」解放！` : ''), 4200);
+      Toast.show(`レベル${s.level}！ +${LEVEL_UP_COINS}コイン＆ホイールチケット` + (unlock ? `　「${unlock}」解放！` : ''), 4200);
     }
     if (up) { Sfx.levelUp(); Haptics.buzz([30, 40, 30]); checkAch(); }
     touch();
@@ -136,7 +136,7 @@ const Progress = (() => {
       if (s.ach[a.id] || !a.test(s)) continue;
       s.ach[a.id] = true;
       Wallet.add(ACH_REWARD);
-      Toast.show(`🏆 実績解除「${a.text}」 +${ACH_REWARD}コイン`, 4200);
+      Toast.show(`実績解除「${a.text}」 +${ACH_REWARD}コイン`, 4200);
       Sfx.win();
     }
   }
@@ -152,7 +152,7 @@ const Progress = (() => {
       const st = s.missions[m.id];
       const before = st.p;
       st.p = m.mode === 'max' ? Math.max(st.p, n) : st.p + n;
-      if (before < m.target && st.p >= m.target) { Toast.show(`✅ ミッション達成「${m.text}」`); Sfx.levelUp(); }
+      if (before < m.target && st.p >= m.target) { Toast.show(`ミッション達成「${m.text}」`); Sfx.levelUp(); claim(m.id); }      // 達成したら、自動で受け取る
     }
     checkAch();
     touch();
@@ -166,7 +166,7 @@ const Progress = (() => {
     Wallet.add(m.reward);
     Sfx.win();
     Haptics.buzz(30);
-    Toast.show(`🎁 ミッション報酬 +${m.reward}コイン`);
+    Toast.show(`ミッション報酬 +${m.reward}コイン`);
     addXp(10);
     touch();
   }
@@ -246,6 +246,7 @@ const Progress = (() => {
   }
 
   ensureDay();
+  for (const m of todays()) { const st = s.missions[m.id]; if (st && !st.claimed && st.p >= m.target) claim(m.id); }      // 達成ずみで、まだ受け取っていないものは、自動で受け取る
   registerGame('quest', { show: render, hide() {} });
   Wallet.onChange(() => { checkAch(); });
   window.addEventListener('pagehide', persist);
