@@ -30,6 +30,7 @@ const Hyozan3D = (() => {
   const DRAMA = { t1: [37, 8.5, 8], t2: [27.5, 4.6, 6], t3: [20.5, 3.9, 4.2], t4: [14.5, 3.4, 3] };
   // 効果のいい穴（目立たせる）：3＝ブリザードラッシュ、2＝UP・天井の×4、1＝ホールド・3段目の×3・天井の×6
   const goodLevel = (key, c) => {
+    if (key === 't4') return c.t === 'END' ? 2 : 1;                   // 天井：終了＝赤い柱（強め）、継続＝青緑の柱
     if (c.t === 'RUSH') return 3;
     if (c.t === 'UP' && (key === 't1' || key === 't2')) return 2;
     if (key === 't4' && c.t === 'C' && c.m >= 4) return 2;
@@ -41,23 +42,31 @@ const Hyozan3D = (() => {
     if (c.t === 'UP') return key === 't1' ? 0xdfe9f7 : 0xff7ac8;
     if (c.t === 'H') return 0x4fd8ff;
     if (c.t === 'RUSH') return 0xe8fbff;
+    if (key === 't4') return c.t === 'END' ? 0xe24a2c : 0x2fd6b0;
     return lvl >= 1 ? 0xffd040 : null;
   };
   const BELT_SPEED = 0.55;                               // エスカレーターの動く速さ（1秒あたりの割合）
 
   const texCache = new Map();
-  function plateTex(text, accent) {
-    const key = `${text}|${accent}`;
+  function plateTex(text, accent, tag) {
+    const key = `${text}|${accent}|${tag || ''}`;
     if (texCache.has(key)) return texCache.get(key);
     const c = document.createElement('canvas');
     c.width = 192; c.height = 112;
     const x = c.getContext('2d');
     x.beginPath(); x.roundRect(8, 8, 176, 96, 18);
-    x.fillStyle = 'rgba(244,252,255,.95)'; x.fill();
+    x.fillStyle = tag === '終了' ? 'rgba(120,20,32,.97)' : 'rgba(244,252,255,.95)'; x.fill();
     x.lineWidth = 10; x.strokeStyle = accent; x.stroke();
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.font = `900 ${text.length > 2 ? 46 : 60}px system-ui, sans-serif`;
-    x.fillStyle = '#12306a'; x.fillText(text, 96, 60);
+    if (tag) {                                                    // 天井：上に小さく「継続／終了」、下に、倍率
+      x.font = '900 30px system-ui, sans-serif';
+      x.fillStyle = tag === '終了' ? '#ffd0d6' : '#0a7a66'; x.fillText(tag, 96, 36);
+      x.font = `900 ${text.length > 2 ? 40 : 50}px system-ui, sans-serif`;
+      x.fillStyle = tag === '終了' ? '#ffffff' : '#12306a'; x.fillText(text, 96, 76);
+    } else {
+      x.font = `900 ${text.length > 2 ? 46 : 60}px system-ui, sans-serif`;
+      x.fillStyle = '#12306a'; x.fillText(text, 96, 60);
+    }
     const t = new THREE.CanvasTexture(c);
     texCache.set(key, t);
     return t;
@@ -167,7 +176,7 @@ const Hyozan3D = (() => {
         const lvl = goodLevel(key, c);
         const hc = holeColor(key, c, lvl, fill);
         const accent = hc !== null ? '#' + new THREE.Color(hc).getHexString() : '#' + new THREE.Color(fill).getHexString();
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: plateTex(c.label, accent), transparent: true, depthWrite: false }));
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: plateTex(c.label, accent, key === 't4' ? (c.t === 'END' ? '終了' : '継続') : null), transparent: true, depthWrite: false }));
         const ps = Math.max(1.0, Math.min(2.3, ow * 1.15)) * (lvl >= 3 ? 1.35 : lvl === 2 ? 1.12 : 1);
         sp.scale.set(ps, ps * 0.58, 1);
         sp.position.set((Ri + 0.15) * Math.cos(am), TOP + WALL_H + 0.7, (Ri + 0.15) * Math.sin(am));

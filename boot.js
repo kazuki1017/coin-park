@@ -22,6 +22,11 @@
   tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.game)));
   window.App = { select };
 
+  $('#addCoins').addEventListener('click', () => {                   // 自分で遊ぶためのコインを、すぐ増やせる（仮想コイン）
+    Wallet.add(10000); Sfx.win();
+    Toast.show('コインを10,000枚 増やしました');
+  });
+
   const vibBtn = $('#vib');
   if (Haptics.supported) {
     const renderVib = () => { vibBtn.textContent = Haptics.on ? '振動 ON' : '振動 OFF'; vibBtn.setAttribute('aria-pressed', String(!Haptics.on)); };

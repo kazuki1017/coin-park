@@ -335,20 +335,35 @@ const Hyozan = (() => {
     g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8fe8ff');
     ctx.fillStyle = g; ctx.fillText(text, CW / 2, 60);
     ctx.restore();
-    if (rushVerdict) {                                    // 継続／終了：入った直後に、画面の中ほどに、大きく
-      const v = rushVerdict, k = Math.min(1, v.t / 0.22), pop = 1 + 0.35 * (1 - k) * (1 - k), fade = Math.min(1, (v.life - v.t) / 0.4);
-      const col = v.cont ? ['#59ffa0', '#0b6b3a', '#1fbf6a'] : ['#ff7a8a', '#7a0f26', '#e0314f'];
-      const cy = CH * 0.42, bw = Math.min(CW - 40, 300), bh = 92;
-      ctx.save(); ctx.globalAlpha = fade; ctx.translate(CW / 2, cy); ctx.scale(pop, pop);
-      ctx.fillStyle = 'rgba(2,12,36,.82)'; ctx.strokeStyle = col[0]; ctx.lineWidth = 3;
-      ctx.shadowColor = col[0]; ctx.shadowBlur = 22 + 10 * Math.sin(v.t * 12);
-      ctx.beginPath(); ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 16); ctx.fill(); ctx.stroke();
-      ctx.shadowBlur = 0; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = '900 40px system-ui, sans-serif'; ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = col[1];
-      const big1 = v.cont ? '継続！' : 'ラッシュ終了';
-      ctx.strokeText(big1, 0, -16); ctx.fillStyle = col[0]; ctx.fillText(big1, 0, -16);
-      ctx.font = '800 15px system-ui, sans-serif'; ctx.fillStyle = '#e8f6ff';
-      ctx.fillText(v.cont ? `${v.round}連荘 ×${v.m}　+${v.pay}　→ 次の球へ` : `${v.round}連荘で終了　合計 +${v.total}`, 0, 24);
+    if (rushVerdict) {                                    // 継続／終了：入った直後に、画面を横切る帯で、はっきり分ける
+      const v = rushVerdict, k = Math.min(1, v.t / 0.18), fade = Math.min(1, (v.life - v.t) / 0.35);
+      const cont = v.cont, bh = 120, cy = CH * 0.42, h = bh * (0.4 + 0.6 * k);
+      const base = cont ? ['#0f9d86', '#0a6a5a', '#b9fff0'] : ['#a3182c', '#5c0c18', '#ffd0d6'];
+      ctx.save(); ctx.globalAlpha = fade;
+      ctx.fillStyle = base[0]; ctx.fillRect(0, cy - h / 2, CW, h);
+      ctx.fillStyle = base[1];                                              // 帯の上下の線と、斜めのしま（継続＝右へ流れる、終了＝止まる）
+      ctx.fillRect(0, cy - h / 2, CW, 4); ctx.fillRect(0, cy + h / 2 - 4, CW, 4);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, cy - h / 2 + 4, CW, h - 8); ctx.clip();
+      ctx.globalAlpha = fade * 0.18; ctx.fillStyle = '#ffffff';
+      const off = cont ? (v.t * 90) % 36 : 0;
+      for (let x = -40 + off; x < CW + 40; x += 36) { ctx.beginPath(); ctx.moveTo(x, cy + h / 2); ctx.lineTo(x + 14, cy + h / 2); ctx.lineTo(x + 14 + 30, cy - h / 2); ctx.lineTo(x + 30, cy - h / 2); ctx.fill(); }
+      ctx.restore();
+      ctx.globalAlpha = fade; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '800 13px system-ui, sans-serif'; ctx.fillStyle = base[2];
+      ctx.fillText(cont ? `${v.round} 連荘目　ONE MORE` : `${v.round} 連荘で　OUT`, CW / 2, cy - 38);
+      ctx.font = '900 54px system-ui, sans-serif'; ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = base[1];
+      const word = cont ? '継続!!' : '終了';
+      ctx.strokeText(word, CW / 2, cy + 2); ctx.fillStyle = '#ffffff'; ctx.fillText(word, CW / 2, cy + 2);
+      ctx.font = '800 15px system-ui, sans-serif'; ctx.fillStyle = base[2];
+      ctx.fillText(cont ? `×${v.m}　+${v.pay}　→ 次の球へ` : `合計 +${v.total} コイン`, CW / 2, cy + 40);
+      ctx.restore();
+    }
+    if (rushView && playing && !rushVerdict) {            // 入る前に分かるように：穴の色の見かた（青緑＝継続、赤＝終了）
+      ctx.save(); ctx.textBaseline = 'middle'; ctx.font = '800 12px system-ui, sans-serif';
+      const lx = CW / 2 - 92, ly = 90;
+      ctx.fillStyle = 'rgba(2,12,30,.7)'; ctx.fillRect(lx - 8, ly - 11, 200, 22);
+      ctx.fillStyle = '#2fd6b0'; ctx.fillRect(lx, ly - 5, 10, 10); ctx.fillStyle = '#e8f6ff'; ctx.textAlign = 'left'; ctx.fillText('継続（セーフ）', lx + 15, ly);
+      ctx.fillStyle = '#e24a2c'; ctx.fillRect(lx + 106, ly - 5, 10, 10); ctx.fillStyle = '#e8f6ff'; ctx.fillText('終了（OUT）', lx + 121, ly);
       ctx.restore();
     }
     for (const p of sparks) {
@@ -751,7 +766,8 @@ const Hyozan = (() => {
       case 'rush':
         rushTotal += s.pay;
         head = `${s.round}連荘`;
-        Sfx[s.end ? 'jackpot' : 'win']();
+        if (s.end) { Sfx.lose(); buzzSafe([120, 60, 200]); } else { Sfx.levelUp(); buzzSafe(25); }
+        flashStage(s.end ? 'rend' : 'rcont');
         line = `${s.round}連荘！ ×${s.m}${s.dbl ? '（10連荘以降は2倍）' : ''}　+${s.pay}` + (s.end ? `　ラッシュ終了　合計 +${rushTotal}` : '　継続！');
         prog('rush', s.round);
         if (rushView) { rushView.round = s.round; rushView.total = rushTotal; if (s.end) spawnSparks(); }
@@ -765,6 +781,12 @@ const Hyozan = (() => {
     center = [head, s.pay > 0 ? `+${s.pay}` : ''];
     say(line);
     renderStatus();
+  }
+
+  let flashT = 0;
+  function flashStage(cls) {                                      // 画面のふちを、継続＝青緑、終了＝赤に、光らせる
+    stage.classList.remove('rcont', 'rend'); void stage.offsetWidth; stage.classList.add(cls);
+    clearTimeout(flashT); flashT = setTimeout(() => stage.classList.remove('rcont', 'rend'), 1100);
   }
 
   function buzzSafe(p) { try { Haptics.buzz(p); } catch { /* 振動が使えなくても遊べる */ } }
