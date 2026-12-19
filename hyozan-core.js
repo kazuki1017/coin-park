@@ -27,11 +27,11 @@ const HyozanCore = (() => {
   const T1 = cells('U T U T D T U T U D T U T D U T D T'.split(' ').map((c) => (
     c === 'U' ? ['UP', 0, 'UP', 0.62, 0.49] : c === 'T' ? ['TORCH', 0, '🔥'] : ['DIA', 0, '◆'])));
   const T2 = cells([
-    ['UP', 0, 'UP'], ['M', 1, '×1'], ['H', 3, '×3'], ['Q', 0, '?'], ['M', 2, '×2'],
+    ['UP', 0, 'UP', 2], ['M', 1, '×1'], ['H', 3, '×3'], ['Q', 0, '?'], ['M', 2, '×2'],
     ['H', 3, '×3'], ['M', 1, '×1'], ['Q', 0, '?'], ['H', 2, '×2'], ['DIA', 0, '◆'],
   ]);
   const T3 = cells([
-    ['RUSH', 0, '❄'], ['M', 3, '×3'], ['M', 2, '×2'], ['Q', 0, '?'],
+    ['RUSH', 0, '❄', 0.49, 0.35], ['M', 3, '×3'], ['M', 2, '×2'], ['Q', 0, '?'],
     ['M', 3, '×3'], ['M', 2, '×2'], ['Q', 0, '?'], ['M', 3, '×3'],
   ]);
   const T4 = cells([
@@ -95,7 +95,7 @@ const HyozanCore = (() => {
       st.dia += k;
       let bonus = 0;
       const full = st.dia >= 8;
-      if (full) { bonus = 4 * bet * (st.green ? 2 : 1); st.green = false; st.dia = 0; }
+      if (full) { bonus = 3 * bet * (st.green ? 2 : 1); st.green = false; st.dia = 0; }
       yield* push(wheel, i, bonus, { kind: 'dia', k, dia: st.dia, full, bonus, ...o });
     }
 
