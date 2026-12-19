@@ -54,6 +54,7 @@ const Hyozan = (() => {
   let timeScale = 1, focus = 0;
   let multi = null;                           // 複数球抽選：3段目に、同時に乗って転がるボール
   let lot = null, pendingStep = null;          // 抽選の演出（×?・トーチ・ダイヤ）／まだ結果に反映していないステップ          // 穴に入る間際の、スローモーションと、ボールへの寄り（0〜1）
+  let meds = [], pops = [], sparks2 = [], flashA = 0, rainAcc = 0, ledShown = -1;      // ドパドパ演出（メダル・擬音・火花・光・数字のカウントアップ）
   let rushVerdict = null;                                        // 最上階（ラッシュ）で、球が入った直後の「継続／終了」の大きな表示
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
@@ -535,6 +536,109 @@ const Hyozan = (() => {
     drawHud(now);
   }
 
+
+  /* ───── ドパドパ演出：メダルが噴き出す・降りそそぐ／擬音／光／数字のカウントアップ ───── */
+  const MED_MAX = 320;
+  const rr = (a, b) => a + Math.random() * (b - a);
+
+  function fxSpout(n, power = 0.6) {                      // 下の受け皿から、メダルが、ドパドパと噴き出す
+    for (let i = 0; i < n && meds.length < MED_MAX; i++) {
+      const sp = rr(0.5, 1) * (0.6 + power);
+      meds.push({ x: CW / 2 + rr(-26, 26), y: CH - 26, vx: rr(-1, 1) * (70 + 190 * power), vy: -(420 + 560 * sp * power + rr(0, 140)), a: rr(0, TAU), va: rr(-9, 9), ph: rr(0, TAU), vph: rr(6, 14), s: rr(8.5, 11.5), t: 0, rest: false });
+    }
+    if (n >= 14) for (let k = 0; k < Math.min(9, Math.floor(n / 8)); k++) setTimeout(() => Sfx.coin(), k * 65);
+    else Sfx.coin();
+  }
+
+  function fxRain(n) {                                    // 上から、メダルが、降りそそぐ
+    for (let i = 0; i < n && meds.length < MED_MAX; i++) {
+      meds.push({ x: rr(6, CW - 6), y: rr(-70, -8), vx: rr(-30, 30), vy: rr(60, 260), a: rr(0, TAU), va: rr(-7, 7), ph: rr(0, TAU), vph: rr(5, 12), s: rr(8, 11), t: 0, rest: false });
+    }
+  }
+
+  function fxPop(text, big = 1) {                         // 「ドパッ！」などの、擬音の文字
+    pops.push({ text, x: CW / 2 + rr(-16, 16), y: CH * 0.62, t: 0, life: 1.1, rot: rr(-0.18, 0.18), big });
+  }
+
+  function fxSparkle(x, y, n, color) {                    // 火花
+    for (let i = 0; i < n; i++) {
+      const a = rr(0, TAU), v = rr(60, 240);
+      sparks2.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t: 0, life: rr(0.5, 1.1), c: color });
+    }
+  }
+
+  function fxFlash(a) { flashA = Math.max(flashA, a); }
+
+  // 払い出しの大きさ（ベット何枚ぶんか）に合わせて、演出を大きく
+  function fxPayout(s) {
+    if (s.pay <= 0) return;
+    const mult = s.pay / Math.max(1, bet);
+    fxSpout(Math.round(Math.min(150, 4 + mult * 7)), Math.min(1, 0.4 + mult / 14));
+    if (mult >= 12) { fxPop('ドパドパドパ!!', 1.3); fxFlash(0.55); fxRain(40); }
+    else if (mult >= 6) { fxPop('ドパドパ!!', 1.1); fxFlash(0.35); }
+    else if (mult >= 3) fxPop('ドパッ!', 0.9);
+  }
+
+  function fxUpdate(dt) {
+    for (const m of meds) {
+      m.t += dt; m.ph += m.vph * dt;
+      if (m.rest) { m.vx *= Math.pow(0.02, dt); m.x += m.vx * dt; continue; }
+      m.vy += 1100 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.a += m.va * dt;
+      if (m.x < 4) { m.x = 4; m.vx = Math.abs(m.vx) * 0.5; } else if (m.x > CW - 4) { m.x = CW - 4; m.vx = -Math.abs(m.vx) * 0.5; }
+      const floor = CH - 24 - (m.s * 0.25);
+      if (m.y > floor && m.vy > 0) {
+        if (m.vy > 160) { m.y = floor; m.vy = -m.vy * 0.36; m.va *= 0.6; }
+        else { m.y = floor; m.vy = 0; m.rest = true; }
+      }
+    }
+    meds = meds.filter((m) => m.t < (m.rest ? 2.2 : 6) && m.y < CH + 40);
+    for (const p of pops) p.t += dt;
+    pops = pops.filter((p) => p.t < p.life);
+    for (const p of sparks2) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
+    sparks2 = sparks2.filter((p) => p.t < p.life);
+    flashA = Math.max(0, flashA - dt * 1.6);
+    // ブリザードラッシュ中は、連荘が増えるほど、ずっとメダルが降る
+    if (playing && rushView && !rushView.done) {
+      rainAcc += dt * (5 + Math.min(40, (rushView.round || 0) * 3.5));
+      const k = Math.floor(rainAcc); if (k > 0) { rainAcc -= k; fxRain(k); }
+    }
+    // メダル枚数の表示は、増えた分を、ドパドパと数え上げる
+    const target = Wallet.get();
+    if (ledShown < 0) ledShown = target;
+    if (ledShown !== target) {
+      const diff = target - ledShown;
+      ledShown += Math.sign(diff) * Math.max(1, Math.ceil(Math.abs(diff) * Math.min(1, dt * 7)));
+      if (Math.sign(target - ledShown) !== Math.sign(diff)) ledShown = target;
+      $('#hyLedCredit').textContent = String(Math.max(0, Math.round(ledShown))).padStart(5, '0');
+    }
+  }
+
+  function drawFx() {
+    if (flashA > 0.01) { ctx.fillStyle = `rgba(255,248,220,${flashA * 0.55})`; ctx.fillRect(0, 0, CW, CH); }
+    for (const m of meds) {                                // メダル（くるくる回りながら）
+      const w = Math.max(1.5, m.s * Math.abs(Math.cos(m.ph))), h = m.s;
+      ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.a * 0.15);
+      ctx.globalAlpha = m.rest ? Math.max(0, 1 - Math.max(0, m.t - 1.4) / 0.8) : 1;
+      ctx.fillStyle = '#a87410'; ctx.beginPath(); ctx.ellipse(0, 1.2, w, h, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#f2c14a'; ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.ellipse(-w * 0.25, -h * 0.3, w * 0.45, h * 0.28, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    for (const p of sparks2) { ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.c; ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3); }
+    ctx.globalAlpha = 1;
+    for (const p of pops) {                                // 擬音
+      const k = Math.min(1, p.t / 0.14), sc = (0.4 + 0.75 * k + 0.06 * Math.sin(p.t * 22)) * p.big, a = Math.min(1, (p.life - p.t) / 0.3);
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(p.x, p.y - p.t * 26); ctx.rotate(p.rot); ctx.scale(sc, sc);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.font = '900 34px system-ui, sans-serif';
+      ctx.lineWidth = 9; ctx.strokeStyle = '#5a2200'; ctx.strokeText(p.text, 0, 0);
+      ctx.lineWidth = 4; ctx.strokeStyle = '#fff3c0'; ctx.strokeText(p.text, 0, 0);
+      ctx.fillStyle = '#ff8a1a'; ctx.fillText(p.text, 0, 0);
+      ctx.restore();
+    }
+  }
+
   function drawHud(now) {
     drawRush(now);
     drawLottery(now);
@@ -551,6 +655,7 @@ const Hyozan = (() => {
     ctx.fillText(center[1] || (playing ? center[0] : 'ボールを発射！'), CX, CH - 21, 150);
     ctx.textAlign = 'right'; ctx.fillStyle = '#ffd45e'; ctx.font = '900 14px system-ui, sans-serif';
     ctx.fillText(playing && center[1] ? center[0] : '', CW - 24, CH - 21, 90);
+    drawFx();                                              // メダル・擬音・光は、いちばん上に重ねる
   }
 
   /* ───── 表示の更新 ───── */
@@ -560,7 +665,7 @@ const Hyozan = (() => {
     $('#hyTy').textContent = dots(view.ty, 3) + (st.yellow ? ' ✓' : '');
     $('#hyTg').textContent = dots(view.tg, 3) + (st.green ? ' ✓' : '');
     $('#hyDia').textContent = view.dia;
-    $('#hyLedCredit').textContent = String(Wallet.get()).padStart(5, '0');
+    $('#hyLedCredit').textContent = String(Math.round(ledShown >= 0 ? ledShown : Wallet.get())).padStart(5, '0');      // 増えたぶんは、数え上げる（fxUpdate）
     $('#hyLedBet').textContent = bet;
     betBtnN.textContent = bet;
     camName.textContent = (CAMS.find((c) => c[0] === camMode) || CAMS[0])[1];
@@ -721,9 +826,11 @@ const Hyozan = (() => {
       stats.won += s.pay;
       prog('won', s.pay); prog('payout', s.pay);
       xp(Math.min(10, 1 + Math.floor(s.pay / Math.max(1, bet))));
+      fxPayout(s);
     }
     switch (s.kind) {
       case 'up':
+        fxSparkle(CW / 2, CH * 0.5, 36, '#9be8ff'); fxFlash(0.18);
         Sfx.coin();
         line = s.wheel === 't1' ? 'UP！ 2段目へ' : `UP！ 3段目へ（ボール${s.balls}球${s.noHold ? '・ホールドなし→トーチ全点灯' : ''}）`;
         if (s.wheel === 't2') view.held = 0;
@@ -731,9 +838,10 @@ const Hyozan = (() => {
       case 'torch':
         if (!s.hit) { Sfx.lose(); line = 'トーチチャンス… ハズレ（ペンギンが点灯しなかった）'; head = 'ハズレ'; break; }
         Sfx.power();
+        fxSparkle(CW / 2, CH * 0.45, 40, s.color === 'y' ? '#ffd23a' : '#5dff8a');
         view.ty = s.ty; view.tg = s.tg;
         torchShow = { t: 1.8, color: s.color, got: s.got };
-        if (s.got) big('BONUS!', s.color === 'y' ? '3段目 3倍以上 確定!' : 'ダイヤボーナス ×2倍!');
+        if (s.got) { big('BONUS!', s.color === 'y' ? '3段目 3倍以上 確定!' : 'ダイヤボーナス ×2倍!'); fxSpout(60, 0.9); fxPop('ドパドパ!!', 1.1); fxFlash(0.4); }
         line = `トーチチャンス！ ${s.color === 'y' ? 'イエロー' : 'グリーン'}トーチ獲得` + (s.got ? (s.color === 'y' ? '　→ イエロートーチボーナス！ 次の3段目は3倍以上' : '　→ グリーントーチボーナス！ 次のダイヤボーナスが2倍') : '');
         break;
       case 'out':
@@ -744,7 +852,7 @@ const Hyozan = (() => {
       case 'dia':
         view.dia = s.dia;
         line = `ダイヤチャレンジ！ +${s.k}個（${s.full ? '8個そろった！' : `${s.dia}/8`}）` + (s.full ? `　ボーナス +${s.bonus}` : '');
-        if (s.full) { Sfx.jackpot(); big('DIAMOND!', `+${s.bonus} コイン`); } else Sfx.tick();
+        if (s.full) { Sfx.jackpot(); big('DIAMOND!', `+${s.bonus} コイン`); fxRain(100); fxPop('ドパドパドパ!!', 1.3); fxFlash(0.6); fxSparkle(CW / 2, CH * 0.45, 60, '#9be8ff'); } else { Sfx.tick(); fxSparkle(CW / 2, CH * 0.5, 14 + 6 * s.k, '#9be8ff'); }
         break;
       case 'hold':
         view.held = s.heldN; view.slots = s.slots.slice();
@@ -752,6 +860,7 @@ const Hyozan = (() => {
         line = `${label} ホールド！` + (s.held ? `　ボールが残ります（${s.heldN}/3）` : '　（ホールドはいっぱい）') + `　+${s.pay}`;
         break;
       case 'enter':
+        fxRain(120); fxSpout(60, 1); fxPop('ドバァァッ!!', 1.3); fxFlash(0.6); fxSparkle(CW / 2, CH * 0.4, 60, '#bff3ff');
         Sfx.jackpot(); buzzSafe([60, 40, 100]);
         line = 'ブリザードラッシュ 突入！！';
         big('BLIZZARD RUSH!!', '天井へ');
@@ -771,6 +880,8 @@ const Hyozan = (() => {
         line = `${s.round}連荘！ ×${s.m}${s.dbl ? '（10連荘以降は2倍）' : ''}　+${s.pay}` + (s.end ? `　ラッシュ終了　合計 +${rushTotal}` : '　継続！');
         prog('rush', s.round);
         if (rushView) { rushView.round = s.round; rushView.total = rushTotal; if (s.end) spawnSparks(); }
+        if (s.end) { fxSpout(120, 1); fxRain(90); fxPop('ドバドバドバ!!!', 1.4); fxFlash(0.7); fxSparkle(CW / 2, CH * 0.45, 70, '#ffe27a'); }
+        else if (s.round >= 3) fxPop(`${s.round}連荘!`, 0.9 + Math.min(0.5, s.round * 0.04));
         rushVerdict = { t: 0, life: s.end ? 2.4 : 2.0, cont: !s.end, round: s.round, m: s.m, pay: s.pay, total: rushTotal };
         if (s.round > stats.best) stats.best = s.round;
         if (s.end) xp(s.round * 2);                                  // 終了の表示は、rushVerdict（画面の中ほど）で、大きく出す
@@ -807,6 +918,7 @@ const Hyozan = (() => {
     focus += (focusT - focus) * (1 - Math.exp(-5 * dt0));
     const dt = (fast ? dt0 * 2.2 : dt0) * timeScale;       // 倍速：皿もボールも、速く進める
     wheelRot += dt * 0.38;
+    fxUpdate(dt0);
     updateCam(dt0);
     if (torchShow) { torchShow.t -= dt0; if (torchShow.t <= 0) torchShow = null; }
     if (rushVerdict) { rushVerdict.t += dt0; if (rushVerdict.t >= rushVerdict.life) rushVerdict = null; }
