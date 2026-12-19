@@ -32,7 +32,7 @@ const Pusher3D = (() => {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x081247);
+    scene.background = new THREE.Color(0x1a1410);
 
     // カメラの位置は、ここだけ変えれば調整できる
     // 視点のプリセット。pos=カメラの位置 / look=見る先 / sway=ゆらぎの強さ
@@ -72,7 +72,7 @@ const Pusher3D = (() => {
       const sx = c.width / (hs * 3 * 3), sy = c.height / (hh * 2 * 3);
       g.scale(sx, sy);
       const grad = g.createLinearGradient(0, 0, 0, hh * 6);
-      grad.addColorStop(0, '#1d54e0'); grad.addColorStop(1, '#0f2f9e');
+      grad.addColorStop(0, '#4a3a2a'); grad.addColorStop(1, '#2c2117');
       g.fillStyle = grad;
       g.fillRect(0, 0, hs * 9, hh * 6);
       for (let q = -1; q < 7; q++) {
@@ -85,9 +85,9 @@ const Pusher3D = (() => {
             if (k) g.lineTo(px, py); else g.moveTo(px, py);
           }
           g.closePath();
-          g.fillStyle = (q + r) % 3 === 0 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,40,.14)';
+          g.fillStyle = (q + r) % 3 === 0 ? 'rgba(255,240,210,.07)' : 'rgba(30,15,0,.16)';
           g.fill();
-          g.strokeStyle = 'rgba(160,200,255,.45)';
+          g.strokeStyle = 'rgba(244,236,218,.38)';
           g.lineWidth = 3;
           g.stroke();
         }
@@ -101,17 +101,17 @@ const Pusher3D = (() => {
       const [c, g] = mkCanvas(W * k, H * k);
       g.scale(k, k);
       const grad = g.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, '#431060'); grad.addColorStop(1, '#1b0838');
+      grad.addColorStop(0, '#4a2a1a'); grad.addColorStop(1, '#1f1209');
       g.fillStyle = grad;
       g.fillRect(0, 0, W, H);
-      g.strokeStyle = 'rgba(255,120,220,.16)';
+      g.strokeStyle = 'rgba(255,190,120,.16)';
       g.lineWidth = 1;
       for (let y = 40; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
       for (const x of [W / 3, (2 * W) / 3]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
       for (const [xa, xb] of [[0, 16], [W - 16, W]]) {
-        g.fillStyle = 'rgba(255,70,110,.4)';
+        g.fillStyle = 'rgba(226,74,44,.45)';
         g.fillRect(xa, GUTTER_Y, xb - xa, H - GUTTER_Y);
-        g.fillStyle = 'rgba(255,200,210,.95)';
+        g.fillStyle = 'rgba(255,226,196,.95)';
         g.font = '800 11px system-ui, sans-serif';
         g.textAlign = 'center';
         g.textBaseline = 'middle';
@@ -144,7 +144,7 @@ const Pusher3D = (() => {
     const PAL = {
       1: { t0: '#f2fffb', t1: '#a8e0d4', t2: '#5aa39a', edge: '#2e7a74', label: '', th: 5 },
       3: { t0: '#d4ffdb', t1: '#4fd36b', t2: '#1f8a3a', edge: '#12702a', label: '3', th: 5 },
-      10: { t0: '#ffd6f0', t1: '#ff5fc4', t2: '#b0207f', edge: '#8a1a62', label: '10', th: 5 },
+      10: { t0: '#ffd9c8', t1: '#ee5a38', t2: '#a02c14', edge: '#7a2010', label: '10', th: 5 },
     };
     function coinFaceTexture(v) {
       const p = PAL[v];
@@ -188,7 +188,7 @@ const Pusher3D = (() => {
       const dg = new THREE.SphereGeometry(50, 32, 16);
       const pos = dg.attributes.position;
       const cols = new Float32Array(pos.count * 3);
-      const top = new THREE.Color(0xb8d4ff), mid = new THREE.Color(0x2a58e0), bot = new THREE.Color(0xc03a9c);
+      const top = new THREE.Color(0xfff0d4), mid = new THREE.Color(0x8a6a48), bot = new THREE.Color(0xc4432a);
       const tmp = new THREE.Color();
       for (let i = 0; i < pos.count; i++) {
         const t = (pos.getY(i) / 50 + 1) / 2;
@@ -209,9 +209,9 @@ const Pusher3D = (() => {
     }
 
     /* ───── 照明 ───── */
-    const ambient = new THREE.AmbientLight(0x6a78ff, 0.28);
+    const ambient = new THREE.AmbientLight(0xffd9a8, 0.3);
     scene.add(ambient);
-    const hemi = new THREE.HemisphereLight(0x9ab8ff, 0x40104a, 0.5);
+    const hemi = new THREE.HemisphereLight(0xffe6c0, 0x3a1a10, 0.5);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(-140, 420, 320);
@@ -223,10 +223,10 @@ const Pusher3D = (() => {
     sun.shadow.camera.near = 50; sun.shadow.camera.far = 1000;
     sun.shadow.bias = -0.0006;
     scene.add(sun, sun.target);
-    const rimFront = new THREE.PointLight(0x7ff3ff, 1.1, 520, 1.6);
+    const rimFront = new THREE.PointLight(0xffe2a8, 1.1, 520, 1.6);
     rimFront.position.set(0, 50, H + 20);
     scene.add(rimFront);
-    const rimBack = new THREE.PointLight(0xff4fc4, 0.9, 560, 1.6);
+    const rimBack = new THREE.PointLight(0xe24a2c, 0.9, 560, 1.6);
     rimBack.position.set(0, 140, 20);
     scene.add(rimBack);
 
@@ -247,13 +247,13 @@ const Pusher3D = (() => {
       scene.add(side);
     }
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600),
-      new THREE.MeshStandardMaterial({ color: 0x10073a, metalness: 0.5, roughness: 0.5 }));
+      new THREE.MeshStandardMaterial({ color: 0x1f1710, metalness: 0.5, roughness: 0.5 }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -30;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    const pink = new THREE.MeshStandardMaterial({ color: 0xf0309e, metalness: 0.45, roughness: 0.4, envMapIntensity: 0.55 });
+    const pink = new THREE.MeshStandardMaterial({ color: 0xe24a2c, metalness: 0.45, roughness: 0.4, envMapIntensity: 0.55 });
     const topBar = new THREE.Mesh(new THREE.BoxGeometry(W + 190, 36, 30), pink);
     topBar.position.set(0, 268, -40);
     topBar.castShadow = true;
@@ -290,7 +290,7 @@ const Pusher3D = (() => {
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const wallBlue = new THREE.MeshStandardMaterial({ color: 0x2250d8, metalness: 0.4, roughness: 0.4, envMapIntensity: 0.5 });
+    const wallBlue = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, metalness: 0.4, roughness: 0.4, envMapIntensity: 0.5 });
     const neonCyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 2.4, 2.6) });
     for (const s of [-1, 1]) {
       const wall = new THREE.Mesh(new THREE.BoxGeometry(8, 28, GUTTER_Y), wallBlue);
@@ -312,12 +312,12 @@ const Pusher3D = (() => {
     lip.castShadow = true;
     scene.add(lip);
     const tray = new THREE.Mesh(new THREE.BoxGeometry(W + 24, 6, 110),
-      new THREE.MeshStandardMaterial({ color: 0x0a0622, metalness: 0.6, roughness: 0.4 }));
+      new THREE.MeshStandardMaterial({ color: 0x120d09, metalness: 0.6, roughness: 0.4 }));
     tray.position.set(0, -26, H + 62);
     tray.receiveShadow = true;
     scene.add(tray);
     const trayLabel = new THREE.Mesh(new THREE.PlaneGeometry(150, 26),
-      new THREE.MeshBasicMaterial({ map: labelTexture('P A Y O U T', 'rgba(190,200,255,.75)'), transparent: true }));
+      new THREE.MeshBasicMaterial({ map: labelTexture('P A Y O U T', 'rgba(244,236,218,.8)'), transparent: true }));
     trayLabel.rotation.x = -Math.PI / 2;
     trayLabel.position.set(0, -22.8, H + 60);
     scene.add(trayLabel);
@@ -340,7 +340,7 @@ const Pusher3D = (() => {
     scene.add(jpLabel);
 
     /* ───── デッキ（動く板） ───── */
-    const deckMat = new THREE.MeshStandardMaterial({ color: 0x2243c4, metalness: 0.3, roughness: 0.5, envMapIntensity: 0.3 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, metalness: 0.3, roughness: 0.5, envMapIntensity: 0.3 });
     const deck = new THREE.Mesh(new THREE.BoxGeometry(W, ZD, 1), deckMat);
     deck.castShadow = true; deck.receiveShadow = true;
     scene.add(deck);
@@ -351,7 +351,7 @@ const Pusher3D = (() => {
     scene.add(deckPink);
     const bulbs = [];
     for (let i = 0; i < 14; i++) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(3, 10, 8), new THREE.MeshBasicMaterial({ color: 0x555a88 }));
+      const b = new THREE.Mesh(new THREE.SphereGeometry(3, 10, 8), new THREE.MeshBasicMaterial({ color: 0x5a4e40 }));
       b.position.set(-W / 2 + 14 + i * 26, ZD + 2, 5);
       scene.add(b);
       bulbs.push(b);
@@ -365,12 +365,12 @@ const Pusher3D = (() => {
     const slot = new THREE.Group();
     const steel = new THREE.MeshStandardMaterial({ color: 0xcfd8ea, metalness: 0.9, roughness: 0.22, envMapIntensity: 1.5 });
     const housing = new THREE.Mesh(new THREE.BoxGeometry(84, 54, 20),
-      new THREE.MeshStandardMaterial({ color: 0x0a1448, metalness: 0.7, roughness: 0.3, envMapIntensity: 1.2 }));
+      new THREE.MeshStandardMaterial({ color: 0x1a1410, metalness: 0.7, roughness: 0.3, envMapIntensity: 1.2 }));
     housing.position.set(0, hs + 9, FACE_Z - 10);
     housing.castShadow = true;
     slot.add(housing);
     const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(84.6, 54.6, 20.6)),
-      new THREE.LineBasicMaterial({ color: 0x7ff3ff }));
+      new THREE.LineBasicMaterial({ color: 0xffe2a8 }));
     frame.position.copy(housing.position);
     slot.add(frame);
     const bezel = new THREE.Mesh(new THREE.BoxGeometry(12, 36, 2), steel);          // スリットの金属の枠
@@ -389,7 +389,7 @@ const Pusher3D = (() => {
     const lamps = [];
     for (const sx of [-1, 1]) {
       for (let i = 0; i < 3; i++) {
-        const l = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 8), new THREE.MeshBasicMaterial({ color: 0x555a88 }));
+        const l = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 8), new THREE.MeshBasicMaterial({ color: 0x5a4e40 }));
         l.position.set(sx * (17 + i * 8), hs + 2, FACE_Z + 0.4);
         slot.add(l);
         lamps.push(l);
@@ -400,7 +400,7 @@ const Pusher3D = (() => {
     const cnz = Math.sin(alpha), cny = Math.cos(alpha);
     const ct0 = tf, ct1 = 1.08, ctm = (ct0 + ct1) / 2, cl = (ct1 - ct0) * clen;
     const cmz = PA.z + cdz * ctm, cmh = PA.h - cdh * ctm;
-    const acrylic = new THREE.MeshStandardMaterial({ color: 0xa8e4ff, metalness: 0.1, roughness: 0.1, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.2 });
+    const acrylic = new THREE.MeshStandardMaterial({ color: 0xffe9c8, metalness: 0.1, roughness: 0.1, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.2 });
     const chuteFloor = new THREE.Mesh(new THREE.BoxGeometry(7, 1.4, cl), steel);
     chuteFloor.position.set(0, cmh - (R + 0.7) * cny, cmz - (R + 0.7) * cnz);
     chuteFloor.rotation.x = alpha;
@@ -531,18 +531,18 @@ const Pusher3D = (() => {
       const speed = s.feverT > 0 ? 12 : 3;
       bulbs.forEach((b, i) => {
         const on = (i + Math.floor(t * speed)) % 3 === 0;
-        b.material.color.set(on ? (s.feverT > 0 ? 0xff7ac8 : 0xfff1a0) : 0x555a88);
+        b.material.color.set(on ? (s.feverT > 0 ? 0xff8a5a : 0xfff1a0) : 0x5a4e40);
         if (on) b.material.color.multiplyScalar(2);
       });
 
       // 投入口
       slot.position.x = s.dropX - W / 2;
       const lit = s.slotGlow > 0;
-      frame.material.color.set(lit ? 0xffffff : 0x7ff3ff);
+      frame.material.color.set(lit ? 0xffffff : 0xffe2a8);
       slotHole.material.color.set(lit ? 0xfff7c2 : 0x02040f);
       lamps.forEach((l, i) => {
         const on = lit || (i + Math.floor(t * 5)) % 3 === 0;
-        l.material.color.set(on ? (lit ? 0xffffff : 0xffd65a) : 0x555a88);
+        l.material.color.set(on ? (lit ? 0xffffff : 0xffd65a) : 0x5a4e40);
         if (on) l.material.color.multiplyScalar(2);
       });
       guidePos.set([slot.position.x, PB.h - R, PB.z, slot.position.x, ZD + 3, R + 8]);
@@ -561,8 +561,8 @@ const Pusher3D = (() => {
 
       // 照明
       const fever = s.feverT > 0;
-      hemi.color.set(fever ? 0xff9ad8 : 0x9ab8ff);
-      rimFront.color.set(fever ? 0xff5fb0 : lucky ? 0x5dffb0 : 0x7ff3ff);
+      hemi.color.set(fever ? 0xffb890 : 0xffe6c0);
+      rimFront.color.set(fever ? 0xff7a4a : lucky ? 0x5dffb0 : 0xffe2a8);
       rimFront.intensity = 1.1 + (fever ? 0.5 * Math.sin(t * 10) : 0) + s.flash * 3;
       ambient.intensity = 0.28 + s.flash * 1.4;
 

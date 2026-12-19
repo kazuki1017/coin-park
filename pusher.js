@@ -1444,7 +1444,7 @@
       try {
         view3d.render({
           clock, coins, incoming, inTime: INTIME, front, dropX, slotGlow, feverT, power, flash,
-          shake: reduceMotion ? 0 : shake, rumble: reduceMotion ? 0 : rumble, kick: reduceMotion ? 0 : kick,
+          shake: 0, rumble: 0, kick: 0,                                   // 画面の振動は、なし
           jpX0: jpX0(), jpX1: jpX1(),
         });
       } catch (err) {
@@ -1452,7 +1452,7 @@
       }
     }
     if (!view3d) {
-      if (shake > 0 && !reduceMotion) {
+      if (false && shake > 0 && !reduceMotion) {                          // 画面の振動は、なし
         const m = 7 * Math.min(1, shake * 3);
         ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
       }
