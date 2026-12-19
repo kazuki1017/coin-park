@@ -151,7 +151,7 @@
 
   function draw() {
     ctx.save();
-    if (shake > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+    // 画面の振動は、なし
 
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, '#1b1640');
