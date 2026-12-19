@@ -24,7 +24,7 @@ const HyozanPhys = (() => {
   };
   // ボールが皿に入る場所（皿の外から見た角度）。スロープ・リフターの出口。3D の管も、この位置につなぐ
   const ENTRY = { launch: Math.PI / 2, ramp12: 0.8 * Math.PI + 0.34, ramp23: 0.25 * Math.PI + 0.32 };
-  const P = {
+  const PB = {
     bowl: 20,        // 中心へ向かう傾き（加速度）
     tilt: 14,         // 皿全体が、手前（プレイヤー側）へ傾いた「坂道」。ボールは、手前の一番低いところへ向かって転がり、左右に行き来する
     drag: 0.8,        // 速さに比例する抵抗
@@ -46,6 +46,10 @@ const HyozanPhys = (() => {
     maxT: 20,         // 長くなりすぎたら、その場の穴に止まる
     h: 1 / 240,       // 計算の刻み
   };
+  const P = PB;                                             // 外から、調整できるように
+  const PT = {                                              // 段ごとの違い：2段目（流氷型）は、坂がきつく、すべりやすい（大きく、長く、揺れる）
+    t2: { tilt: 17, mu: 3.0 },
+  };
 
   /**
    * ボールを1つ作る。
@@ -58,6 +62,7 @@ const HyozanPhys = (() => {
    */
   function create(key, init, rnd, core) {
     const T = TIER[key];
+    const P = Object.assign({}, PB, PT[key] || {});            // 段ごとの、坂のきつさ・すべりやすさ
     const Rw = T.R - BALL_R * 1.1, Ri = T.k * T.R + BALL_R * 1.1;
     const band = Ri + 1.4;                   // 氷のブロックが立っている、内側の壁ぎわの幅
     const omega = OMEGA0 * T.spd;
@@ -80,11 +85,17 @@ const HyozanPhys = (() => {
     ball.vz = vr * Math.sin(phi) + vt * Math.cos(phi);
     ball.j = core.pocketAt(key, (((phi + Math.PI / 2) % TAU) + TAU) % TAU);
 
+    const blocked = init.blocked || [];                      // ホールドで埋まった穴：そこには入れない（そのまま、次の穴まで）
     function capture() {
+      if (blocked.includes(ball.j)) {
+        let jj = ball.j;
+        for (let k = 1; k < n; k++) { const a = (ball.j + k) % n, b = (ball.j - k + n) % n; if (!blocked.includes(a)) { jj = a; break; } if (!blocked.includes(b)) { jj = b; break; } }
+        ball.j = jj;
+      }
       ball.done = true;
       ball.idx = ball.j;
       const e = core.layout(key);
-      const am = -Math.PI / 2 + (e[ball.j] + e[ball.j + 1]) / 2, rc = T.k * T.R - 0.35;      // 壁の穴の奥へ
+      const am = -Math.PI / 2 + (e[ball.j] + e[ball.j + 1]) / 2, rc = key === 't2' && core.TABLES.t2[ball.j].t === 'H' ? T.k * T.R + 0.55 : T.k * T.R - 0.35;      // 壁の穴の奥へ（ホールドの穴は、口に、残る）
       ball.cx = rc * Math.cos(am); ball.cz = rc * Math.sin(am);
       ball.x0 = ball.x; ball.z0 = ball.z;
     }
@@ -156,6 +167,7 @@ const HyozanPhys = (() => {
         const wv = Math.hypot(vx - omega * z, vz + omega * x);
         ball.still = (wv < P.stopW && rr <= band + 0.4 && inWin) ? ball.still + h : 0;
         ball.tense = Math.min(1, ball.still / P.stillT);
+        if (ball.still > P.stillT && blocked.includes(ball.j)) ball.still = 0;               // 埋まった穴の上では、止まらない（皿に運ばれて、次の穴へ）
         if (ball.still > P.stillT) {
           const e = core.layout(key), u = (((Math.atan2(z, x) + Math.PI / 2) % TAU) + TAU) % TAU;
           const fr = (u - e[ball.j]) / (e[ball.j + 1] - e[ball.j]);

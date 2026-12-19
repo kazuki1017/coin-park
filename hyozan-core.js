@@ -68,15 +68,16 @@ const HyozanCore = (() => {
     for (const [v, w] of pairs) { if ((r -= w) < 0) return v; }
     return pairs[0][0];
   };
-  const pick = (cs) => {
-    let r = rng.f() * cs.reduce((a, c) => a + c.pw, 0);
-    for (let i = 0; i < cs.length; i++) { if ((r -= cs[i].pw) < 0) return i; }
-    return 0;
+  const pick = (cs, blocked = []) => {                       // blocked＝ホールドのボールで埋まった穴（そこには、入れない）
+    let r = rng.f() * cs.reduce((a, c, i) => a + (blocked.includes(i) ? 0 : c.pw), 0);
+    for (let i = 0; i < cs.length; i++) { if (blocked.includes(i)) continue; if ((r -= cs[i].pw) < 0) return i; }
+    return cs.findIndex((c, i) => !blocked.includes(i));
   };
 
   const TORCH_HIT = 2 / 3;      // トーチチャンスのランプ抽選：ペンギンが点灯（アタリ）になる割合
 
-  const newState = () => ({ held: 0, ty: 0, tg: 0, dia: 0, yellow: false, green: false });
+  const HOLD_POCKETS = [2, 5, 8];                            // 2段目の「HOLD」の穴（水色）。1つの穴に、ボールは1つ、埋まる（最大3つ）
+  const newState = () => ({ held: 0, slots: [], ty: 0, tg: 0, dia: 0, yellow: false, green: false });
 
   function* flow(st, bet) {
     const steps = [];
@@ -134,20 +135,20 @@ const HyozanCore = (() => {
     }
 
     function* tier2(redraw = false, depth = 0) {
-      const i = yield { ask: 't2', redraw };
+      const i = yield { ask: 't2', redraw, blocked: st.slots.slice() };
       const c = T2[i];
       const o = redraw ? { redraw: true } : {};
       if (c.t === 'UP' && depth < 2) {
-        const n = 1 + st.held, noHold = st.held === 0;
-        st.held = 0;
+        const n = 1 + st.slots.length, noHold = st.slots.length === 0;
+        st.held = 0; st.slots = [];
         yield* push('t2', i, 0, { kind: 'up', balls: n, noHold, ...o });
         yield* tier3(n, noHold, depth + 1);
       } else if (c.t === 'UP') {
         yield* push('t2', i, 0, { kind: 'mult', m: 0, ...o });          // 再抽選が続きすぎないよう、深さに上限
       } else if (c.t === 'H') {
-        const held = st.held < 3;
-        if (held) st.held++;
-        yield* push('t2', i, bet * c.m, { kind: 'hold', m: c.m, held, heldN: st.held, ...o });
+        const held = !st.slots.includes(i);                  // 埋まっている穴には、入らない（物理でも、そうなる）
+        if (held) { st.slots.push(i); st.held = st.slots.length; }
+        yield* push('t2', i, bet * c.m, { kind: 'hold', m: c.m, held, heldN: st.slots.length, slots: st.slots.slice(), ...o });
       } else if (c.t === 'DIA') {
         yield* diamond('t2', i, o);
       } else {
@@ -177,7 +178,7 @@ const HyozanCore = (() => {
   function playBall(st, bet) {
     const g = flow(st, bet);
     let r = g.next();
-    while (!r.done) r = g.next(r.value.ask ? pick(TABLES[r.value.ask]) : undefined);
+    while (!r.done) r = g.next(r.value.ask ? pick(TABLES[r.value.ask], r.value.blocked) : undefined);
     return r.value;
   }
 
@@ -197,5 +198,5 @@ const HyozanCore = (() => {
     return { n, bet, rtp: +(paid / (n * bet)).toFixed(3), rushes, rushPer1000: +(rushes * 1000 / n).toFixed(1), avgRushRounds: rushes ? +(rounds / rushes).toFixed(2) : 0, maxRound, diaBonus: dia };
   }
 
-  return { TABLES, layout, pocketAt, newState, flow, playBall, sim, rng, pickIndex: (key) => pick(TABLES[key]) };
+  return { TABLES, layout, pocketAt, newState, flow, playBall, sim, rng, pickIndex: (key, blocked) => pick(TABLES[key], blocked), HOLD_POCKETS };
 })();

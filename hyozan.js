@@ -30,6 +30,7 @@ const Hyozan = (() => {
   let st = HyozanCore.newState();
   if (saved.st && typeof saved.st === 'object') {
     st.held = Math.min(3, Math.max(0, saved.st.held | 0));
+    st.slots = HyozanCore.HOLD_POCKETS.slice(0, st.held);
     st.ty = Math.min(2, Math.max(0, saved.st.ty | 0));
     st.tg = Math.min(2, Math.max(0, saved.st.tg | 0));
     st.dia = Math.min(7, Math.max(0, saved.st.dia | 0));
@@ -43,8 +44,7 @@ const Hyozan = (() => {
 
   // 表示用（アニメーションの進みに合わせて動く）
   // ホールドされたボールは、2段目の穴（×3・×3・×2 の穴）の中に残る。穴の番号を覚えておく
-  const HOLD_POCKETS = [2, 5, 8];
-  const slotsFromHeld = (n) => HOLD_POCKETS.slice(0, Math.min(3, n));
+  const slotsFromHeld = (n) => HyozanCore.HOLD_POCKETS.slice(0, Math.min(3, n));
   let view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia, slots: slotsFromHeld(st.held) };
   let gen = null, phase = 'idle', pb = null, trav = null, prevStep = null, askKey = 't1', holdLeft = 0, settleT = 0;     // 1球の流れ／いまの段階／物理のボール／皿のあいだの移動
   let tenseT = 0;                                               // ドキドキの音の間隔
@@ -649,7 +649,7 @@ const Hyozan = (() => {
 
   function startRoll() {
     const T = HyozanPhys.TIER[askKey];
-    pb = HyozanPhys.create(askKey, { mode: trav.inner ? 'inner' : 'rim', phiWorld: trav.phiWorld, dir: trav.dir, v0: trav.v0, rot0: wheelRot * T.spd }, Math.random, HyozanCore);
+    pb = HyozanPhys.create(askKey, { mode: trav.inner ? 'inner' : 'rim', phiWorld: trav.phiWorld, dir: trav.dir, v0: trav.v0, rot0: wheelRot * T.spd, blocked: askKey === 't2' ? st.slots.slice() : [] }, Math.random, HyozanCore);
     phase = 'roll';
   }
 
@@ -732,7 +732,7 @@ const Hyozan = (() => {
         if (s.full) { Sfx.jackpot(); big('DIAMOND!', `+${s.bonus} コイン`); } else Sfx.tick();
         break;
       case 'hold':
-        if (s.held) { view.held = s.heldN; view.slots.push(s.i); }
+        view.held = s.heldN; view.slots = s.slots.slice();
         Sfx[s.pay > 0 ? 'win' : 'tick']();
         line = `${label} ホールド！` + (s.held ? `　ボールが残ります（${s.heldN}/3）` : '　（ホールドはいっぱい）') + `　+${s.pay}`;
         break;
@@ -853,7 +853,7 @@ const Hyozan = (() => {
   function finishBall() {
     playing = false; phase = 'idle'; pb = null; trav = null; gen = null;
     if (rushView) rushView.done = 2.5;
-    const keepSlots = view.slots.length === st.held ? view.slots : slotsFromHeld(st.held);
+    const keepSlots = st.slots.slice();
     view = { held: st.held, ty: st.ty, tg: st.tg, dia: st.dia, slots: keepSlots };
     multi = null;
     curKey = 't1'; hi = -1;

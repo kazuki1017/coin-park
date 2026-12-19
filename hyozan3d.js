@@ -208,6 +208,28 @@ const Hyozan3D = (() => {
         }
       });
 
+      if (key === 't2') {                                       // 2段目は「流氷型」：皿のまわりに、ぎざぎざの氷の塊と、浮かぶ氷
+        let sd = 7;
+        const fg = new THREE.Group(); fg.position.y = T.y; scene.add(fg);        // 皿といっしょには回らない（正面の窓をふさがない）
+        const rnd2 = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+        const shardMat = new THREE.MeshStandardMaterial({ color: 0xe8dcff, roughness: 0.25, metalness: 0.2, emissive: 0x2c0a66, transparent: true, opacity: 0.92 });
+        for (let q = 0; q < 26; q++) {
+          const a0 = (q / 26) * TAU + rnd2() * 0.15, rr = T.R * (1.0 + rnd2() * 0.1), hh = 0.8 + rnd2() * 2.2;
+          if (Math.abs(((a0 - Math.PI / 2 + Math.PI) % TAU + TAU) % TAU - Math.PI) < 0.8) continue;     // 正面の窓の前は、あける（ボールが見える）
+          const sh = new THREE.Mesh(new THREE.ConeGeometry(0.35 + rnd2() * 0.5, hh, 5), shardMat);
+          sh.position.set(rr * Math.cos(a0), TOP + hh / 2 - 0.1, rr * Math.sin(a0));
+          sh.rotation.set((rnd2() - 0.5) * 0.5, rnd2() * 3, (rnd2() - 0.5) * 0.5);
+          fg.add(sh);
+        }
+        for (let q = 0; q < 9; q++) {                           // 皿のふちから、はみ出す、平たい氷
+          const a0 = rnd2() * TAU, rr = T.R * (1.02 + rnd2() * 0.18);
+          if (Math.sin(a0) > 0.1) continue;                      // 手前側には、置かない（ボールと穴が、見える）
+          const fl = new THREE.Mesh(new THREE.BoxGeometry(1.4 + rnd2() * 2.2, 0.5, 1.2 + rnd2() * 1.8), tIce);
+          fl.position.set(rr * Math.cos(a0), -0.05 - rnd2() * 0.5, rr * Math.sin(a0));
+          fl.rotation.y = rnd2() * 3;
+          fg.add(fl);
+        }
+      }
       // ガラスの外壁と、手前の青いLED（流れるように光る）
       const wall = new THREE.Mesh(new THREE.CylinderGeometry(T.R, T.R, T.wall, 64, 1, true), tWall);
       wall.position.y = TOP + T.wall / 2;
@@ -299,16 +321,27 @@ const Hyozan3D = (() => {
     pen.position.set(0, TIER.t2.y + TOP + 1.5, 0);
     scene.add(pen);
 
+    // ボールのまわりの光の輪：奥の壁や穴の板に隠れても、ボールの居場所が分かる（手前に重ねて描く）
+    const haloTex = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 4, 32, 32, 31);
+      gr.addColorStop(0, 'rgba(255,190,80,0.0)'); gr.addColorStop(0.45, 'rgba(255,170,50,0.0)'); gr.addColorStop(0.62, 'rgba(255,200,90,0.95)'); gr.addColorStop(0.8, 'rgba(255,150,40,0.35)'); gr.addColorStop(1, 'rgba(255,140,30,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+      const t = new THREE.CanvasTexture(c); return t;
+    })();
     // ホールドされたボール：2段目の穴の中に、そのまま残る（皿といっしょに回る）
     const E2 = layout('t2');
     const holdPos = tables.t2.map((c, i) => {
-      const am = -Math.PI / 2 + (E2[i] + E2[i + 1]) / 2, r = TIER.t2.k * TIER.t2.R - 0.2;
+      const am = -Math.PI / 2 + (E2[i] + E2[i + 1]) / 2, r = TIER.t2.k * TIER.t2.R + 0.55;       // 穴の口（壁の外側）。ここで、ボールが埋まって、残る
       return [r * Math.cos(am), r * Math.sin(am)];
     });
     const heldBalls = [0, 1, 2].map(() => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R * 1.25, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.5, roughness: 0.25, emissive: 0x15324a }));
+      const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 20), new THREE.MeshStandardMaterial({ color: 0xff9a1a, metalness: 0.45, roughness: 0.28, emissive: 0x8a3c00 }));
       m.visible = false;
-      groups.t2.add(m);
+      m.scale.setScalar(1.9);                                  // 動いているボールと、同じ大きさ・同じ色（同じボールが、残っている）
+      const hh = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0x66e0ff, transparent: true, depthTest: false, depthWrite: false, opacity: 0.85, blending: THREE.AdditiveBlending }));
+      hh.renderOrder = 49; hh.scale.setScalar(3.6); hh.visible = false; m.userData.halo = hh;
+      groups.t2.add(m); groups.t2.add(hh);
       return m;
     });
 
@@ -321,14 +354,6 @@ const Hyozan3D = (() => {
     scene.add(new THREE.Points(snowGeo, snowMat));
 
     // ボール
-    // ボールのまわりの光の輪：奥の壁や穴の板に隠れても、ボールの居場所が分かる（手前に重ねて描く）
-    const haloTex = (() => {
-      const c = document.createElement('canvas'); c.width = c.height = 64;
-      const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 4, 32, 32, 31);
-      gr.addColorStop(0, 'rgba(255,190,80,0.0)'); gr.addColorStop(0.45, 'rgba(255,170,50,0.0)'); gr.addColorStop(0.62, 'rgba(255,200,90,0.95)'); gr.addColorStop(0.8, 'rgba(255,150,40,0.35)'); gr.addColorStop(1, 'rgba(255,140,30,0)');
-      x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-      const t = new THREE.CanvasTexture(c); return t;
-    })();
     const halos = [0, 1, 2, 3].map(() => {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthTest: false, depthWrite: false, opacity: 0.7, blending: THREE.AdditiveBlending }));
       s.visible = false; s.renderOrder = 50; scene.add(s); return s;
@@ -373,7 +398,10 @@ const Hyozan3D = (() => {
       heldBalls.forEach((m, i) => {
         const idx = a.slots && a.slots[i];
         m.visible = idx !== undefined;
-        if (m.visible) m.position.set(holdPos[idx][0], TOP + BALL_R - 0.1, holdPos[idx][1]);
+        if (m.visible) {
+          m.position.set(holdPos[idx][0], TOP + BALL_R, holdPos[idx][1]);
+          const hh = m.userData.halo; hh.visible = true; hh.position.copy(m.position); hh.scale.setScalar(3.4 + 0.5 * Math.sin(a.now / 220 + i));
+        } else if (m.userData.halo) m.userData.halo.visible = false;
       });
 
       // 縁を流れる青いLED
