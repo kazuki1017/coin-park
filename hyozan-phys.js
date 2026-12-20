@@ -65,7 +65,7 @@ const HyozanPhys = (() => {
     const P = Object.assign({}, PB, PT[key] || {});            // 段ごとの、坂のきつさ・すべりやすさ
     const Rw = T.R - BALL_R * 1.1, Ri = T.k * T.R + BALL_R * 1.1;
     const band = Ri + 1.4;                   // 氷のブロックが立っている、内側の壁ぎわの幅
-    const omega = OMEGA0 * T.spd;
+    const omega = OMEGA0 * T.spd * (init.spin || 1);          // 確定UPのとき、皿が速く回る（目当ての穴が、すぐ来る）
     const n = core.TABLES[key].length;
     const ball = {
       key, R: T.R, k: T.k, omega, Rw, Ri, n,
@@ -167,7 +167,7 @@ const HyozanPhys = (() => {
         const wv = Math.hypot(vx - omega * z, vz + omega * x);
         ball.still = (wv < P.stopW && rr <= band + 0.4 && inWin) ? ball.still + h : 0;
         ball.tense = Math.min(1, ball.still / P.stillT);
-        if (ball.still > P.stillT && blocked.includes(ball.j)) ball.still = 0;               // 埋まった穴の上では、止まらない（皿に運ばれて、次の穴へ）
+        if (ball.still > P.stillT && blocked.includes(ball.j)) ball.still = P.stillT;        // 入れない穴の上では、落ちない（皿に運ばれて、入れる穴が来た、その瞬間に、落ちる）
         if (ball.still > P.stillT) {
           const e = core.layout(key), u = (((Math.atan2(z, x) + Math.PI / 2) % TAU) + TAU) % TAU;
           const fr = (u - e[ball.j]) / (e[ball.j + 1] - e[ball.j]);
@@ -187,7 +187,7 @@ const HyozanPhys = (() => {
         const h = Math.min(P.h, left);
         sub(h);
         left -= h; ball.t += h;
-        if (ball.t > P.maxT && !ball.done) capture();
+        if (ball.t > (blocked.length ? P.maxT * 2.5 : P.maxT) && !ball.done) capture();      // 入れない穴があるときは、入れる穴が来るまで、長く待つ
       }
       ball.hopAmp *= Math.pow(0.02, dt);                      // 跳ねの余韻
     };
