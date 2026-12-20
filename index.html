@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <meta name="referrer" content="no-referrer">
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・氷山クルーン・コイントス・コインキャッチが遊べるコインゲームサイト。ミッションやレベルアップも。">
-<link rel="stylesheet" href="style.css?v=20261220a">
+<script src="guard.js?v=20261220e"></script>
+<link rel="stylesheet" href="style.css?v=20261220e">
 </head>
 <body>
 
@@ -297,7 +298,7 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script src="main.js?v=20261219l"></script>
+<script src="main.js?v=20261220e"></script>
 <script src="progress.js?v=20261219s"></script>
 <script src="toss.js?v=20261219l"></script>
 <script src="catch.js?v=20261219q"></script>

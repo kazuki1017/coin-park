@@ -17,6 +17,7 @@
 * { box-sizing: border-box; }
 
 html, body { margin: 0; background: var(--bg); }
+html:not(.top-ok) body { visibility: hidden; }          /* guard.js が、埋め込まれていないと確かめるまで、隠す */
 
 body {
   min-height: 100vh;

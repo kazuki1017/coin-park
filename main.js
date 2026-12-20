@@ -164,6 +164,7 @@ const Sfx = (() => {
     gutter() { thud(0.4, 1.1); },
     // 連続音：板のモーターと、山が押されるときの、コインの擦れる音。毎フレーム呼ぶ（止まれば自然に消える）
     ambient(motor, scrape, speed) {
+      if (!Number.isFinite(motor + scrape + speed)) return;                  // 数値が不正（NaN など）な呼び出しで、音の部品が、例外を出さないように
       if (!on) { if (amb) { amb.mg.gain.value = 0; amb.sg.gain.value = 0; } return; }
       if (!amb && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
       if (!ac()) return;
@@ -255,7 +256,9 @@ const Wallet = (() => {
   const rescue = $('#rescue');
   const subs = [];
 
-  let coins = Math.max(0, Math.floor(Number(store.get(KEY, START)) || 0));
+  const MAX_COINS = 999999999;                              // 保存データが書き換えられても、表示が壊れない上限
+  const clampCoins = (n) => (Number.isNaN(n) ? 0 : Math.min(MAX_COINS, Math.max(0, Math.floor(n))));
+  let coins = clampCoins(Number(store.get(KEY, START)));
   let shown = coins;
   let raf = 0;
 
@@ -274,7 +277,7 @@ const Wallet = (() => {
   }
 
   function set(n) {
-    coins = Math.max(0, Math.floor(n));
+    coins = clampCoins(n);
     store.set(KEY, coins);
     rescue.hidden = coins > 0;
     tween();
