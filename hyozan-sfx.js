@@ -48,7 +48,34 @@ const HySfx = (() => {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     if (ctx.state === 'suspended') ctx.resume();
+    loadSamples();
     return true;
+  }
+
+  // 効果音ラボ（https://soundeffect-lab.info/）の音：sfx/ に置いた MP3 を、最初に鳴らすときに、読み込む（同じサイトの中だけ）。
+  // 読み込めない・まだのときは、これまでの合成音だけで鳴る。サンプルは、合成音の上に重ねる／差し替える
+  const SAMPLES = ['money-drop1', 'money-drop2', 'money1', 'item-get1', 'item-get2', 'trumpet1', 'levelup1', 'jajean1', 'doon1', 'drum-roll1', 'roll-finish1', 'people-performance-cheer1', 'clapping-hands1', 'kira1', 'kira2', 'incorrect2'];
+  const bufs = {};
+  let loading = false;
+  function loadSamples() {
+    if (loading || !ctx) return;
+    loading = true;
+    SAMPLES.forEach((n) => {
+      fetch('sfx/' + n + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => ctx.decodeAudioData(b)).then((buf) => { bufs[n] = buf; }).catch(() => {});
+    });
+  }
+  const has = (n) => !!bufs[n];
+  // サンプルを鳴らす：dur＝そこまでで、すっと消す／rate＝速さ（音の高さも、変わる）
+  function smp(name, t, vol = 1, rate = 1, dur = 0) {
+    const b = bufs[name];
+    if (!b || voices > 70) return;
+    const len = dur ? Math.min(dur, b.duration / rate) : b.duration / rate;
+    hold(len * 1000 + 80);
+    const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t);
+    if (dur && dur < b.duration / rate) { g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + dur); }
+    s.connect(g).connect(out); s.start(t); s.stop(t + len + 0.02);
   }
 
   const now = () => ctx.currentTime;
@@ -139,7 +166,7 @@ const HySfx = (() => {
     },
     // UP：ピロリロリーン
     up() {
-      if (!ac()) return; const t = now();
+      if (!ac()) return; const t = now(); smp('kira1', t, 1.3);
       [1047, 1319, 1568, 2093].forEach((f, i) => osc('square', f, f, t + i * 0.055, 0.14, 0.09, { lp: 5200 }));
       bell(t + 0.24, 2093, 0.11, 0.7); bell(t + 0.3, 2637, 0.07, 0.7);
       noise(t, 0.3, 'bandpass', 800, 7000, 0.09, 1.4, 0.2);
@@ -159,20 +186,26 @@ const HySfx = (() => {
       if (!ac()) return; const t = now();
       const c = Math.min(30 + 14 * (lv - 1), Math.round((4 + Math.floor(n / 3)) * MORE[lv - 1]));
       kick(t, 0.22 + 0.18 * v);
+      if (has('money-drop2')) { smp(v > 0.7 ? 'money-drop2' : 'money-drop1', t, 0.9 + 0.5 * v, rnd(0.95, 1.08)); if (n >= 24) smp('money-drop2', t + 0.14, 0.9, rnd(1.05, 1.2)); }
       let dt = 0;
-      for (let i = 0; i < c; i++) { dt += rnd(0.022, 0.06); clinkAt(t + dt, Math.max(0.25, v * (1 - i / (c * 1.6))), rnd(0.78, 1.5)); }
+      for (let i = 0; i < (has('money-drop2') ? Math.ceil(c / 2) : c); i++) { dt += rnd(0.022, 0.06); clinkAt(t + dt, Math.max(0.25, v * (1 - i / (c * 1.6))), rnd(0.78, 1.5)); }
       if (n >= 24 || (lv >= 2 && n >= 10)) { for (let i = 0; i < 5 + 2 * (lv - 1); i++) bell(t + 0.05 + i * 0.05, 1760 * Math.pow(1.122, i * 2), 0.05, 0.3); }
       if (lv >= 2) { noise(t, 0.35 + 0.01 * Math.min(40, n), 'highpass', 5200, 3800, 0.1, 0.6, 0.02); }          // 受け皿に、ドバッと、当たる音
     },
     // 当たり：レベル1＝ピロリン、2＝ファンファーレ、3＝大当たりのファンファーレ
     win(level = 1) {
       if (!ac()) return; const t = now();
-      if (level <= 1) { [1047, 1319, 1568, 2093].forEach((f, i) => bell(t + i * 0.07, f, 0.09, 0.4)); return; }
+      if (level <= 1) { if (has('item-get1')) smp('item-get1', t, 1.2, 1, 1.2); else [1047, 1319, 1568, 2093].forEach((f, i) => bell(t + i * 0.07, f, 0.09, 0.4)); return; }
       const ch = [[523, 659, 784, 1047], [698, 880, 1047, 1397], [784, 988, 1175, 1568], [1047, 1319, 1568, 2093]];
-      ch.forEach((c, i) => { stab(t + i * 0.16, c, 0.075, i === 3 ? 0.55 : 0.2, 3200); if (i < 3) kick(t + i * 0.16, 0.4); });
+      const real = has('trumpet1') && has('jajean1');                 // 本物の音があるときは、合成の和音を、やめる
+      if (real) {
+        if (level === 2) { smp('trumpet1', t, 1.4); smp('item-get2', t + 0.15, 1.2); }
+        else { smp('jajean1', t, 1.5); smp('doon1', t + 0.05, 1.3); smp('item-get2', t + 0.25, 1.2); smp('people-performance-cheer1', t + 0.35, 1.4, 1, 3.0); smp('clapping-hands1', t + 0.5, 1.6, 1, 2.4); }
+      }
+      ch.forEach((c, i) => { if (!real) stab(t + i * 0.16, c, 0.075, i === 3 ? 0.55 : 0.2, 3200); if (i < 3) kick(t + i * 0.16, 0.4); });
       kick(t + 0.48, 0.7); clap(t + 0.48, 0.3); crash(t + 0.48, 0.18);
       if (lv >= 2) {                                              // 迫力：低い和音を重ね、サイレン、連打
-        ch.forEach((c, i) => stab(t + i * 0.16, c.map((f) => f / 2), 0.08, i === 3 ? 0.6 : 0.2, 1800));
+        if (!real) ch.forEach((c, i) => stab(t + i * 0.16, c.map((f) => f / 2), 0.08, i === 3 ? 0.6 : 0.2, 1800));
         for (let i = 0; i < 8 * (lv - 1); i++) { osc('square', i % 2 ? 1568 : 1175, i % 2 ? 1568 : 1175, t + 0.05 + i * 0.07, 0.06, 0.06, { lp: 3600 }); hat(t + 0.05 + i * 0.07, 0.08); }
       }
       if (level >= 3) {
@@ -187,7 +220,8 @@ const HySfx = (() => {
       if (!ac()) return; const t = now();
       if (lv >= 2) { clap(t + 0.12, 0.25); kick(t + 0.14, 0.6); stab(t + 0.12, [988, 1319, 1568], 0.07, 0.25, 4200); for (let i = 0; i < 3 * (lv - 1); i++) clinkAt(t + 0.05 * i, 0.8, rnd2(0.9, 1.6)); }
       kick(t, 0.75); clap(t + 0.01, 0.2);
-      stab(t, [659, 784, 988, 1319], 0.09, 0.3, 3600);
+      if (has('kira1')) { smp('kira1', t + 0.02, 1.5); smp('levelup1', t + 0.1, 1.1, 1.25, 1.1); }
+      stab(t, [659, 784, 988, 1319], 0.09, has('kira1') ? 0.12 : 0.3, 3600);
       noise(t, 0.28, 'bandpass', 600, 8000, 0.1, 1.3, 0.16);
       osc('sine', 1318, 1976, t + 0.04, 0.14, 0.12); bell(t + 0.12, 1976, 0.1, 0.6); bell(t + 0.18, 2637, 0.07, 0.6);
       hat(t + 0.1, 0.1); hat(t + 0.18, 0.1);
@@ -196,6 +230,7 @@ const HySfx = (() => {
     end() {
       if (!ac()) return; const t = now();
       if (lv >= 2) { osc('square', 98, 70, t + 0.45, 0.4, 0.14, { lp: 700 }); noise(t + 0.2, 0.5, 'lowpass', 2200, 120, 0.2, 0.7); kick(t + 0.6, 0.8); }
+      if (has('incorrect2')) smp('incorrect2', t, 3.0);
       osc('square', 196, 190, t, 0.15, 0.13, { lp: 1200 }); osc('square', 196, 150, t + 0.2, 0.32, 0.13, { lp: 1000 });
       kick(t + 0.02, 0.9); noise(t, 0.7, 'lowpass', 3200, 200, 0.14, 0.7);
       osc('sawtooth', 130, 55, t + 0.2, 0.5, 0.1, { lp: 600 });
@@ -207,12 +242,13 @@ const HySfx = (() => {
       riser(t, 1.0, 0.24);
       for (let i = 0; i < 4; i++) osc('square', i % 2 ? 1175 : 880, i % 2 ? 1175 : 880, t + 0.2 + i * 0.16, 0.14, 0.08, { lp: 3200 });
       const T = t + 1.0;
+      if (has('drum-roll1')) { smp('drum-roll1', t, 1.6, 1, 1.0); smp('roll-finish1', T, 1.5, 1, 2.6); smp('money1', T + 0.05, 2.0); smp('money-drop2', T + 0.1, 1.4); smp('people-performance-cheer1', T + 0.2, 1.2, 1, 2.5); }
       kick(T, 1.0); clap(T, 0.35); crash(T, 0.28);
       stab(T, [262, 330, 392, 523], 0.11, 0.9, 3000); stab(T, [1047, 1319, 1568], 0.06, 0.7, 5200);
       for (let i = 0; i < 18; i++) clinkAt(T + 0.05 + i * rnd(0.03, 0.05), 0.7, rnd(0.8, 1.5));
     },
     // ダイヤ：キラキラ
-    dia(k = 1) { if (!ac()) return; const t = now(); for (let i = 0; i < Math.min(9, 2 + k * 2); i++) bell(t + i * 0.06, rnd(2000, 4400), 0.06, 0.4); },
+    dia(k = 1) { if (!ac()) return; const t = now(); smp('kira2', t, 1.2, 1, 1.2); for (let i = 0; i < Math.min(9, 2 + k * 2); i++) bell(t + i * 0.06, rnd(2000, 4400), 0.06, 0.4); },
     // 外れ：ブッ
     lose() { if (!ac()) return; const t = now(); osc('sawtooth', 240, 85, t, 0.34, 0.12, { lp: 900, lp2: 300 }); kick(t, 0.3); },
     // メダルの数字が増える：チチチ
