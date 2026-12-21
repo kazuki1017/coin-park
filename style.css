@@ -413,8 +413,8 @@ canvas[hidden] { display: none; }
 .hy-stage.tense { animation: hyTense .5s ease-in-out infinite alternate; }
 .hy-stage.rcont { animation: hyCont 1s ease-out 1; }
 .hy-stage.rend { animation: hyEnd 1s ease-out 1; }
-@keyframes hyCont { 0% { box-shadow: inset 0 0 0 3px #2fd6b0, 0 0 0 2px #0a1c36, inset 0 0 60px 14px rgba(47,214,176,.55); } 100% { box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36, inset 0 0 0 0 rgba(47,214,176,0); } }
-@keyframes hyEnd { 0% { box-shadow: inset 0 0 0 3px #e24a2c, 0 0 0 2px #0a1c36, inset 0 0 70px 18px rgba(226,74,44,.6); } 100% { box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36, inset 0 0 0 0 rgba(226,74,44,0); } }
+@keyframes hyCont { 0% { box-shadow: inset 0 0 0 3px #2fd6b0, 0 0 0 2px #0a1c36, inset 0 0 40px 8px rgba(47,214,176,.3); } 100% { box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36, inset 0 0 0 0 rgba(47,214,176,0); } }
+@keyframes hyEnd { 0% { box-shadow: inset 0 0 0 3px #b8503a, 0 0 0 2px #0a1c36, inset 0 0 40px 8px rgba(184,80,58,.28); } 100% { box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36, inset 0 0 0 0 rgba(226,74,44,0); } }
 @keyframes hyTense { from { box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36, inset 0 0 30px 4px rgba(255,216,77,0); } to { box-shadow: inset 0 0 0 2px #ffd84d, 0 0 0 2px #0a1c36, inset 0 0 30px 4px rgba(255,216,77,.35); } }
 
 /* ───── 筐体のガラス越しに見ているような、映り込みとふちの暗さ ───── */
@@ -474,3 +474,7 @@ footer { border-top: 1px dashed rgba(244,236,218,.3); margin-top: 18px; padding-
 @media (max-width: 480px) { .tab { font-size: .74rem; padding: 10px 2px; letter-spacing: -.02em; } .wallet { flex: 1 1 auto; } }
 #hySet.on { border-color: #ff7a55; background: #3a1510; }
 #hySet.on b { color: #ffb08a; }
+
+/* 画面の光（フラッシュ・脈動）を、控えめにする：サイトの設定「控えめ」／OSの「視覚効果を減らす」 */
+.hy-stage.calm.tense, .hy-stage.calm.rcont, .hy-stage.calm.rend { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hy-stage.tense, .hy-stage.rcont, .hy-stage.rend { animation: none; } }

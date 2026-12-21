@@ -8,10 +8,11 @@
  * 音は、サイトの「音 ON/OFF」（Sfx.on）に従う。
  */
 const HySfx = (() => {
-  let ctx = null, out = null, noiseBuf = null, voices = 0;
+  let ctx = null, out = null, fin = null, noiseBuf = null, voices = 0;
   let loopOn = false, loopTimer = 0, nextT = 0, step = 0, loopRound = 0;
   let lv = 3;                                                        // 迫力：1＝ふつう／2＝大／3＝特大（やかましい）
-  const GAIN = [1.1, 1.9, 2.7], MORE = [1, 1.6, 2.3];
+  const HOT = 2.0;                                                   // ミックスの、熱い音量（リミッターの前。迫力のレベルでは、変えない）
+  const FINAL = [0.25, 0.5, 0.89], MORE = [1, 1.6, 2.3];          // 最終段のゲイン：ふつう −12 dB／大 −6 dB／特大 −1 dB（最大でも 0.89）
   const rnd2 = (a, b) => a + Math.random() * (b - a);
 
   const on = () => typeof Sfx === 'undefined' || Sfx.on;
@@ -24,15 +25,19 @@ const HySfx = (() => {
       if (!AC) return false;
       if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return false;
       ctx = new AC();
-      const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -20; comp.knee.value = 8; comp.ratio.value = 10; comp.attack.value = 0.003; comp.release.value = 0.18;
+      const comp = ctx.createDynamicsCompressor();                  // 圧縮：やさしく（かけすぎない）
+      comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.005; comp.release.value = 0.15;
+      const lim = ctx.createDynamicsCompressor();                   // リミッター：はみ出す音を、ここで、止める
+      lim.threshold.value = -4; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.1;
+      const hard = ctx.createWaveShaper(); hard.curve = new Float32Array([-1, 0, 1]);   // 最後の、頭打ち（±1 より外へは、絶対に出さない）
+      fin = ctx.createGain(); fin.gain.value = FINAL[lv - 1];
       const master = ctx.createGain(); master.gain.value = 1.0;
       const ws = ctx.createWaveShaper();                          // 少し歪ませて、音を、ざらっと、うるさく（上限で、頭打ち）
       const cur = new Float32Array(2048);
-      for (let i = 0; i < cur.length; i++) { const x = (i / (cur.length - 1)) * 2 - 1; cur[i] = Math.tanh(2.1 * x) / Math.tanh(2.1); }
-      ws.curve = cur; ws.oversample = '2x';
-      master.connect(ws).connect(comp).connect(ctx.destination);
-      out = ctx.createGain(); out.gain.value = GAIN[lv - 1];
+      for (let i = 0; i < cur.length; i++) { const x = (i / (cur.length - 1)) * 2 - 1; cur[i] = Math.tanh(1.8 * x) / Math.tanh(1.8); }
+      ws.curve = cur; ws.oversample = '4x';
+      master.connect(ws).connect(comp).connect(lim).connect(hard).connect(fin).connect(ctx.destination);
+      out = ctx.createGain(); out.gain.value = HOT;
       out.connect(master);
       const dl = ctx.createDelay(0.5); dl.delayTime.value = 0.105;      // 短い反響で、広がりを出す
       const fb = ctx.createGain(); fb.gain.value = 0.3;
@@ -239,7 +244,7 @@ const HySfx = (() => {
   }
 
   const api = Object.assign(A, {
-    setLevel(n) { lv = Math.max(1, Math.min(3, Math.round(Number(n)) || 3)); if (out) out.gain.value = GAIN[lv - 1]; },
+    setLevel(n) { lv = Math.max(1, Math.min(3, Math.round(Number(n)) || 3)); if (fin) fin.gain.setTargetAtTime(FINAL[lv - 1], ctx.currentTime, 0.05); },
     rush(onOff, round = 0) {
       loopRound = round;
       if (onOff) {

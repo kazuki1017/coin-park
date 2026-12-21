@@ -59,6 +59,8 @@ const Hyozan = (() => {
   // ボールが止まる、約 TS 秒後に、止まる角度（ANG）へ、目当ての穴が来るように、ボールが皿に乗る前に、皿を回して、位置を合わせる（実測した、止まる時間と角度）
   const FORCE_TS = { t1: 4.4, t2: 6.0, t3: 3.0 }, FORCE_ANG = { t1: 0.33, t2: 0.23, t3: 0.40 };
   const FORCE_IN = { t2: { ts: 6.47, ang: 0.26, v0: 10 }, t3: { ts: 4.55, ang: 0.33, v0: 8 } };       // 中央から入るボール（再抽選・リフター）：入り方を決めて、止まる時間と角度を、そろえる
+  const reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let flashMode = saved.flash === 0 || saved.flash === 1 ? saved.flash : (reduceMotion ? 0 : 1);        // 画面の光：1＝ふつう（回数と強さを、制限）／0＝控えめ（光らせない）
   let sfxLv = [1, 2, 3].includes(saved.sfx) ? saved.sfx : 3;     // 効果音の迫力（1＝ふつう／2＝大／3＝特大）
   HySfx.setLevel(sfxLv);
   let spinMul = 1, spinTarget = 1;
@@ -102,7 +104,7 @@ const Hyozan = (() => {
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
 
-  const save = () => store.set(KEY, { st, bet, stats, fast, cam: camMode, camV: 3, force, sfx: sfxLv });
+  const save = () => store.set(KEY, { st, bet, stats, fast, cam: camMode, camV: 3, force, sfx: sfxLv, flash: flashMode });
 
   /* ───── 描画 ───── */
   const COLORS = { UP: ['#f5c242', '#2a1d00'], DIA: ['#2fb7e8', '#02222e'], TORCH: ['#ff8a3d', '#2e1200'], RUSH: ['#ff4d6d', '#fff'], END: ['#8a1c3a', '#fff'], Q: ['#e24fb2', '#fff'], CQ: ['#e24fb2', '#fff'] };
@@ -610,7 +612,16 @@ const Hyozan = (() => {
     }
   }
 
-  function fxFlash(a) { flashA = Math.max(flashA, a); }
+  // 画面が光る演出の、門番：どの光（全画面の白・画面のふちの色）も、500ミリ秒に1回まで（＝1秒に2回以下）。ドキドキ中は光らせない。「控えめ」では、光らせない
+  let lastFlashT = -1e9;
+  function flashAllowed() {
+    if (!flashMode) return false;
+    const n = performance.now();
+    if (n - lastFlashT < 500 || stage.classList.contains('tense')) return false;
+    lastFlashT = n;
+    return true;
+  }
+  function fxFlash(a) { if (flashAllowed()) flashA = Math.max(flashA, Math.min(a, 0.3)); }
 
   // 払い出しの大きさ（ベット何枚ぶんか）に合わせて、演出を大きく
   function fxPayout(s) {
@@ -730,6 +741,10 @@ const Hyozan = (() => {
       b.setAttribute('aria-checked', String(v)); b.querySelector('b').textContent = v ? 'ON' : 'OFF';
     });
   }
+  const flBtn = $('#hyFlash');
+  const renderFlash = () => { flBtn.querySelector('b').textContent = flashMode ? 'ふつう' : '控えめ'; stage.classList.toggle('calm', !flashMode); };
+  flBtn.addEventListener('click', () => { flashMode = flashMode ? 0 : 1; renderFlash(); save(); });
+  renderFlash();
   const lvBtn = $('#hySfxLv');
   const SFX_NAMES = ['', 'ふつう', '大', '特大'];
   lvBtn.addEventListener('click', () => { sfxLv = sfxLv % 3 + 1; HySfx.setLevel(sfxLv); lvBtn.querySelector('b').textContent = SFX_NAMES[sfxLv]; save(); HySfx.win(2); });
@@ -981,6 +996,7 @@ const Hyozan = (() => {
 
   let flashT = 0;
   function flashStage(cls) {                                      // 画面のふちを、継続＝青緑、終了＝赤に、光らせる
+    if (!flashAllowed()) return;
     stage.classList.remove('rcont', 'rend'); void stage.offsetWidth; stage.classList.add(cls);
     clearTimeout(flashT); flashT = setTimeout(() => stage.classList.remove('rcont', 'rend'), 1100);
   }
