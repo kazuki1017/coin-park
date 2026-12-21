@@ -821,7 +821,7 @@ const Hyozan = (() => {
   function startMulti(v) {
     askKey = 't3'; curKey = 't3'; hi = -1; pb = null; trav = null; askRedraw = false;
     const E = HyozanPhys.ENTRY, rnd = Math.random;
-    multi = { n: v.balls, pbs: [], idxs: [], trav: [], settleT: 0 };
+    multi = { n: v.balls, pbs: [], idxs: [], trav: [], blk: [], settleT: 0 };
     for (let b = 0; b < v.balls; b++) {
       const rim = b === 0;                                       // 1球目は、リフター。ホールドの球は、中央から
       multi.trav.push({
@@ -1019,18 +1019,27 @@ const Hyozan = (() => {
         const tr = multi.trav[b];
         if (!multi.pbs[b]) {
           tr.t += dt;
-          if (tr.t >= tr.dur) multi.pbs[b] = HyozanPhys.create('t3', { mode: tr.inner ? 'inner' : 'rim', phiWorld: tr.phiWorld, dir: tr.dir, v0: tr.v0, rot0: wheelRot * T3.spd, blocked: blockedFor('t3', b) }, Math.random, HyozanCore);
+          if (tr.t >= tr.dur) {
+            const blk = blockedFor('t3', b);                            // 3段目は、同じ穴に、2球以上、入らない：先に止まった球の穴は、あとから来る球が、入れない穴になる
+            for (const q of multi.pbs) if (q && q.done && !blk.includes(q.idx)) blk.push(q.idx);
+            multi.blk[b] = blk;
+            multi.pbs[b] = HyozanPhys.create('t3', { mode: tr.inner ? 'inner' : 'rim', phiWorld: tr.phiWorld, dir: tr.dir, v0: tr.v0, rot0: wheelRot * T3.spd, blocked: blk }, Math.random, HyozanCore);
+          }
           allDone = false;
         }
       }
       const live = multi.pbs.filter((q) => q && !q.done);
       for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) collideBalls(live[i], live[j]);
-      for (const q of multi.pbs) {
-        if (!q) continue;
+      multi.pbs.forEach((q, qi) => {
+        if (!q) return;
         q.step(dt);
         for (const e of q.takeEvents()) { if (!fast || e.amp > 0.5) HySfx.tick(e.amp); }
         if (!q.done) allDone = false;
-      }
+        else if (!q.taken) {                                            // 止まった：この穴を、ほかの球の、入れない穴にする（すぐ、次の球の計算から、効く）
+          q.taken = true;
+          multi.blk.forEach((arr, o) => { if (o !== qi && arr && !arr.includes(q.idx)) arr.push(q.idx); });
+        }
+      });
       pb = multi.pbs.find(Boolean) || null;
       if (allDone) {
         multi.settleT += dt;
