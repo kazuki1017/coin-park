@@ -79,9 +79,17 @@ const Hyozan = (() => {
     spinMul = spinTarget = best / (Math.abs(omega) * dur);            // ボールが、乗るまでの間に、速く（または、ゆっくり）回して、合わせる
   }
   const forceTarget = (key) => ({ t1: 'UP', t2: 'UP', t3: 'RUSH' }[key]);
-  function blockedFor(key) {                                   // 入れない穴：ホールドで埋まった穴／確定UPのときは、UP以外の、すべての穴
+  let askRedraw = false;                                       // いま、2段目で転がっているのは、3段目（ラッシュ）のあとの、再抽選のボールか
+  // 確定UPが、いま、このボールに、効くか（再抽選のボールには、効かせない）
+  const forcedNow = (key) => force[key] && !(key === 't2' && askRedraw);
+  const idxOf = (key, type) => HyozanCore.TABLES[key].map((c, i) => (c.t === type ? i : -1)).filter((i) => i >= 0);
+  // 入れない穴：ホールドで埋まった穴／確定UPのときは、UP以外のすべての穴（再抽選のボールは、確定UPがONでも、UPには入らない）
+  function blockedFor(key, ballNo = 0) {
     const out = key === 't2' ? st.slots.slice() : [];
-    if (force[key]) HyozanCore.TABLES[key].forEach((c, i) => { if (c.t !== forceTarget(key) && !out.includes(i)) out.push(i); });
+    const add = (i) => { if (!out.includes(i)) out.push(i); };
+    if (key === 't3' && force.t3 && ballNo > 0) idxOf('t3', 'RUSH').forEach(add);       // 1球目が、ラッシュに入るので、2球目からは、ほかの穴へ
+    else if (forcedNow(key)) HyozanCore.TABLES[key].forEach((c, i) => { if (c.t !== forceTarget(key)) add(i); });
+    else if (key === 't2' && askRedraw && force.t2) idxOf('t2', 'UP').forEach(add);      // 再抽選では、UPに入らない
     return out;
   }
   const forceOn = () => FORCE_KEYS.filter((k) => force[k]);
@@ -788,7 +796,7 @@ const Hyozan = (() => {
     }
     if (v.ask !== 't3') multi = null;
     if (v.ask === 't3' && v.balls > 1) { startMulti(v); return; }
-    askKey = v.ask; curKey = askKey; hi = -1;
+    askKey = v.ask; curKey = askKey; hi = -1; askRedraw = !!v.redraw;
     const kind = travelKindFor(v, prevStep), E = HyozanPhys.ENTRY;
     const inner = !(kind === 'launch' || kind === 'ramp12' || kind === 'ramp23');
     const rnd = Math.random;
@@ -799,7 +807,7 @@ const Hyozan = (() => {
       v0: inner ? 5 + rnd() * 6 : kind === 'launch' ? 15 + rnd() * 7 : kind === 'ramp12' ? 13 + rnd() * 6 : 11 + rnd() * 5,
       dir: inner ? (rnd() < 0.5 ? 1 : -1) : 1,
     };
-    if (force[askKey]) {                                                  // 確定UP：位置合わせ（皿の回転）と、止まる時間が安定する入り方
+    if (forcedNow(askKey)) {                                              // 確定UP：位置合わせ（皿の回転）と、止まる時間が安定する入り方
       if (inner && FORCE_IN[askKey]) { trav.phiWorld = 5.2; trav.dir = 1; trav.v0 = FORCE_IN[askKey].v0; }
       else if (askKey === 't3') trav.v0 = 5 + rnd() * 2;
       forceAlign(askKey, trav.dur, inner && !!FORCE_IN[askKey]);
@@ -811,7 +819,7 @@ const Hyozan = (() => {
 
   // 複数球抽選：2段目のUPに入ると、ホールドされていたボールと、いっしょに、3段目の皿へ（最大4球）
   function startMulti(v) {
-    askKey = 't3'; curKey = 't3'; hi = -1; pb = null; trav = null;
+    askKey = 't3'; curKey = 't3'; hi = -1; pb = null; trav = null; askRedraw = false;
     const E = HyozanPhys.ENTRY, rnd = Math.random;
     multi = { n: v.balls, pbs: [], idxs: [], trav: [], settleT: 0 };
     for (let b = 0; b < v.balls; b++) {
@@ -1011,7 +1019,7 @@ const Hyozan = (() => {
         const tr = multi.trav[b];
         if (!multi.pbs[b]) {
           tr.t += dt;
-          if (tr.t >= tr.dur) multi.pbs[b] = HyozanPhys.create('t3', { mode: tr.inner ? 'inner' : 'rim', phiWorld: tr.phiWorld, dir: tr.dir, v0: tr.v0, rot0: wheelRot * T3.spd, blocked: blockedFor('t3') }, Math.random, HyozanCore);
+          if (tr.t >= tr.dur) multi.pbs[b] = HyozanPhys.create('t3', { mode: tr.inner ? 'inner' : 'rim', phiWorld: tr.phiWorld, dir: tr.dir, v0: tr.v0, rot0: wheelRot * T3.spd, blocked: blockedFor('t3', b) }, Math.random, HyozanCore);
           allDone = false;
         }
       }
