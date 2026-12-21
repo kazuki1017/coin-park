@@ -625,10 +625,11 @@ const Hyozan = (() => {
 
   // ギラギラ演出（パチンコ風）：きらめく星・光の筋・後光・ラッシュ中の周りのランプ。
   // 全画面の高速な点滅ではなく、小さな光と、ゆっくりした動きで見せる（光の筋は、500ミリ秒に1回まで）。「控えめ」では、出さない
-  const GLITTER = ['#fff7c2', '#ffd24a', '#ffffff', '#9be8ff', '#ff9ad5'];
+  const GLITTER = ['#fff7c2', '#ffd24a', '#ffffff', '#9be8ff', '#ff9ad5', '#ffb23a', '#b9ff7a', '#c8a6ff'];
   function fxGlitter(n) {
     if (!flashMode) return;
-    for (let i = 0; i < n && stars.length < 170; i++) stars.push({ x: rr(6, CW - 6), y: rr(6, CH - 6), s: rr(6, 17), t: -rr(0, 0.35), life: rr(0.7, 1.4), c: GLITTER[(Math.random() * GLITTER.length) | 0] });
+    n = Math.round(n * 1.9);
+    for (let i = 0; i < n && stars.length < 240; i++) stars.push({ x: rr(6, CW - 6), y: rr(6, CH - 6), s: rr(8, 22), t: -rr(0, 0.35), life: rr(0.8, 1.6), c: GLITTER[(Math.random() * GLITTER.length) | 0] });
   }
   function fxSweep() {
     if (!flashMode) return;
@@ -636,7 +637,7 @@ const Hyozan = (() => {
     if (n - lastSweepT < 500) return;
     lastSweepT = n; sweeps.push({ t: 0 });
   }
-  function fxBurst(sec) { if (flashMode) burst = Math.max(burst, sec); }
+  function fxBurst(sec) { if (flashMode) burst = Math.max(burst, sec * 1.4); }
   function fxGlare(star, sec, sweep) { fxGlitter(star); fxBurst(sec); if (sweep) fxSweep(); }
 
   // 払い出しの大きさ（ベット何枚ぶんか）に合わせて、演出を大きく
@@ -646,7 +647,7 @@ const Hyozan = (() => {
     fxSpout(Math.round(Math.min(150, 4 + mult * 7)), Math.min(1, 0.4 + mult / 14));
     if (mult >= 12) { fxPop('ドパドパドパ!!', 1.3); fxFlash(0.55); fxRain(40); HySfx.win(3); fxGlare(70, 1.8, true); }
     else if (mult >= 6) { fxPop('ドパドパ!!', 1.1); fxFlash(0.35); HySfx.win(2); fxGlare(40, 1.1, true); }
-    else if (mult >= 3) { fxPop('ドパッ!', 0.9); HySfx.win(1); fxGlare(18, 0, false); }
+    else if (mult >= 3) { fxPop('ドパッ!', 0.9); HySfx.win(1); fxGlare(22, 0.7, mult >= 4); }
   }
 
   function fxUpdate(dt) {
@@ -676,7 +677,7 @@ const Hyozan = (() => {
     burst = Math.max(0, burst - dt);
     burstA += ((burst > 0 && flashMode ? 1 : 0) - burstA) * Math.min(1, dt * 3.5);                  // 後光は、ゆっくり、現れて、ゆっくり、消える（点滅ではない）
     if (playing && rushView && !rushView.done && flashMode) {                                            // ラッシュ中は、ずっと、星がきらめく
-      glAcc += dt * (16 + Math.min(34, (rushView.round || 0) * 3)); const k = Math.floor(glAcc); if (k > 0) { glAcc -= k; fxGlitter(k); }
+      glAcc += dt * (20 + Math.min(30, (rushView.round || 0) * 3)); const k = Math.floor(glAcc); if (k > 0) { glAcc -= k; fxGlitter(k); }
     }
     // ブリザードラッシュ中は、連荘が増えるほど、ずっとメダルが降る
     if (playing && rushView && !rushView.done) {
@@ -700,19 +701,25 @@ const Hyozan = (() => {
   function drawGlare() {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     if (burstA > 0.02) {                                                  // 後光：ゆっくり回る、光の筋
-      const n = 16, a0 = glT * 0.45, cx = CW / 2, cy = CH * 0.52;
-      ctx.fillStyle = `rgba(255,214,110,${0.22 * burstA})`;
-      for (let i = 0; i < n; i += 2) {
-        const a = a0 + (i / n) * TAU, b = a0 + ((i + 1) / n) * TAU;
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 520, cy + Math.sin(a) * 520); ctx.lineTo(cx + Math.cos(b) * 520, cy + Math.sin(b) * 520); ctx.closePath(); ctx.fill();
+      const n = 20, cx = CW / 2, cy = CH * 0.52;
+      for (let L = 0; L < 2; L++) {
+        const a0 = glT * (L ? -0.35 : 0.5), hue = (glT * 45 + L * 140) % 360;
+        ctx.fillStyle = L ? `hsla(${hue},95%,62%,${0.2 * burstA})` : `rgba(255,208,90,${0.3 * burstA})`;
+        for (let i = 0; i < n; i += 2) {
+          const a = a0 + (i / n) * TAU, b = a0 + ((i + 1) / n) * TAU;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 560, cy + Math.sin(a) * 560); ctx.lineTo(cx + Math.cos(b) * 560, cy + Math.sin(b) * 560); ctx.closePath(); ctx.fill();
+        }
       }
+      const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, 190);                         // 中心の、金色の輝き
+      gr.addColorStop(0, `rgba(255,236,160,${0.22 * burstA})`); gr.addColorStop(1, 'rgba(255,200,80,0)');
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, CW, CH);
     }
     for (const sw of sweeps) {                                            // 光の筋：斜めに、さっと、流れる
-      const x = -90 + (sw.t / 0.85) * (CW + 180);
+      const x = -140 + (sw.t / 0.85) * (CW + 280);
       ctx.save(); ctx.translate(x, CH / 2); ctx.rotate(-0.45);
-      const g = ctx.createLinearGradient(-45, 0, 45, 0);
-      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,250,215,0.42)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g; ctx.fillRect(-45, -CH, 90, CH * 2);
+      const g = ctx.createLinearGradient(-70, 0, 70, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.35, 'rgba(255,230,150,0.35)'); g.addColorStop(0.5, 'rgba(255,255,235,0.7)'); g.addColorStop(0.65, 'rgba(160,230,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(-70, -CH, 140, CH * 2);
       ctx.restore();
     }
     for (const p of stars) {                                              // きらめく星（四角い光）：1つ1つの点滅は、ゆっくり
@@ -720,19 +727,24 @@ const Hyozan = (() => {
       const r = p.s * Math.sin(Math.PI * p.t / p.life);
       if (r < 0.6) continue;
       ctx.save(); ctx.translate(p.x, p.y); ctx.fillStyle = p.c;
+      ctx.globalAlpha = 0.28; ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
       ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.quadraticCurveTo(0, 0, 0, r); ctx.quadraticCurveTo(0, 0, -r, 0); ctx.quadraticCurveTo(0, 0, 0, -r); ctx.fill();
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, TAU); ctx.fill();
+      ctx.rotate(Math.PI / 4); ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.moveTo(0, -r * 0.6); ctx.quadraticCurveTo(0, 0, r * 0.6, 0); ctx.quadraticCurveTo(0, 0, 0, r * 0.6); ctx.quadraticCurveTo(0, 0, -r * 0.6, 0); ctx.quadraticCurveTo(0, 0, 0, -r * 0.6); ctx.fill();
       ctx.restore();
     }
     if (playing && rushView && !rushView.done) {                          // ラッシュ中：画面のまわりを、ランプが走る（1つのランプは、1秒に2回以下）
-      const gap = 22, per = 2 * (CW + CH - 20), cnt = Math.floor(per / gap), step = Math.floor(glT * 8);
-      for (let i = 0; i < cnt; i++) {
-        if ((((i - step) % 6) + 6) % 6 > 2) continue;
-        let d = (i * gap) % per, x, y;
-        if (d < CW - 10) { x = 5 + d; y = 5; } else if ((d -= CW - 10) < CH - 10) { x = CW - 5; y = 5 + d; } else if ((d -= CH - 10) < CW - 10) { x = CW - 5 - d; y = CH - 5; } else { d -= CW - 10; x = 5; y = CH - 5 - d; }
-        ctx.fillStyle = i % 2 ? 'rgba(255,214,90,.9)' : 'rgba(255,255,255,.9)';
-        ctx.beginPath(); ctx.arc(x, y, 3.2, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(255,200,80,.25)'; ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill();
+      for (let R = 0; R < 2; R++) {                                       // 外と内の、2周：逆向きに走る
+        const m = R ? 15 : 5, w = CW - 2 * m, h = CH - 2 * m, gap = 18, per = 2 * (w + h), cnt = Math.floor(per / gap), step = Math.floor(glT * 12) * (R ? -1 : 1);
+        for (let i = 0; i < cnt; i++) {
+          if ((((i - step) % 6) + 6) % 6 > 2) continue;
+          let d = (i * gap) % per, x, y;
+          if (d < w) { x = m + d; y = m; } else if ((d -= w) < h) { x = m + w; y = m + d; } else if ((d -= h) < w) { x = m + w - d; y = m + h; } else { d -= w; x = m; y = m + h - d; }
+          const hue = (i * 14 + glT * 60) % 360;
+          ctx.fillStyle = `hsla(${hue},100%,${R ? 62 : 70}%,.95)`;
+          ctx.beginPath(); ctx.arc(x, y, R ? 3 : 4, 0, TAU); ctx.fill();
+          ctx.fillStyle = `hsla(${hue},100%,65%,.3)`; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fill();
+        }
       }
     }
     ctx.restore();
