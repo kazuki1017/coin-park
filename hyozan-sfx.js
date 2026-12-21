@@ -10,6 +10,9 @@
 const HySfx = (() => {
   let ctx = null, out = null, noiseBuf = null, voices = 0;
   let loopOn = false, loopTimer = 0, nextT = 0, step = 0, loopRound = 0;
+  let lv = 3;                                                        // 迫力：1＝ふつう／2＝大／3＝特大（やかましい）
+  const GAIN = [1.1, 1.9, 2.7], MORE = [1, 1.6, 2.3];
+  const rnd2 = (a, b) => a + Math.random() * (b - a);
 
   const on = () => typeof Sfx === 'undefined' || Sfx.on;
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -22,10 +25,14 @@ const HySfx = (() => {
       if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return false;
       ctx = new AC();
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 7; comp.attack.value = 0.003; comp.release.value = 0.18;
+      comp.threshold.value = -20; comp.knee.value = 8; comp.ratio.value = 10; comp.attack.value = 0.003; comp.release.value = 0.18;
       const master = ctx.createGain(); master.gain.value = 1.0;
-      master.connect(comp).connect(ctx.destination);
-      out = ctx.createGain(); out.gain.value = 1.1;
+      const ws = ctx.createWaveShaper();                          // 少し歪ませて、音を、ざらっと、うるさく（上限で、頭打ち）
+      const cur = new Float32Array(2048);
+      for (let i = 0; i < cur.length; i++) { const x = (i / (cur.length - 1)) * 2 - 1; cur[i] = Math.tanh(2.1 * x) / Math.tanh(2.1); }
+      ws.curve = cur; ws.oversample = '2x';
+      master.connect(ws).connect(comp).connect(ctx.destination);
+      out = ctx.createGain(); out.gain.value = GAIN[lv - 1];
       out.connect(master);
       const dl = ctx.createDelay(0.5); dl.delayTime.value = 0.105;      // 短い反響で、広がりを出す
       const fb = ctx.createGain(); fb.gain.value = 0.3;
@@ -105,9 +112,17 @@ const HySfx = (() => {
     // ボールの発射：シュッ、カチッ
     launch() { if (!ac()) return; const t = now(); osc('sine', 2400, 320, t, 0.15, 0.16); noise(t, 0.07, 'highpass', 6500, 6500, 0.1); clinkAt(t + 0.02, 0.5, 1.1); },
     // しきりを乗り越える：コツン
-    tick(a = 0.6) { if (!ac()) return; const t = now(); noise(t, 0.02, 'highpass', 4800, 4800, 0.2 * Math.min(1, a + 0.3), 0.8, 0.001); osc('sine', 3100 * rnd(0.9, 1.1), 3100, t, 0.04, 0.13, { atk: 0.001 }); },
+    tick(a = 0.6) { if (!ac()) return; const t = now(); noise(t, 0.02, 'highpass', 4800, 4800, 0.2 * Math.min(1, a + 0.3), 0.8, 0.001); osc('sine', 3100 * rnd(0.9, 1.1), 3100, t, 0.04, 0.13, { atk: 0.001 });
+      if (lv >= 2) { clinkAt(t, 0.7, rnd(0.9, 1.5)); if (lv >= 3 && a > 0.5) clinkAt(t + 0.02, 0.5, rnd(1.1, 1.8)); } },
     // 抽選のカリカリ（ラチェット）
     slot() { if (!ac()) return; const t = now(); noise(t, 0.025, 'bandpass', 2400, 2400, 0.3, 2, 0.001); osc('square', 1500, 1200, t, 0.03, 0.12); },
+    // 球が転がる：ジャラジャラ（速いほど、細かく、大きく）。毎フレームではなく、数十ミリ秒おきに呼ぶ
+    rattle(speed = 0.5) {
+      if (lv < 2 || !ac()) return; const t = now(), k = Math.max(0.2, Math.min(1, speed));
+      const n = 1 + Math.round(2 * k * (lv - 1));
+      for (let i = 0; i < n; i++) clinkAt(t + rnd2(0, 0.05), 0.35 + 0.35 * k, rnd2(0.7, 1.7));
+      noise(t, 0.06, 'highpass', 6000, 4500, 0.03 + 0.05 * k * (lv - 1), 0.7, 0.002);
+    },
     // 穴に止まった：カチッ
     land() { if (!ac()) return; const t = now(); kick(t, 0.28); clinkAt(t + 0.01, 0.8, 0.9); },
     // 入るかどうか：ドクン、ドクン、ピッ（近づくほど、速く、高く）
@@ -137,11 +152,12 @@ const HySfx = (() => {
     // メダルの、ジャラジャラ：数が多いほど、長く、にぎやかに
     pour(n = 10, v = 0.6) {
       if (!ac()) return; const t = now();
-      const c = Math.min(30, 4 + Math.floor(n / 3));
+      const c = Math.min(30 + 14 * (lv - 1), Math.round((4 + Math.floor(n / 3)) * MORE[lv - 1]));
       kick(t, 0.22 + 0.18 * v);
       let dt = 0;
       for (let i = 0; i < c; i++) { dt += rnd(0.022, 0.06); clinkAt(t + dt, Math.max(0.25, v * (1 - i / (c * 1.6))), rnd(0.78, 1.5)); }
-      if (n >= 24) { for (let i = 0; i < 5; i++) bell(t + 0.05 + i * 0.06, 1760 * Math.pow(1.122, i * 2), 0.04, 0.3); }
+      if (n >= 24 || (lv >= 2 && n >= 10)) { for (let i = 0; i < 5 + 2 * (lv - 1); i++) bell(t + 0.05 + i * 0.05, 1760 * Math.pow(1.122, i * 2), 0.05, 0.3); }
+      if (lv >= 2) { noise(t, 0.35 + 0.01 * Math.min(40, n), 'highpass', 5200, 3800, 0.1, 0.6, 0.02); }          // 受け皿に、ドバッと、当たる音
     },
     // 当たり：レベル1＝ピロリン、2＝ファンファーレ、3＝大当たりのファンファーレ
     win(level = 1) {
@@ -150,6 +166,10 @@ const HySfx = (() => {
       const ch = [[523, 659, 784, 1047], [698, 880, 1047, 1397], [784, 988, 1175, 1568], [1047, 1319, 1568, 2093]];
       ch.forEach((c, i) => { stab(t + i * 0.16, c, 0.075, i === 3 ? 0.55 : 0.2, 3200); if (i < 3) kick(t + i * 0.16, 0.4); });
       kick(t + 0.48, 0.7); clap(t + 0.48, 0.3); crash(t + 0.48, 0.18);
+      if (lv >= 2) {                                              // 迫力：低い和音を重ね、サイレン、連打
+        ch.forEach((c, i) => stab(t + i * 0.16, c.map((f) => f / 2), 0.08, i === 3 ? 0.6 : 0.2, 1800));
+        for (let i = 0; i < 8 * (lv - 1); i++) { osc('square', i % 2 ? 1568 : 1175, i % 2 ? 1568 : 1175, t + 0.05 + i * 0.07, 0.06, 0.06, { lp: 3600 }); hat(t + 0.05 + i * 0.07, 0.08); }
+      }
       if (level >= 3) {
         ch.forEach((c, i) => stab(t + 0.7 + i * 0.12, c.map((f) => f * 2), 0.05, i === 3 ? 0.7 : 0.14, 4200));
         for (let i = 0; i < 6; i++) osc('square', i % 2 ? 1175 : 880, i % 2 ? 1175 : 880, t + 0.5 + i * 0.12, 0.1, 0.07, { lp: 3000 });     // サイレン
@@ -160,6 +180,7 @@ const HySfx = (() => {
     // 継続！：ドン、ジャーン、ピコーン
     cont() {
       if (!ac()) return; const t = now();
+      if (lv >= 2) { clap(t + 0.12, 0.25); kick(t + 0.14, 0.6); stab(t + 0.12, [988, 1319, 1568], 0.07, 0.25, 4200); for (let i = 0; i < 3 * (lv - 1); i++) clinkAt(t + 0.05 * i, 0.8, rnd2(0.9, 1.6)); }
       kick(t, 0.75); clap(t + 0.01, 0.2);
       stab(t, [659, 784, 988, 1319], 0.09, 0.3, 3600);
       noise(t, 0.28, 'bandpass', 600, 8000, 0.1, 1.3, 0.16);
@@ -169,6 +190,7 @@ const HySfx = (() => {
     // 終了：ブブーッ、ドスン
     end() {
       if (!ac()) return; const t = now();
+      if (lv >= 2) { osc('square', 98, 70, t + 0.45, 0.4, 0.14, { lp: 700 }); noise(t + 0.2, 0.5, 'lowpass', 2200, 120, 0.2, 0.7); kick(t + 0.6, 0.8); }
       osc('square', 196, 190, t, 0.15, 0.13, { lp: 1200 }); osc('square', 196, 150, t + 0.2, 0.32, 0.13, { lp: 1000 });
       kick(t + 0.02, 0.9); noise(t, 0.7, 'lowpass', 3200, 200, 0.14, 0.7);
       osc('sawtooth', 130, 55, t + 0.2, 0.5, 0.1, { lp: 600 });
@@ -176,6 +198,7 @@ const HySfx = (() => {
     // ブリザードラッシュ突入：ライザー→サイレン→ドーン
     enter() {
       if (!ac()) return; const t = now();
+      if (lv >= 2) for (let i = 0; i < 10; i++) { const u = i / 10; hat(t + u * 1.0, 0.05 + 0.1 * u); if (i % 2) clap(t + u * 1.0, 0.1 + 0.2 * u); }
       riser(t, 1.0, 0.24);
       for (let i = 0; i < 4; i++) osc('square', i % 2 ? 1175 : 880, i % 2 ? 1175 : 880, t + 0.2 + i * 0.16, 0.14, 0.08, { lp: 3200 });
       const T = t + 1.0;
@@ -197,12 +220,15 @@ const HySfx = (() => {
   function schedule() {
     if (!loopOn || !on() || !ctx) return;
     if (document.hidden) { nextT = now() + 0.1; return; }
-    const bpm = 148 + Math.min(34, loopRound * 3.5), sd = 60 / bpm / 4;
+    const bpm = 148 + Math.min(34, loopRound * 3.5) + 8 * (lv - 1), sd = 60 / bpm / 4;
     if (nextT < now()) nextT = now() + 0.02;
     while (nextT < now() + 0.3) {
       const t = nextT, i = step % 16;
-      if (i % 4 === 0) kick(t, 0.42);
-      if (i % 4 === 2) hat(t, 0.075, true); else hat(t, 0.04);
+      if (i % 4 === 0) kick(t, 0.42 + 0.18 * (lv - 1));
+      if (i % 4 === 2) hat(t, 0.075 + 0.04 * (lv - 1), true); else hat(t, 0.04 + 0.04 * (lv - 1));
+      if (lv >= 2 && i === 0 && (step >> 4) % 2 === 0) stab(t, [330, 392, 494, 659], 0.05, sd * 6, 3000);                 // 2小節ごとに、ジャーン
+      if (lv >= 3 && i % 8 === 6) osc('square', 1175, 880, t, sd * 1.5, 0.05, { lp: 3200 });                           // ピロロ、という、あおり
+      if (lv >= 2 && i % 4 === 3) clinkAt(t, 0.5, rnd2(0.9, 1.6));                                                    // ジャラッ
       if (i === 4 || i === 12) clap(t, 0.12);
       if (i % 2 === 0) osc('sawtooth', BASS[(i / 2) % 8], BASS[(i / 2) % 8], t, sd * 1.8, 0.1, { lp: 420 });
       const semi = ARP[i], f = 440 * Math.pow(2, (semi - 9) / 12);
@@ -212,7 +238,8 @@ const HySfx = (() => {
     }
   }
 
-  return Object.assign(A, {
+  const api = Object.assign(A, {
+    setLevel(n) { lv = Math.max(1, Math.min(3, Math.round(Number(n)) || 3)); if (out) out.gain.value = GAIN[lv - 1]; },
     rush(onOff, round = 0) {
       loopRound = round;
       if (onOff) {
@@ -224,6 +251,8 @@ const HySfx = (() => {
         loopOn = false; clearInterval(loopTimer); loopTimer = 0;
       }
     },
-    get loop() { return loopOn; },
   });
+  // 値を読む項目は、Object.assign では、その時の値で、固定されてしまうので、あとから、定義する
+  Object.defineProperties(api, { level: { get: () => lv }, loop: { get: () => loopOn } });
+  return api;
 })();

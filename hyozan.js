@@ -59,6 +59,8 @@ const Hyozan = (() => {
   // ボールが止まる、約 TS 秒後に、止まる角度（ANG）へ、目当ての穴が来るように、ボールが皿に乗る前に、皿を回して、位置を合わせる（実測した、止まる時間と角度）
   const FORCE_TS = { t1: 4.4, t2: 6.0, t3: 3.0 }, FORCE_ANG = { t1: 0.33, t2: 0.23, t3: 0.40 };
   const FORCE_IN = { t2: { ts: 6.47, ang: 0.26, v0: 10 }, t3: { ts: 4.55, ang: 0.33, v0: 8 } };       // 中央から入るボール（再抽選・リフター）：入り方を決めて、止まる時間と角度を、そろえる
+  let sfxLv = [1, 2, 3].includes(saved.sfx) ? saved.sfx : 3;     // 効果音の迫力（1＝ふつう／2＝大／3＝特大）
+  HySfx.setLevel(sfxLv);
   let spinMul = 1, spinTarget = 1;
   function forceAlign(key, dur, inner = false) {
     const T = HyozanPhys.TIER[key], omega = HyozanPhys.OMEGA0 * T.spd, sg = Math.sign(omega);
@@ -95,12 +97,12 @@ const Hyozan = (() => {
   const forceOn = () => FORCE_KEYS.filter((k) => force[k]);
   let multi = null;                           // 複数球抽選：3段目に、同時に乗って転がるボール
   let lot = null, pendingStep = null;          // 抽選の演出（×?・トーチ・ダイヤ）／まだ結果に反映していないステップ          // 穴に入る間際の、スローモーションと、ボールへの寄り（0〜1）
-  let meds = [], pops = [], sparks2 = [], flashA = 0, rainAcc = 0, spoutT = 0, ledShown = -1, countT = 0;      // ドパドパ演出（メダル・擬音・火花・光・数字のカウントアップ）
+  let meds = [], pops = [], sparks2 = [], flashA = 0, rainAcc = 0, spoutT = 0, ledShown = -1, countT = 0, rattleT = 0;      // ドパドパ演出（メダル・擬音・火花・光・数字のカウントアップ）
   let rushVerdict = null;                                        // 最上階（ラッシュ）で、球が入った直後の「継続／終了」の大きな表示
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
 
-  const save = () => store.set(KEY, { st, bet, stats, fast, cam: camMode, camV: 3, force });
+  const save = () => store.set(KEY, { st, bet, stats, fast, cam: camMode, camV: 3, force, sfx: sfxLv });
 
   /* ───── 描画 ───── */
   const COLORS = { UP: ['#f5c242', '#2a1d00'], DIA: ['#2fb7e8', '#02222e'], TORCH: ['#ff8a3d', '#2e1200'], RUSH: ['#ff4d6d', '#fff'], END: ['#8a1c3a', '#fff'], Q: ['#e24fb2', '#fff'], CQ: ['#e24fb2', '#fff'] };
@@ -723,13 +725,17 @@ const Hyozan = (() => {
     const on = forceOn();
     $('#hySetState').textContent = on.length ? `確定UP：${on.map((k) => k.slice(1)).join('・')}段目` : '確定UP：なし';
     setBtn.classList.toggle('on', on.length > 0);
-    $$('.hy-sw').forEach((b) => {
+    $$('.hy-sw[data-force]').forEach((b) => {
       const k = b.dataset.force, v = !!force[k];
       b.setAttribute('aria-checked', String(v)); b.querySelector('b').textContent = v ? 'ON' : 'OFF';
     });
   }
+  const lvBtn = $('#hySfxLv');
+  const SFX_NAMES = ['', 'ふつう', '大', '特大'];
+  lvBtn.addEventListener('click', () => { sfxLv = sfxLv % 3 + 1; HySfx.setLevel(sfxLv); lvBtn.querySelector('b').textContent = SFX_NAMES[sfxLv]; save(); HySfx.win(2); });
+  lvBtn.querySelector('b').textContent = SFX_NAMES[sfxLv];
   setBtn.addEventListener('click', () => { setPanel.hidden = !setPanel.hidden; setBtn.setAttribute('aria-expanded', String(!setPanel.hidden)); });
-  $$('.hy-sw').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.force; force[k] = !force[k]; save(); renderStatus(); }));
+  $$('.hy-sw[data-force]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.force; force[k] = !force[k]; save(); renderStatus(); }));
 
   function renderStatus() {
     renderForce();
@@ -996,6 +1002,11 @@ const Hyozan = (() => {
     timeScale += (tsT - timeScale) * (1 - Math.exp(-8 * dt0));
     focus += (focusT - focus) * (1 - Math.exp(-5 * dt0));
     const dt = (fast ? dt0 * 2.2 : dt0) * timeScale;       // 倍速：皿もボールも、速く進める
+    if (playing && (phase === 'roll' || phase === 'multi')) {                              // 転がる間、ジャラジャラ
+      const q = phase === 'multi' ? (multi && multi.pbs.find((x) => x && !x.done)) : pb;
+      rattleT -= dt0;
+      if (q && !q.done && rattleT <= 0) { const sp = Math.min(1, Math.hypot(q.vx, q.vz) / 14); HySfx.rattle(sp); rattleT = 0.06 + 0.09 * (1 - sp); }
+    }
     spinMul += (spinTarget - spinMul) * (1 - Math.exp(-6 * dt0));
     wheelRot += dt * 0.38 * spinMul;
     fxUpdate(dt0);

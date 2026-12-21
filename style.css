@@ -407,6 +407,7 @@ canvas[hidden] { display: none; }
 .hy-sw-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(127,179,217,.22); font-size: .85rem; color: #e8f2ff; font-weight: 700; }
 .hy-sw { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px 3px 4px; border-radius: 999px; border: 1px solid #4b7aa8; background: #0a1a2e; color: #9fc3e6; font-weight: 800; font-size: .74rem; min-width: 70px; }
 .hy-sw i { width: 22px; height: 22px; border-radius: 50%; background: #4b7aa8; transition: transform .15s, background .15s; }
+.hy-lv { padding: 5px 14px; border-color: #ffb08a; color: #ffb08a; }
 .hy-sw[aria-checked="true"] { background: #7a2418; border-color: #ff7a55; color: #fff; }
 .hy-sw[aria-checked="true"] i { background: #ffb08a; transform: translateX(0); }
 .hy-stage.tense { animation: hyTense .5s ease-in-out infinite alternate; }
