@@ -99,7 +99,7 @@ const Hyozan = (() => {
   const forceOn = () => FORCE_KEYS.filter((k) => force[k]);
   let multi = null;                           // 複数球抽選：3段目に、同時に乗って転がるボール
   let lot = null, pendingStep = null;          // 抽選の演出（×?・トーチ・ダイヤ）／まだ結果に反映していないステップ          // 穴に入る間際の、スローモーションと、ボールへの寄り（0〜1）
-  let meds = [], pops = [], sparks2 = [], flashA = 0, rainAcc = 0, spoutT = 0, ledShown = -1, countT = 0, rattleT = 0;      // ドパドパ演出（メダル・擬音・火花・光・数字のカウントアップ）
+  let meds = [], pops = [], sparks2 = [], flashA = 0, rainAcc = 0, spoutT = 0, ledShown = -1, countT = 0, rattleT = 0, stars = [], sweeps = [], burst = 0, burstA = 0, glT = 0, lastSweepT = -1e9, glAcc = 0;      // ドパドパ演出（メダル・擬音・火花・光・数字のカウントアップ）
   let rushVerdict = null;                                        // 最上階（ラッシュ）で、球が入った直後の「継続／終了」の大きな表示
   let rushView = null, torchShow = null, sparks = [];          // ブリザードラッシュの演出／トーチチャンスの表示／終了時の火花
   let center = ['氷山クルーン', ''];
@@ -621,16 +621,32 @@ const Hyozan = (() => {
     lastFlashT = n;
     return true;
   }
-  function fxFlash(a) { if (flashAllowed()) flashA = Math.max(flashA, Math.min(a, 0.3)); }
+  function fxFlash(a) { if (flashAllowed()) flashA = Math.max(flashA, Math.min(a, 0.45)); }
+
+  // ギラギラ演出（パチンコ風）：きらめく星・光の筋・後光・ラッシュ中の周りのランプ。
+  // 全画面の高速な点滅ではなく、小さな光と、ゆっくりした動きで見せる（光の筋は、500ミリ秒に1回まで）。「控えめ」では、出さない
+  const GLITTER = ['#fff7c2', '#ffd24a', '#ffffff', '#9be8ff', '#ff9ad5'];
+  function fxGlitter(n) {
+    if (!flashMode) return;
+    for (let i = 0; i < n && stars.length < 170; i++) stars.push({ x: rr(6, CW - 6), y: rr(6, CH - 6), s: rr(6, 17), t: -rr(0, 0.35), life: rr(0.7, 1.4), c: GLITTER[(Math.random() * GLITTER.length) | 0] });
+  }
+  function fxSweep() {
+    if (!flashMode) return;
+    const n = performance.now();
+    if (n - lastSweepT < 500) return;
+    lastSweepT = n; sweeps.push({ t: 0 });
+  }
+  function fxBurst(sec) { if (flashMode) burst = Math.max(burst, sec); }
+  function fxGlare(star, sec, sweep) { fxGlitter(star); fxBurst(sec); if (sweep) fxSweep(); }
 
   // 払い出しの大きさ（ベット何枚ぶんか）に合わせて、演出を大きく
   function fxPayout(s) {
     if (s.pay <= 0) return;
     const mult = s.pay / Math.max(1, bet);
     fxSpout(Math.round(Math.min(150, 4 + mult * 7)), Math.min(1, 0.4 + mult / 14));
-    if (mult >= 12) { fxPop('ドパドパドパ!!', 1.3); fxFlash(0.55); fxRain(40); HySfx.win(3); }
-    else if (mult >= 6) { fxPop('ドパドパ!!', 1.1); fxFlash(0.35); HySfx.win(2); }
-    else if (mult >= 3) { fxPop('ドパッ!', 0.9); HySfx.win(1); }
+    if (mult >= 12) { fxPop('ドパドパドパ!!', 1.3); fxFlash(0.55); fxRain(40); HySfx.win(3); fxGlare(70, 1.8, true); }
+    else if (mult >= 6) { fxPop('ドパドパ!!', 1.1); fxFlash(0.35); HySfx.win(2); fxGlare(40, 1.1, true); }
+    else if (mult >= 3) { fxPop('ドパッ!', 0.9); HySfx.win(1); fxGlare(18, 0, false); }
   }
 
   function fxUpdate(dt) {
@@ -652,6 +668,16 @@ const Hyozan = (() => {
     for (const p of sparks2) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
     sparks2 = sparks2.filter((p) => p.t < p.life);
     flashA = Math.max(0, flashA - dt * 1.6);
+    glT += dt;
+    for (const p of stars) p.t += dt;
+    stars = stars.filter((p) => p.t < p.life);
+    for (const p of sweeps) p.t += dt;
+    sweeps = sweeps.filter((p) => p.t < 0.85);
+    burst = Math.max(0, burst - dt);
+    burstA += ((burst > 0 && flashMode ? 1 : 0) - burstA) * Math.min(1, dt * 3.5);                  // 後光は、ゆっくり、現れて、ゆっくり、消える（点滅ではない）
+    if (playing && rushView && !rushView.done && flashMode) {                                            // ラッシュ中は、ずっと、星がきらめく
+      glAcc += dt * (16 + Math.min(34, (rushView.round || 0) * 3)); const k = Math.floor(glAcc); if (k > 0) { glAcc -= k; fxGlitter(k); }
+    }
     // ブリザードラッシュ中は、連荘が増えるほど、ずっとメダルが降る
     if (playing && rushView && !rushView.done) {
       rainAcc += dt * (24 + Math.min(110, (rushView.round || 0) * 9));          // ラッシュ中は、最初から、たくさん降り、連荘が増えるほど、増える
@@ -671,9 +697,51 @@ const Hyozan = (() => {
     }
   }
 
+  function drawGlare() {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    if (burstA > 0.02) {                                                  // 後光：ゆっくり回る、光の筋
+      const n = 16, a0 = glT * 0.45, cx = CW / 2, cy = CH * 0.52;
+      ctx.fillStyle = `rgba(255,214,110,${0.22 * burstA})`;
+      for (let i = 0; i < n; i += 2) {
+        const a = a0 + (i / n) * TAU, b = a0 + ((i + 1) / n) * TAU;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 520, cy + Math.sin(a) * 520); ctx.lineTo(cx + Math.cos(b) * 520, cy + Math.sin(b) * 520); ctx.closePath(); ctx.fill();
+      }
+    }
+    for (const sw of sweeps) {                                            // 光の筋：斜めに、さっと、流れる
+      const x = -90 + (sw.t / 0.85) * (CW + 180);
+      ctx.save(); ctx.translate(x, CH / 2); ctx.rotate(-0.45);
+      const g = ctx.createLinearGradient(-45, 0, 45, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,250,215,0.42)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(-45, -CH, 90, CH * 2);
+      ctx.restore();
+    }
+    for (const p of stars) {                                              // きらめく星（四角い光）：1つ1つの点滅は、ゆっくり
+      if (p.t < 0) continue;
+      const r = p.s * Math.sin(Math.PI * p.t / p.life);
+      if (r < 0.6) continue;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.fillStyle = p.c;
+      ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.quadraticCurveTo(0, 0, 0, r); ctx.quadraticCurveTo(0, 0, -r, 0); ctx.quadraticCurveTo(0, 0, 0, -r); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    if (playing && rushView && !rushView.done) {                          // ラッシュ中：画面のまわりを、ランプが走る（1つのランプは、1秒に2回以下）
+      const gap = 22, per = 2 * (CW + CH - 20), cnt = Math.floor(per / gap), step = Math.floor(glT * 8);
+      for (let i = 0; i < cnt; i++) {
+        if ((((i - step) % 6) + 6) % 6 > 2) continue;
+        let d = (i * gap) % per, x, y;
+        if (d < CW - 10) { x = 5 + d; y = 5; } else if ((d -= CW - 10) < CH - 10) { x = CW - 5; y = 5 + d; } else if ((d -= CH - 10) < CW - 10) { x = CW - 5 - d; y = CH - 5; } else { d -= CW - 10; x = 5; y = CH - 5 - d; }
+        ctx.fillStyle = i % 2 ? 'rgba(255,214,90,.9)' : 'rgba(255,255,255,.9)';
+        ctx.beginPath(); ctx.arc(x, y, 3.2, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,200,80,.25)'; ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawFx() {
     const restMaxNow = rushView ? 4.5 : 2.2;
     if (flashA > 0.01) { ctx.fillStyle = `rgba(255,248,220,${flashA * 0.55})`; ctx.fillRect(0, 0, CW, CH); }
+    if (flashMode) drawGlare();
     for (const m of meds) {                                // メダル（くるくる回りながら）
       const w = Math.max(1.5, m.s * Math.abs(Math.cos(m.ph))), h = m.s;
       ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.a * 0.15);
@@ -930,7 +998,7 @@ const Hyozan = (() => {
     }
     switch (s.kind) {
       case 'up':
-        fxSparkle(CW / 2, CH * 0.5, 36, '#9be8ff'); fxFlash(0.18);
+        fxSparkle(CW / 2, CH * 0.5, 36, '#9be8ff'); fxFlash(0.18); fxGlare(26, 0.8, true);
         HySfx.up();
         line = s.wheel === 't1' ? 'UP！ 2段目へ' : `UP！ 3段目へ（ボール${s.balls}球${s.noHold ? '・ホールドなし→トーチ全点灯' : ''}）`;
         if (s.wheel === 't2') view.held = 0;
@@ -941,7 +1009,7 @@ const Hyozan = (() => {
         fxSparkle(CW / 2, CH * 0.45, 40, s.color === 'y' ? '#ffd23a' : '#5dff8a');
         view.ty = s.ty; view.tg = s.tg;
         torchShow = { t: 1.8, color: s.color, got: s.got };
-        if (s.got) { big('BONUS!', s.color === 'y' ? '3段目 3倍以上 確定!' : 'ダイヤボーナス ×2倍!'); fxSpout(60, 0.9); fxPop('ドパドパ!!', 1.1); fxFlash(0.4); }
+        if (s.got) { big('BONUS!', s.color === 'y' ? '3段目 3倍以上 確定!' : 'ダイヤボーナス ×2倍!'); fxSpout(60, 0.9); fxPop('ドパドパ!!', 1.1); fxFlash(0.4); fxGlare(50, 1.4, true); }
         line = `トーチチャンス！ ${s.color === 'y' ? 'イエロー' : 'グリーン'}トーチ獲得` + (s.got ? (s.color === 'y' ? '　→ イエロートーチボーナス！ 次の3段目は3倍以上' : '　→ グリーントーチボーナス！ 次のダイヤボーナスが2倍') : '');
         break;
       case 'out':
@@ -952,7 +1020,7 @@ const Hyozan = (() => {
       case 'dia':
         view.dia = s.dia;
         line = `ダイヤチャレンジ！ +${s.k}個（${s.full ? '8個そろった！' : `${s.dia}/8`}）` + (s.full ? `　ボーナス +${s.bonus}` : '');
-        if (s.full) { HySfx.win(3); big('DIAMOND!', `+${s.bonus} コイン`); fxRain(100); fxPop('ドパドパドパ!!', 1.3); fxFlash(0.6); fxSparkle(CW / 2, CH * 0.45, 60, '#9be8ff'); } else { HySfx.dia(s.k); fxSparkle(CW / 2, CH * 0.5, 14 + 6 * s.k, '#9be8ff'); }
+        if (s.full) { HySfx.win(3); big('DIAMOND!', `+${s.bonus} コイン`); fxRain(100); fxPop('ドパドパドパ!!', 1.3); fxFlash(0.6); fxSparkle(CW / 2, CH * 0.45, 60, '#9be8ff'); fxGlare(90, 2.2, true); } else { HySfx.dia(s.k); fxSparkle(CW / 2, CH * 0.5, 14 + 6 * s.k, '#9be8ff'); }
         break;
       case 'hold':
         view.held = s.heldN; view.slots = s.slots.slice();
@@ -960,7 +1028,7 @@ const Hyozan = (() => {
         line = `${label} ホールド！` + (s.held ? `　ボールが残ります（${s.heldN}/3）` : '　（ホールドはいっぱい）') + `　+${s.pay}`;
         break;
       case 'enter':
-        fxRain(120); fxSpout(60, 1); fxPop('ドバァァッ!!', 1.3); fxFlash(0.6); fxSparkle(CW / 2, CH * 0.4, 60, '#bff3ff');
+        fxRain(120); fxSpout(60, 1); fxPop('ドバァァッ!!', 1.3); fxFlash(0.6); fxSparkle(CW / 2, CH * 0.4, 60, '#bff3ff'); fxGlare(100, 2.4, true);
         HySfx.enter(); HySfx.rush(true, 0); buzzSafe([60, 40, 100]);
         line = 'ブリザードラッシュ 突入！！';
         big('BLIZZARD RUSH!!', '天井へ');
@@ -980,8 +1048,9 @@ const Hyozan = (() => {
         line = `${s.round}連荘！ ×${s.m}${s.dbl ? '（10連荘以降は2倍）' : ''}　+${s.pay}` + (s.end ? `　ラッシュ終了　合計 +${rushTotal}` : '　継続！');
         prog('rush', s.round);
         if (rushView) { rushView.round = s.round; rushView.total = rushTotal; if (s.end) spawnSparks(); }
-        if (s.end) { fxSpout(120, 1); fxRain(90); fxPop('ドバドバドバ!!!', 1.4); fxFlash(0.7); fxSparkle(CW / 2, CH * 0.45, 70, '#ffe27a'); }
-        else if (s.round >= 3) fxPop(`${s.round}連荘!`, 0.9 + Math.min(0.5, s.round * 0.04));
+        if (s.end) { fxSpout(120, 1); fxRain(90); fxPop('ドバドバドバ!!!', 1.4); fxFlash(0.7); fxSparkle(CW / 2, CH * 0.45, 70, '#ffe27a'); fxGlare(60, 1.4, true); }
+        else fxGlare(24 + Math.min(40, s.round * 4), 0.7, true);
+        if (!s.end && s.round >= 3) fxPop(`${s.round}連荘!`, 0.9 + Math.min(0.5, s.round * 0.04));
         rushVerdict = { t: 0, life: s.end ? 2.4 : 2.0, cont: !s.end, round: s.round, m: s.m, pay: s.pay, total: rushTotal };
         if (s.round > stats.best) stats.best = s.round;
         if (s.end) xp(s.round * 2);                                  // 終了の表示は、rushVerdict（画面の中ほど）で、大きく出す
