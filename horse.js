@@ -28,6 +28,14 @@
     in: $('#hrIn'), won: $('#hrWon'), net: $('#hrNet'), rate: $('#hrRate'), hist: $('#hrHist'), cheerN: $('#hrCheerN'),
   };
 
+  // コース映像（horse3d.js）。lane＝これまでのレーン表示
+  const glCv = $('#hrGl'), box = cv.parentElement, viewBar = $('#hrViews');
+  const VIEWS = ['tv', 'mine', 'wide', 'lane'];
+  let view = store.get('coinpark.hrview', 'tv');
+  if (!VIEWS.includes(view)) view = 'tv';
+  let lastT = 0, glInited = false;
+  const video = () => view !== 'lane' && HorseCourse.ok;
+
   let bet = 10, kind = 'win', pick = 3;               // kind: win = 単勝 / place = 複勝
   let race = null;                                     // 今のレース（賭ける前から用意する）
   let run = null;                                      // 走っている最中の状態
@@ -143,6 +151,53 @@
 
   /* ───── 描画 ───── */
   function draw(t) {
+    lastT = t;
+    if (video()) drawVideo(t); else drawLane(t);
+  }
+
+  // コース映像：3D は HorseCourse が描き、この 2D のキャンバスは、上にかさねる表示（順位・残り距離）だけ
+  function drawVideo(t) {
+    const p = race.runners.map((_, i) => (run ? posAt(run, i, t) : 0));
+    const lead = Math.max(...p);
+    HorseCourse.render({ t, p, fin: run ? run.finish : null, running: !!run && t >= 0, over: !!run && t > run.finish[run.order[0]] + 0.2, pick: pick - 1 });
+    ctx.clearRect(0, 0, W, H);
+    const outline = (text, x, y) => { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,20,40,.85)'; ctx.strokeText(text, x, y); ctx.fillText(text, x, y); };
+    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f4ecda';
+    ctx.textAlign = 'left';
+    outline(`第${raceNo}レース　1200m`, 8, 14);
+    ctx.textAlign = 'right';
+    outline(!run ? '' : t < 0 ? 'ゲートイン' : lead >= 1 ? 'ゴール' : `残り ${Math.max(0, Math.round((1 - lead) * 1200))}m`, W - 8, 14);
+
+    // 順位の帯（左が先頭）
+    const order = p.map((_, i) => i).sort((a, b) => (p[b] - p[a]) || (run ? run.finish[a] - run.finish[b] : a - b));
+    ctx.textAlign = 'center';
+    ctx.font = '800 11px system-ui, sans-serif';
+    order.forEach((i, k) => {
+      const x = 18 + k * 25, y = H - 14;
+      ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS[i]; ctx.fill();
+      ctx.lineWidth = i === pick - 1 ? 3 : 1.5;
+      ctx.strokeStyle = i === pick - 1 ? '#f0b93a' : '#15120f'; ctx.stroke();
+      ctx.fillStyle = '#15120f';
+      ctx.fillText(String(i + 1), x, y + 1);
+    });
+
+    // 応援の火花：賭けたペンギンの頭の上
+    if (run && run.sparks.length) {
+      const sp = HorseCourse.screenPos(run.pick - 1);
+      ctx.fillStyle = '#ffe27a';
+      ctx.font = '800 14px system-ui, sans-serif';
+      for (const s of run.sparks) {
+        ctx.globalAlpha = Math.max(0, 1 - (t - s.t) / 0.7);
+        ctx.fillText('★', sp.x + ((s.t * 37) % 1 - 0.5) * 34, sp.y - (t - s.t) * 26);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawLane(t) {
     ctx.clearRect(0, 0, W, H);
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, '#0a2a4a');
@@ -318,6 +373,7 @@
     const top3 = r.order.slice(0, 3).map((i, k) => `${k + 1}着 ${race.runners[i].no}番`).join('　');
     if (hit) {
       Wallet.add(pay, 'horse');
+      Ranking.hit('horse', pay - r.bet, r.bet);
       try {
         Progress.event('raceWin');
         if (r.kind === 'win') Progress.event('longshot', Math.floor(odds));
@@ -357,6 +413,20 @@
     Sfx.tick();
     if (run.cheers === CHEER_NEED) { Sfx.power(); Toast.show('応援ボーナス　的中なら配当+10%', 2200); }
   });
+  function applyView() {
+    if (view !== 'lane' && !HorseCourse.ok) view = 'lane';
+    const vid = video();
+    box.classList.toggle('vid', vid);
+    glCv.hidden = !vid;
+    if (vid) HorseCourse.setMode(view);
+    $$('.chip[data-hrview]').forEach((b) => { const on = b.dataset.hrview === view; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    draw(lastT);
+  }
+  $$('.chip[data-hrview]').forEach((b) => b.addEventListener('click', () => {
+    view = b.dataset.hrview;
+    store.set('coinpark.hrview', view);
+    applyView();
+  }));
   Wallet.onChange(() => { if (race) refresh(); });
   window.addEventListener('pagehide', settleNow);
 
@@ -366,5 +436,12 @@
   refresh();
   draw(0);
 
-  registerGame('horse', { show() { draw(0); refresh(); }, hide() { settleNow(); } });
+  registerGame('horse', {
+    show() {
+      if (!glInited) { glInited = true; viewBar.hidden = !HorseCourse.init(glCv, COLORS); }   // 3D は、このタブを開くまで用意しない
+      applyView();
+      refresh();
+    },
+    hide() { settleNow(); },
+  });
 })();

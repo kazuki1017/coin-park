@@ -74,6 +74,7 @@
         const bonus = Math.round(s * 0.1 * Math.min(streak, MAX_STREAK_BONUS));
         const payout = s * 2 + bonus;
         Wallet.add(payout);
+        Ranking.hit('toss', payout - s, s);
         streak += 1;
         Sfx.win();
         Haptics.buzz(30);

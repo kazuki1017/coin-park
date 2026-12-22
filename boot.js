@@ -9,6 +9,7 @@
     if (!Games[name] || name === current) return;
     if (current) Games[current].hide();
     current = name;
+    Ranking.enter(name);
     tabs.forEach((t) => {
       const on = t.dataset.game === name;
       t.classList.toggle('active', on);
@@ -41,6 +42,11 @@
   };
   muteBtn.addEventListener('click', () => { Sfx.toggle(); renderMute(); });
   renderMute();
+
+  const lvlBtns = $$('.chip[data-sfxlvl]');
+  const renderLvl = () => lvlBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.sfxlvl) === Sfx.level));
+  lvlBtns.forEach((b) => b.addEventListener('click', () => { Sfx.setLevel(Number(b.dataset.sfxlvl)); renderLvl(); Sfx.coin(); }));
+  renderLvl();
 
   // ページ非表示中はゲームループを止める
   document.addEventListener('visibilitychange', () => {

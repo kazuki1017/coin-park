@@ -1183,6 +1183,7 @@ const Hyozan = (() => {
   }
 
   function finishBall() {
+    if (ballWin > bet) Ranking.hit('hyozan', ballWin - bet, bet);
     playing = false; phase = 'idle'; pb = null; trav = null; gen = null; spinTarget = 1;
     if (rushView) rushView.done = 2.5;
     const keepSlots = st.slots.slice();

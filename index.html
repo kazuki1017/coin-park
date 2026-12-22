@@ -8,7 +8,7 @@
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・氷山クルーン・ボール抽選・ペンギンダービー・コイントス・コインキャッチが遊べるコインゲームサイト。図鑑・ミッション・期間限定イベントも。">
 <script src="guard.js?v=20261220e"></script>
-<link rel="stylesheet" href="style.css?v=20261222m">
+<link rel="stylesheet" href="style.css?v=20261222p">
 </head>
 <body>
 
@@ -43,9 +43,12 @@
   <button class="tab" role="tab" data-game="hyozan">氷山クルーン</button>
   <button class="tab" role="tab" data-game="bingo">ボール抽選</button>
   <button class="tab" role="tab" data-game="horse">ペンギンダービー</button>
+  <button class="tab" role="tab" data-game="slot">ペンギンスロット</button>
+  <button class="tab" role="tab" data-game="dice">チンチロ</button>
   <button class="tab" role="tab" data-game="toss">コイントス</button>
   <button class="tab" role="tab" data-game="catch">コインキャッチ</button>
   <button class="tab" role="tab" data-game="zukan">図鑑</button>
+  <button class="tab" role="tab" data-game="rank">ランキング</button>
   <button class="tab" role="tab" data-game="quest">ミッション</button>
 </nav>
 
@@ -276,6 +279,7 @@
     <div class="row controls">
       <button class="primary" id="bnGo">抽選スタート（<span id="bnCost">10</span>）</button>
       <button class="seg toggle" id="bnFast" aria-pressed="false">倍速</button>
+      <button class="seg toggle" id="bnAuto" aria-pressed="false">オート</button>
       <button class="seg" id="bnSkip" hidden>結果へ</button>
     </div>
     <p id="bnMsg" class="msg" aria-live="polite">ベットとカードの枚数を決めて、抽選スタート。</p>
@@ -301,7 +305,15 @@
   <!-- ───── ペンギンダービー（競馬） ───── -->
   <section class="game" id="game-horse">
     <p class="lead">氷のコースを走る、8羽のペンギンのレース。1着を当てる<b>単勝</b>、3着以内を当てる<b>複勝</b>に賭けます。オッズは、その場の調子で変わります。</p>
+    <div class="views" id="hrViews" role="group" aria-label="映像の切り替え" hidden>
+      <span class="views-label">映像</span>
+      <button class="chip" data-hrview="tv" aria-pressed="true">実況</button>
+      <button class="chip" data-hrview="mine" aria-pressed="false">自分の1羽</button>
+      <button class="chip" data-hrview="wide" aria-pressed="false">俯瞰</button>
+      <button class="chip" data-hrview="lane" aria-pressed="false">レーン</button>
+    </div>
     <div class="canvas-box hr-box">
+      <canvas id="hrGl" aria-hidden="true" hidden></canvas>
       <canvas id="hrCv" aria-label="レースのコース"></canvas>
     </div>
     <div class="hr-list" id="hrList" role="group" aria-label="出走表（賭けるペンギンを選ぶ）"></div>
@@ -335,6 +347,7 @@
         <li><b>単勝</b>は、1着だけが当たり。<b>複勝</b>は、3着以内なら当たり（そのぶん、倍率は低め）。配当は、ベット × 表のオッズです。</li>
         <li>オッズは、各ペンギンの勝つ確率から、控除率10%を引いて決めます（還元率 約90%）。着順は、スタートの時点で決まり、強いペンギンほど勝ちやすいですが、波乱もあります。</li>
         <li><b>応援</b>：レース中に20回以上タップして、賭けたペンギンが当たると、配当が +10%。見た目の応援で、着順は変わりません。</li>
+        <li>映像は、<b>実況</b>（先頭を追う。ゴール前はゴール板の横）、<b>自分の1羽</b>（賭けたペンギンを追う）、<b>俯瞰</b>、<b>レーン</b>（これまでの表示）から選べます。3Dが使えない環境では、レーン表示だけです。</li>
         <li>「結果へ」で、レースを、すぐ終わらせます。</li>
       </ul>
     </details>
@@ -361,6 +374,97 @@
         <li>期間限定イベントの間は、限定キャラが、出やすくなります。イベントが終わっても、集めたキャラは、図鑑に残ります。</li>
       </ul>
     </details>
+  </section>
+
+  <!-- ───── ペンギンスロット ───── -->
+  <section class="game" id="game-slot">
+    <p class="lead">リール3本・中段1ライン。レバーを叩いて、停止ボタンでリールを止めます。</p>
+    <div class="canvas-box sl-box"><canvas id="slCv" aria-label="リール"></canvas></div>
+    <div class="sl-panel">
+      <div class="sl-lamp" id="slLamp">目押し</div>
+      <div class="sl-role" id="slRole">–</div>
+    </div>
+    <div class="row sl-stops" role="group" aria-label="停止ボタン">
+      <button class="sl-stop" data-i="0">停止　左</button>
+      <button class="sl-stop" data-i="1">停止　中</button>
+      <button class="sl-stop" data-i="2">停止　右</button>
+    </div>
+    <div class="row bets" role="group" aria-label="ベット">
+      <button class="chip" data-slbet="10">10</button>
+      <button class="chip" data-slbet="50">50</button>
+      <button class="chip" data-slbet="100">100</button>
+    </div>
+    <div class="row controls">
+      <button class="primary" id="slLever">レバー（<span id="slCost">10</span>）</button>
+      <button class="seg toggle" id="slAuto" aria-pressed="false">オート</button>
+    </div>
+    <p id="slMsg" class="msg" aria-live="polite">ベットを決めて、レバー。</p>
+    <div class="stats">
+      <div>投入 <b id="slIn">0</b></div>
+      <div>獲得 <b id="slWon">0</b></div>
+      <div>収支 <b id="slNet">0</b></div>
+      <div>最高配当 <b id="slBest">0</b></div>
+    </div>
+    <details class="howto">
+      <summary>遊び方・配当</summary>
+      <ul>
+        <li>レバーで、役が決まります（内部抽選）。そのあと、停止ボタンで、左・中・右の順に（スペースキーでも）止めます。中段に、同じ絵柄が3つそろうと、配当です。</li>
+        <li>配当（ベットに対する倍率）：リプレイ ×1（ベットが戻る）／ 貝 ×2 ／ 魚 ×5 ／ ペンギン ×12 ／ 氷山 ×30 ／ BAR ×100 ／ 7 ×300。</li>
+        <li>役の確率：ハズレ 69.8% ／ リプレイ 14% ／ 貝 12% ／ 魚 2.8% ／ ペンギン 0.9% ／ 氷山 0.4% ／ BAR 0.08% ／ 7 0.02%。</li>
+        <li>貝とリプレイは、どこで止めても、そろいます（最大4コマ引き込み）。<b>魚・ペンギン・氷山・BAR・7</b>は目押し：狙う絵柄が、中段の上2コマ以内にあるうちに止めます。取りこぼすと、配当なし。当たった回は、リールがゆっくり回り、目押しランプが点きます。</li>
+        <li>ハズレの回は、絵柄が、偶然そろわないよう、止まる位置が数コマずれます。</li>
+        <li>オートは、目押しを、ミスせずに行います。還元率は、目押しが完璧なとき、約89%です。</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ───── チンチロ ───── -->
+  <section class="game" id="game-dice">
+    <p class="lead">丼に、サイコロ3つ。親が先に振り、そのあと、子（自分）が、最大3回まで振ります。役の強い方が勝ち。</p>
+    <div class="canvas-box dc-box"><canvas id="dcCv" aria-label="丼とサイコロ"></canvas></div>
+    <div class="dc-rows">
+      <div><span>親</span><b id="dcDealer">–</b></div>
+      <div><span>子</span><b id="dcPlayer">–</b><small>振り <b id="dcTries">–</b></small></div>
+    </div>
+    <div class="row bets" role="group" aria-label="ベット">
+      <button class="chip" data-dcbet="10">10</button>
+      <button class="chip" data-dcbet="50">50</button>
+      <button class="chip" data-dcbet="100">100</button>
+      <button class="chip" data-dcbet="500">500</button>
+    </div>
+    <div class="row controls">
+      <button class="primary" id="dcGo">勝負（<span id="dcCost">10</span>）</button>
+      <button class="seg" id="dcRoll" disabled>振る</button>
+    </div>
+    <p id="dcMsg" class="msg" aria-live="polite">ベットを決めて、勝負。</p>
+    <div class="stats">
+      <div>投入 <b id="dcIn">0</b></div>
+      <div>獲得 <b id="dcWon">0</b></div>
+      <div>収支 <b id="dcNet">0</b></div>
+      <div>戦績 <b id="dcRec">0勝0敗</b></div>
+    </div>
+    <details class="howto">
+      <summary>遊び方・役</summary>
+      <ul>
+        <li>強さの順：ピンゾロ（1・1・1）＞ アラシ（ゾロ目。大きい数ほど強い）＞ シゴロ（4・5・6）＞ 目（2つ同じ数の、残りの1つ。6が最強）＞ 目なし ＞ ヒフミ（1・2・3）。</li>
+        <li>役が出たら、振るのをやめます。目なし（役が出ない）なら、最大3回まで振り直します。ヒフミは、出た時点で負けです。</li>
+        <li>子が勝つと、子の役の倍率：目 ×1 ／ シゴロ ×2 ／ アラシ ×3 ／ ピンゾロ ×5。親がヒフミなら、最低 ×2。</li>
+        <li>子が負けると、親の役の倍率ぶん、払います（ベット × 倍率。所持コインが足りなければ、ある分だけ）。子がヒフミなら、負けは、ベットの2倍。</li>
+        <li>引き分けは、親の勝ち。還元率は、約89%です。振る操作は、スペースキーでも。</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ───── ランキング ───── -->
+  <section class="game" id="game-rank">
+    <p class="lead">この端末の中だけの、自己ベストです（ほかの人との比較はできません）。</p>
+    <div class="rk-filter" id="rkFilter" role="group" aria-label="ゲームで絞り込む"></div>
+    <h2 class="q-h">一撃　1回の勝負の純増</h2>
+    <ol class="rk-list" id="rkHit"></ol>
+    <h2 class="q-h">1プレイ　タブを開いてから離れるまでの収支</h2>
+    <ol class="rk-list" id="rkPlay"></ol>
+    <p class="rk-note">一撃：ビンゴ1抽選・競馬1レース・氷山クルーン1球・スロット1回転・チンチロ1勝負・コインプッシャーの大当たりなど。1プレイは、純増が20以上のときに記録します。</p>
+    <button class="ghost" id="rkClear">記録を消す</button>
   </section>
 
   <!-- ───── ミッション・成長 ───── -->
@@ -434,30 +538,41 @@
 
 <div id="toasts" aria-live="polite"></div>
 
+<div class="prefs" role="group" aria-label="設定">
+  <span>効果音の大きさ</span>
+  <button class="chip" data-sfxlvl="0">小</button>
+  <button class="chip" data-sfxlvl="1">中</button>
+  <button class="chip" data-sfxlvl="2">大</button>
+</div>
+
 <footer>
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script src="main.js?v=20261222m"></script>
-<script src="season.js?v=20261222m"></script>
-<script src="progress.js?v=20261222m"></script>
-<script src="sharedjp.js?v=20261222m"></script>
-<script src="toss.js?v=20261222m"></script>
-<script src="catch.js?v=20261222m"></script>
-<script src="three.min.js?v=20261222m"></script>
-<script src="pusher3d.js?v=20261222m"></script>
-<script src="pusher.js?v=20261222m"></script>
-<script src="doubleup.js?v=20261222m"></script>
-<script src="jpchallenge.js?v=20261222m"></script>
-<script src="hyozan-core.js?v=20261222m"></script>
-<script src="hyozan-phys.js?v=20261222m"></script>
-<script src="hyozan3d.js?v=20261222m"></script>
-<script src="hyozan-sfx.js?v=20261222m"></script>
-<script src="hyozan.js?v=20261222m"></script>
-<script src="bingo.js?v=20261222m"></script>
-<script src="horse.js?v=20261222m"></script>
-<script src="collection.js?v=20261222m"></script>
-<script src="wheel.js?v=20261222m"></script>
-<script src="boot.js?v=20261222m"></script>
+<script src="main.js?v=20261222w"></script>
+<script src="season.js?v=20261222p"></script>
+<script src="progress.js?v=20261222p"></script>
+<script src="sharedjp.js?v=20261222p"></script>
+<script src="ranking.js?v=20261222p"></script>
+<script src="toss.js?v=20261222p"></script>
+<script src="catch.js?v=20261222p"></script>
+<script src="three.min.js?v=20261222p"></script>
+<script src="pusher3d.js?v=20261222p"></script>
+<script src="pusher.js?v=20261222p"></script>
+<script src="doubleup.js?v=20261222p"></script>
+<script src="jpchallenge.js?v=20261222p"></script>
+<script src="hyozan-core.js?v=20261222p"></script>
+<script src="hyozan-phys.js?v=20261222p"></script>
+<script src="hyozan3d.js?v=20261222p"></script>
+<script src="hyozan-sfx.js?v=20261222p"></script>
+<script src="hyozan.js?v=20261222p"></script>
+<script src="bingo.js?v=20261222p"></script>
+<script src="horse3d.js?v=20261222p"></script>
+<script src="horse.js?v=20261222p"></script>
+<script src="slot.js?v=20261222p"></script>
+<script src="dice.js?v=20261222v"></script>
+<script src="collection.js?v=20261222p"></script>
+<script src="wheel.js?v=20261222p"></script>
+<script src="boot.js?v=20261222p"></script>
 </body>
 </html>

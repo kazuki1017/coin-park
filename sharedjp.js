@@ -23,7 +23,7 @@ const SharedJP = (() => {
     lastAmt: Math.max(0, Math.floor(num(raw && raw.lastAmt))),
   };
 
-  const NAMES = { pusher: 'コインプッシャー', hyozan: '氷山クルーン', toss: 'コイントス', bingo: 'ボール抽選', horse: 'ペンギンダービー' };
+  const NAMES = { pusher: 'コインプッシャー', hyozan: '氷山クルーン', toss: 'コイントス', bingo: 'ボール抽選', horse: 'ペンギンダービー', slot: 'ペンギンスロット', dice: 'チンチロ' };
 
   const amtEl = () => $('#pjpAmt');
   const noteEl = () => $('#pjpNote');

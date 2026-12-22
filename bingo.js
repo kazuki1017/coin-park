@@ -16,12 +16,14 @@
 
   const el = {
     balls: $('#bnBalls'), now: $('#bnNow'), gold: $('#bnGold'), count: $('#bnCount'), cards: $('#bnCards'),
-    go: $('#bnGo'), fast: $('#bnFast'), skip: $('#bnSkip'), msg: $('#bnMsg'), cost: $('#bnCost'),
+    go: $('#bnGo'), fast: $('#bnFast'), auto: $('#bnAuto'), skip: $('#bnSkip'), msg: $('#bnMsg'), cost: $('#bnCost'),
     in: $('#bnIn'), won: $('#bnWon'), net: $('#bnNet'), best: $('#bnBest'),
   };
 
   let bet = 10, nCards = 1;
   let fast = false;
+  let auto = false;
+  let autoT = 0;
   let round = null;                                 // 進行中のラウンド（なければ null）
   let timer = 0;
   const stats = { ins: 0, won: 0, best: 0 };
@@ -188,6 +190,7 @@
     stats.best = Math.max(stats.best, best);
     if (pay > 0) {
       Wallet.add(pay, 'bingo');
+      Ranking.hit('bingo', pay - r.bet * r.cards.length, r.bet * r.cards.length);
       stats.won += pay;
       try {
         Progress.event('bingoWin');
@@ -203,6 +206,7 @@
     }
     renderStats();
     refresh();
+    if (auto) { clearTimeout(autoT); autoT = setTimeout(() => { if (auto) start(); }, 1100); }
   }
 
   // タブを離れる・ページを閉じるときは、残りを、すぐ最後まで進めて、配当を確定させる
@@ -222,6 +226,13 @@
   el.go.addEventListener('click', start);
   el.fast.addEventListener('click', () => { fast = !fast; el.fast.setAttribute('aria-pressed', String(fast)); });
   el.skip.addEventListener('click', settleNow);
+  const setAuto = (on) => {
+    auto = on;
+    el.auto.setAttribute('aria-pressed', String(on));
+    clearTimeout(autoT);
+    if (on && !round) autoT = setTimeout(() => { if (auto) start(); }, 300);
+  };
+  el.auto.addEventListener('click', () => setAuto(!auto));
   Wallet.onChange(refresh);
   window.addEventListener('pagehide', settleNow);
 
@@ -230,5 +241,5 @@
   refresh();
   showBlank();
 
-  registerGame('bingo', { show: refresh, hide() { settleNow(); } });
+  registerGame('bingo', { show: refresh, hide() { settleNow(); setAuto(false); } });
 })();

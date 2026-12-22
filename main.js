@@ -16,6 +16,8 @@ const store = {
 const Sfx = (() => {
   let ctx = null;
   let on = store.get('coinpark.sound', true);
+  const LEVELS = [0.4, 0.7, 1.0];                       // 効果音の大きさ：小・中・大（中が、初期設定）
+  let lvl = Number.isFinite(Number(store.get('coinpark.sfxlevel', 1))) ? Math.min(2, Math.max(0, Math.floor(Number(store.get('coinpark.sfxlevel', 1))))) : 1;
 
   // 単純な音。マスター（コンプ・リミッター）を通し、立ち上がりに数msのランプを付け、音程と音量を毎回少し揺らす
   function tone(freq, dur, type = 'sine', vol = 0.07, delay = 0) {
@@ -45,7 +47,7 @@ const Sfx = (() => {
       if (ctx.state !== 'running') ctx.resume();             // suspended のほか、iOS の interrupted からも戻す
       if (!master) {
         master = ctx.createGain();
-        master.gain.value = 0.7;
+        master.gain.value = LEVELS[lvl];
         const comp = ctx.createDynamicsCompressor();
         const lim = ctx.createWaveShaper();                  // やわらかい上限（tanh）：どれだけ重なっても 0.8 を超えない
         lim.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(((i - 1024) / 1024) * 2) * 0.8);
@@ -348,6 +350,56 @@ const Sfx = (() => {
     fmBell(1318.5 * jit(0.01), 0.07, 1.1, 0.06, 0.35);
   }
 
+  /* ── スロット：レバー・リールの回転・停止 ── */
+  function lever() {                                                     // レバーを叩く：ガチャッ
+    if (!ac()) return;
+    const t = ctx.currentTime;
+    thud(0.6, 1.1);
+    clink(0.7, 0.7, 0.012, true);
+    burst(t + 0.005, 'bandpass', 900, 0.08, 0.05);
+  }
+  let reelT = 0;
+  function reelTick() { if (ac()) burst(ctx.currentTime, 'bandpass', rnd(1100, 1900), 0.05 * rnd(0.6, 1), 0.012); }
+  function reelSpin(onOff) {                                             // 回転中のカタカタ（機械の刻み）
+    clearInterval(reelT);
+    reelT = 0;
+    if (!onOff || !on) return;
+    reelTick();
+    reelT = setInterval(reelTick, 46);
+  }
+  function reelStop() {                                                  // リールが止まる：ガコン
+    if (!ac()) return;
+    const t = ctx.currentTime;
+    thud(0.55, 1.0);
+    burst(t, 'bandpass', 1500, 0.05, 0.03);
+    clink(0.3, 0.8, 0.02, true);
+  }
+  function lamp() { fmBell(1318.5 * jit(0.004), 0.05, 0.5, 0, 0.2); }    // 目押しチャンスの合図
+
+  /* ── チンチロ：丼の中で、サイコロが、壁に当たって転がる ── */
+  function dice(ms = 1400) {
+    if (!ac()) return;
+    const t = ctx.currentTime;
+    let at = 0, gap = 0.05, k = 0;
+    while (at < ms / 1000) {
+      const fade = Math.max(0.15, 1 - at / (ms / 1000));
+      const x = t + at;
+      burst(x, 'bandpass', rnd(1700, 3300), 0.05 * fade * rnd(0.6, 1), 0.016);
+      ring(x, rnd(2400, 4300), 0.03 * fade, 0.06);                        // 陶器の、短いカチッ
+      if (k % 3 === 0) ring(x, 760 * rnd(0.98, 1.03), 0.014 * fade, 0.25);  // 丼が、かすかに鳴る
+      if (k % 4 === 1) thud(0.18 * fade, rnd(1.2, 1.6), at);
+      gap *= 1.09 * rnd(0.9, 1.1);
+      at += gap;
+      k++;
+    }
+  }
+  function diceSettle() {                                                // 止まる直前の、細かい数回
+    if (!ac()) return;
+    const t = ctx.currentTime;
+    [0, 0.07, 0.11].forEach((o) => { burst(t + o, 'bandpass', rnd(2000, 3000), 0.04, 0.014); ring(t + o, rnd(2600, 4000), 0.02, 0.05); });
+    ring(t + 0.02, 780, 0.02, 0.35);
+  }
+
   /* ── 競馬：ファンファーレ → 約2秒の静寂 → ゲート開放 → 蹄の音 → 歓声 ── */
   function fanfare() { sample('trumpet1', 0.42, { cents: 20, wet: 0.3 }) || fmBell(880, 0.1, 1.4, 0, 0.4); }
   function gate() {                                                      // ゲートが開く：金属の一撃と、ばね
@@ -544,6 +596,13 @@ const Sfx = (() => {
     tumble, mark, line, reach, gold,
     ball() { pip(0.035); },
     fanfare, gate, hoof, crowd,
+    lever, reelSpin, reelStop, lamp, dice, diceSettle,
+    get level() { return lvl; },
+    setLevel(n) {
+      lvl = Math.min(2, Math.max(0, Math.floor(n)));
+      store.set('coinpark.sfxlevel', lvl);
+      if (master) master.gain.setTargetAtTime(LEVELS[lvl], ctx.currentTime, 0.05);
+    },
   };
 })();
 

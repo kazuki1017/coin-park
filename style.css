@@ -622,3 +622,52 @@ body.season-winter::before {
 .tabs { flex-wrap: wrap; }
 .tab { flex: 1 1 22%; }
 .tab:nth-child(n+5) { flex: 1 1 15%; padding: 7px 4px; font-size: .8rem; font-weight: 600; }
+
+/* ペンギンダービー：コース映像（3D）の上に、2D の表示をかさねる */
+#hrGl { display: block; width: 100%; height: auto; aspect-ratio: 360 / 292; border-radius: 10px; background: #0a1c33; }
+#hrGl[hidden] { display: none; }
+.hr-box.vid #hrCv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: transparent; pointer-events: none; }
+
+/* ───── スロット・チンチロ・ランキング・設定 ───── */
+.sl-box, .dc-box { max-width: 380px; border: 3px solid var(--text); box-shadow: 4px 4px 0 var(--accent); }
+.sl-box canvas, .dc-box canvas { border-radius: 0; background: #15120f; }
+.sl-panel { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 10px 0 4px; min-height: 30px; }
+.sl-lamp {
+  padding: 3px 14px; border: 2px solid #5a1a14; background: #2a0d09; color: #6a2a22; font-weight: 900; letter-spacing: .3em; font-size: .8rem;
+}
+.sl-lamp.on { background: #e24a2c; color: #fff; border-color: #ffb08a; animation: slLamp 1s steps(1) infinite; }
+@keyframes slLamp { 0%, 49% { opacity: 1; } 50%, 100% { opacity: .55; } }
+.sl-role { min-width: 7em; text-align: left; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.sl-stops { gap: 8px; }
+.sl-stop {
+  min-width: 88px; padding: 12px 10px; font-weight: 900; font-size: .9rem; letter-spacing: .06em;
+  background: #b02a1c; color: #fff; border: 2px solid var(--text); border-radius: 3px; box-shadow: 3px 3px 0 var(--text);
+}
+.sl-stop:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--text); }
+.sl-stop:disabled { background: #3a2a26; color: var(--muted); box-shadow: none; }
+
+.dc-rows { max-width: 380px; margin: 10px auto 2px; display: grid; gap: 4px; text-align: left; }
+.dc-rows > div { display: flex; align-items: baseline; gap: 12px; padding: 5px 10px; background: var(--surface2); border: 1px solid rgba(244,236,218,.3); }
+.dc-rows span { color: var(--muted); font-weight: 800; letter-spacing: .2em; min-width: 1.6em; }
+.dc-rows b { font-variant-numeric: tabular-nums; letter-spacing: .08em; }
+.dc-rows small { margin-left: auto; color: var(--muted); }
+
+.rk-filter { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 8px; }
+.rk-filter .chip { min-width: 0; padding: 5px 10px; font-size: .78rem; }
+.rk-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 4px; text-align: left; }
+.rk-row {
+  display: grid; grid-template-columns: 2em auto 1fr; grid-template-areas: "no amt game" "no sub sub"; align-items: baseline; column-gap: 10px;
+  padding: 6px 10px; background: var(--surface2); border: 1px solid rgba(244,236,218,.3);
+}
+.rk-row.top1 { border-color: var(--gold); }
+.rk-row.fresh { box-shadow: inset 3px 0 0 var(--ok); }
+.rk-no { grid-area: no; font-weight: 900; font-size: 1.1rem; color: var(--muted); text-align: center; align-self: center; }
+.rk-row.top1 .rk-no { color: var(--gold); }
+.rk-amt { grid-area: amt; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.15rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.rk-game { grid-area: game; color: var(--muted); font-size: .8rem; }
+.rk-sub { grid-area: sub; color: var(--muted); font-size: .72rem; }
+.rk-empty { padding: 8px 10px; color: var(--muted); }
+.rk-note { margin: 0 0 12px; color: var(--muted); font-size: .76rem; line-height: 1.6; text-align: left; }
+
+.prefs { max-width: 720px; margin: 10px auto 0; padding: 0 16px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: .8rem; }
+.prefs .chip { min-width: 0; padding: 4px 14px; }
