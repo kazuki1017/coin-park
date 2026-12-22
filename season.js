@@ -26,7 +26,7 @@ const Season = (() => {
     const [, m, d] = e.end.split('-').map(Number);
     bar.replaceChildren();
     const b = document.createElement('b');
-    b.textContent = `❄ ${e.name} 開催中`;
+    b.textContent = `${e.name} 開催中`;
     const s = document.createElement('span');
     s.textContent = `${m}/${d}まで（あと${daysLeft(e)}日）　イベントミッション・限定キャラ・共通ジャックポット当選率${BOOST}倍`;
     bar.append(b, s);

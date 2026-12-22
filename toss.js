@@ -53,7 +53,7 @@
 
     busy = true;
     refresh();
-    say('投げた…！');
+    say('投げた');
     Progress.addXp(2);
     Sfx.flip();
 
@@ -80,11 +80,11 @@
         Progress.event('tossWin');
         Progress.event('streak', streak);
         Progress.addXp(5);
-        say(`${label}！当たり！ +${(payout - s).toLocaleString('ja-JP')} コイン` + (bonus ? `（ボーナス ${bonus} 込み）` : ''), 'win');
+        say(`${label}　当たり　+${(payout - s).toLocaleString('ja-JP')}` + (bonus ? `（ボーナス ${bonus} 込み）` : ''), 'win');
       } else {
         streak = 0;
         Sfx.lose();
-        say(`${label}…ハズレ。−${s.toLocaleString('ja-JP')} コイン`, 'lose');
+        say(`${label}　ハズレ　−${s.toLocaleString('ja-JP')}`, 'lose');
       }
       history.push({ result, win });
       renderHistory();

@@ -129,8 +129,8 @@
     el.gold.textContent = String(goldNo);
     el.count.textContent = `0 / ${DRAWS}`;
     el.skip.hidden = false;
-    say(`金ボールは ${goldNo} 番！ 当たりラインに入れば、配当2倍。抽選スタート…`);
-    Sfx.slot();
+    say(`金ボール ${goldNo}番　当たりラインに入ると配当2倍`);
+    Sfx.tumble();
     try { Progress.event('bingoPlay'); Progress.addXp(2); } catch { /* 進行状況が使えなくても遊べる */ }
     refresh();
     schedule(true);
@@ -156,11 +156,11 @@
 
     const onCard = r.cards.some((c) => c.includes(n));
     const { reachNow, lines } = paint(r);
-    if (n === r.goldNo && onCard) { Sfx.power(); say(`金ボール ${n} がカードに！`, 'win'); }
-    else if (lines > r.lastLines) { Sfx.win(); Haptics.buzz(25); say(`ビンゴ！ ${lines}ライン`, 'win'); }
-    else if (reachNow && !r.reached) { Sfx.power(); say('リーチ！'); }
-    else if (onCard) { Sfx.coin(); }
-    else { Sfx.tick(); }
+    if (n === r.goldNo && onCard) { Sfx.gold(); say(`金ボール ${n}`, 'win'); }
+    else if (lines > r.lastLines) { Sfx.line(); Haptics.buzz(25); say(`${lines}ライン`, 'win'); }
+    else if (reachNow && !r.reached) { Sfx.reach(); say('リーチ'); }
+    else if (onCard) { Sfx.mark(); }
+    else { Sfx.ball(); }
     if (reachNow) r.reached = true;
     r.lastLines = Math.max(r.lastLines, lines);
 
@@ -195,11 +195,11 @@
         Progress.event('won', pay);
         Progress.addXp(8 + best * 4);
       } catch { /* 同上 */ }
-      if (best >= 8) { Sfx.jackpot(); Haptics.buzz([60, 40, 60, 40, 140]); say(`フルカード！！ +${fmt(pay)} コイン`, 'win'); }
-      else { Sfx.win(); Haptics.buzz(30); say(`${best}ライン${gold ? '（金ボール2倍）' : ''} +${fmt(pay)} コイン`, 'win'); }
+      if (best >= 8) { Sfx.bigWin(); Haptics.buzz([60, 40, 60, 40, 140]); say(`全ライン成立　+${fmt(pay)}`, 'win'); }
+      else { Sfx.win(); Haptics.buzz(30); say(`${best}ライン${gold ? '（金ボール2倍）' : ''}　+${fmt(pay)}`, 'win'); }
     } else {
       Sfx.lose();
-      say('ライン成立なし…。もう一度！', 'lose');
+      say('ライン成立なし', 'lose');
     }
     renderStats();
     refresh();

@@ -99,7 +99,7 @@ const JPChallenge = (() => {
       balls.forEach((b) => { counts[b.bin]++; });
       let best = balls[2].bin;                             // 同数なら、最後のボール
       for (let i = 0; i < 3; i++) if (counts[i] > counts[best]) best = i;
-      msg.textContent = `${COLORS[best].label}！  ${COLORS[best].label}のJPチャンス！`;
+      msg.textContent = `${COLORS[best].label}ポット`;
       Sfx.win();
       finishTimer = setTimeout(() => finish(COLORS[best].id), 1500);
     }
@@ -125,7 +125,7 @@ const JPChallenge = (() => {
       running = true; result = null; onDone = done; lit = [0, 0, 0];
       const bins = pickBins(target);
       balls = bins.map((bin, i) => ({ bin, pts: makePath(bin), t0: 0.5 + i * 1.1, landed: false }));
-      msg.textContent = 'ボールが落ちて、JPチャンスの色が決まる…';
+      msg.textContent = '抽選中';
       modal.hidden = false;
       startT = performance.now();
       raf = requestAnimationFrame(frame);

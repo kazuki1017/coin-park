@@ -24,7 +24,7 @@
 
   $('#addCoins').addEventListener('click', () => {                   // 自分で遊ぶためのコインを、すぐ増やせる（仮想コイン）
     Wallet.add(10000, 'gift'); Sfx.win();
-    Toast.show('コインを10,000枚 増やしました');
+    Toast.show('コイン +10,000');
   });
 
   const vibBtn = $('#vib');

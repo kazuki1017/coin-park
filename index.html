@@ -8,7 +8,7 @@
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・氷山クルーン・ボール抽選・ペンギンダービー・コイントス・コインキャッチが遊べるコインゲームサイト。図鑑・ミッション・期間限定イベントも。">
 <script src="guard.js?v=20261220e"></script>
-<link rel="stylesheet" href="style.css?v=20261222c">
+<link rel="stylesheet" href="style.css?v=20261222m">
 </head>
 <body>
 
@@ -52,7 +52,7 @@
 <main>
   <!-- ───── コイントス ───── -->
   <section class="game" id="game-toss">
-    <p class="lead">表か裏かを当てよう。当たれば賭けたコインが2倍！連勝するとボーナスも付きます。</p>
+    <p class="lead">表か裏かを当てる。当たれば賭けたコインが2倍。連勝するとボーナス。</p>
 
     <div class="stage">
       <div class="coin-wrap" id="coinWrap">
@@ -84,7 +84,7 @@
 
   <!-- ───── コインキャッチ ───── -->
   <section class="game" id="game-catch">
-    <p class="lead">30秒間、落ちてくるコインをカゴでキャッチ！爆弾に当たると減点。獲得点数がそのままコインになります。</p>
+    <p class="lead">30秒間、落ちてくるコインをカゴで受ける。爆弾は減点。得点がそのままコインになります。</p>
     <div class="hud">
       <div>スコア <b id="catchScore">0</b></div>
       <div>のこり <b id="catchTime">30</b>秒</div>
@@ -109,7 +109,7 @@
         <div class="jp-pot red"><span>赤</span><b id="jpPotRed">200</b></div>
       </div>
       <div class="reels" aria-label="ジャックポット抽選">
-        <div class="reel">7️⃣</div><div class="reel">7️⃣</div><div class="reel">7️⃣</div>
+        <div class="reel" data-s="7">7</div><div class="reel" data-s="7">7</div><div class="reel" data-s="7">7</div>
       </div>
     </div>
     <div id="jpMsg" class="jp-msg" aria-live="polite"></div>
@@ -136,22 +136,22 @@
 
     <div class="powers" aria-label="パワーアップ">
       <button class="power" data-power="stroke" title="プッシャーが長く動く（20秒）［1キー］">
-        <span class="pw-ico">🔧</span><span class="pw-name">ロング<br>ストローク</span><span class="pw-cost">25</span><span class="pw-bar"><i></i></span>
+        <span class="pw-name">ロング<br>ストローク</span><span class="pw-cost">25</span><span class="pw-bar"><i></i></span>
       </button>
       <button class="power" data-power="shower" title="コインが10枚降ってくる［2キー］">
-        <span class="pw-ico">🌧</span><span class="pw-name">コイン<br>シャワー</span><span class="pw-cost">12</span><span class="pw-bar"><i></i></span>
+        <span class="pw-name">コイン<br>シャワー</span><span class="pw-cost">12</span><span class="pw-bar"><i></i></span>
       </button>
       <button class="power" data-power="lucky" title="JPポケット拡大＆抽選アップ（25秒）［3キー］">
-        <span class="pw-ico">🍀</span><span class="pw-name">ラッキー<br>タイム</span><span class="pw-cost">30</span><span class="pw-bar"><i></i></span>
+        <span class="pw-name">ラッキー<br>タイム</span><span class="pw-cost">30</span><span class="pw-bar"><i></i></span>
       </button>
       <button class="power" data-power="tower" title="下の台に、らせんタワーを5本（1段に1〜3枚）積み上げる［4キー］">
-        <span class="pw-ico">🗼</span><span class="pw-name">コイン<br>タワー</span><span class="pw-cost">54</span><span class="pw-bar"><i></i></span>
+        <span class="pw-name">コイン<br>タワー</span><span class="pw-cost">54</span><span class="pw-bar"><i></i></span>
       </button>
       <button class="power wheel" data-open-wheel title="ラッキーホイール">
-        <span class="pw-ico">🎡</span><span class="pw-name">ホイール</span><span class="pw-cost">チケット <b class="wheel-tickets">0</b></span>
+        <span class="pw-name">ホイール</span><span class="pw-cost">チケット <b class="wheel-tickets">0</b></span>
       </button>
     </div>
-    <p id="pusherMsg" class="msg" aria-live="polite">画面をタップして位置を決め、コインを投入しよう。</p>
+    <p id="pusherMsg" class="msg" aria-live="polite">画面をタップして位置を決め、投入。</p>
 
     <div class="stats">
       <div>投入 <b id="stIn">0</b></div>
@@ -165,13 +165,13 @@
       <ul>
         <li>投入したコインは、上の台の奥にある投入口から出て、上の台を前へ流れ、前の縁から手前の台へ落ちます。動く板（プッシャー）が台の上のコインを前へ押し出します。</li>
         <li>前面から落ちたコインがそのまま獲得に。銀貨は3枚分、赤い大コインは10枚分です。</li>
-        <li>前面中央の <b>JACKPOT</b> ポケットに入るとスロット抽選！当たるとコインがもらえます。</li>
-        <li>⭐⭐⭐ 以上が揃うと <b>FEVER</b>。しばらくの間、獲得コインが2倍になります。7️⃣7️⃣7️⃣ が揃うと<b>ジャックポットチャレンジ</b>！ボール抽選で青・緑・赤のポットが決まり、40秒以内に光るJPポケットへコインを入れるとそのポットを獲得（青=1回、緑=3回、赤=最初の1枚が中央なら全額・左右なら半分）。3つのポットは、投入のたびに貯まります。</li>
+        <li>前面中央の <b>JACKPOT</b> ポケットに入るとスロット抽選。</li>
+        <li>★が3つ以上そろうと <b>FEVER</b>。しばらくの間、獲得コインが2倍になります。7が3つそろうと<b>ジャックポットチャレンジ</b>。ボール抽選で青・緑・赤のポットが決まり、40秒以内に光るJPポケットへコインを入れるとそのポットを獲得（青=1回、緑=3回、赤=最初の1枚が中央なら全額・左右なら半分）。3つのポットは、投入のたびに貯まります。</li>
         <li>台（または「コインを入れる」ボタン）を押したままにすると、連続でコインが入ります。台の状態は自動保存されます。</li>
         <li>短い間隔で続けて落とすと<b>コンボ</b>。6コンボごとにボーナスコインがもらえます。</li>
         <li><b>パワーアップ</b>はコインを払って使います（レベルで解放。キーボードの1〜4でも使えます）。</li>
         <li>台の上の「視点」で、斜め・真上・手前・横を切り替えられます（Vキーでも切り替え）。コインは重なって山になり、タワーのように高く積み上がります。</li>
-        <li>投入ボタンは押しっぱなしで連続投入できます（スペースキーでも可）。</li>
+        <li>投入ボタンは押しっぱなしで連続投入（スペースキーでも可）。</li>
       </ul>
       <button class="ghost" id="resetBtn">台をリセット</button>
     </details>
@@ -179,10 +179,10 @@
 
   <!-- ───── 氷山クルーン ───── -->
   <section class="game" id="game-hyozan">
-    <p class="lead">ボールを3段のクルーンに落として、ブリザードラッシュを目指そう。セガのメダルゲーム「100&amp;メダル HYOZAAAN!!」の遊び方を参考にした、非公式のゲームです。</p>
+    <p class="lead">ボールを3段のクルーンに落として、ブリザードラッシュを狙う。セガのメダルゲーム「100&amp;メダル HYOZAAAN!!」を参考にした、非公式のゲームです。</p>
     <div class="hy-app">
       <div class="hy-hud">
-        <div class="hy-panel green"><span>メダル</span><b id="hyLedCredit">00000</b></div>
+        <div class="hy-panel green"><span>コイン</span><b id="hyLedCredit">00000</b></div>
         <div class="hy-panel"><span>BET枚数</span><b id="hyLedBet">1</b></div>
         <div class="hy-marks">
           <div class="hy-torches" aria-label="トーチ（イエロー3つ・グリーン3つ）"><i class="y"></i><i class="y"></i><i class="y"></i><i class="g"></i><i class="g"></i><i class="g"></i></div>
@@ -228,7 +228,7 @@
       <div><i class="hy-dot g"></i><b id="hyTg">○○○</b></div>
       <div>◆<b id="hyDia">0</b>/8</div>
     </div>
-    <p id="hyMsg" class="msg" aria-live="polite">ベット枚数を決めて、ボールを発射!! 3段目で「ブリザードラッシュ」の穴に入れば、大量メダル獲得のチャンス。10枚以上のベットで、ダイヤチャレンジにも挑戦できます。</p>
+    <p id="hyMsg" class="msg" aria-live="polite">ベット枚数を決めて、ボール発射。3段目のブリザードラッシュの穴に入ると連荘。10枚以上のベットで、ダイヤチャレンジも付きます。</p>
     <div class="stats">
       <div>投入 <b id="hyIn">0</b></div>
       <div>獲得 <b id="hyWon">0</b></div>
@@ -252,7 +252,7 @@
 
   <!-- ───── ボール抽選（ビンゴ） ───── -->
   <section class="game" id="game-bingo">
-    <p class="lead">1〜30のボールから14個が出ます。カードの数字がそろったラインの数で配当が決まります。<b>金ボール</b>が当たりラインに入ると、配当が2倍！</p>
+    <p class="lead">1〜30のボールから14個が出ます。カードの数字がそろったラインの数で配当が決まります。<b>金ボール</b>が当たりラインに入ると、配当が2倍。</p>
     <div class="bn-top">
       <div class="bn-now"><span class="bn-lab">いま出た</span><b id="bnNow" class="bn-now-ball">–</b></div>
       <div class="bn-info">
@@ -278,7 +278,7 @@
       <button class="seg toggle" id="bnFast" aria-pressed="false">倍速</button>
       <button class="seg" id="bnSkip" hidden>結果へ</button>
     </div>
-    <p id="bnMsg" class="msg" aria-live="polite">ベットとカードの枚数を決めて、抽選スタート！</p>
+    <p id="bnMsg" class="msg" aria-live="polite">ベットとカードの枚数を決めて、抽選スタート。</p>
     <div class="stats">
       <div>投入 <b id="bnIn">0</b></div>
       <div>獲得 <b id="bnWon">0</b></div>
@@ -317,10 +317,10 @@
     </div>
     <div class="row controls">
       <button class="primary" id="hrGo">レーススタート（<span id="hrCost">10</span>）</button>
-      <button class="seg" id="hrCheer" hidden>応援！ <b id="hrCheerN">0</b></button>
+      <button class="seg" id="hrCheer" hidden>応援 <b id="hrCheerN">0</b></button>
       <button class="seg" id="hrSkip" hidden>結果へ</button>
     </div>
-    <p id="hrMsg" class="msg" aria-live="polite">賭けるペンギンと賭け式を選んで、レーススタート！</p>
+    <p id="hrMsg" class="msg" aria-live="polite">賭けるペンギンと賭け式を選んで、レーススタート。</p>
     <div class="history" id="hrHist" aria-label="直近の1着"></div>
     <div class="stats">
       <div>投入 <b id="hrIn">0</b></div>
@@ -331,7 +331,7 @@
     <details class="howto">
       <summary>遊び方</summary>
       <ul>
-        <li>出走表の行を押して、賭けるペンギンを選びます。「調子」の矢印と「人気」を、参考にしてください。</li>
+        <li>出走表の行を押して、賭けるペンギンを選びます。「調子」の矢印と「人気」が目安です。</li>
         <li><b>単勝</b>は、1着だけが当たり。<b>複勝</b>は、3着以内なら当たり（そのぶん、倍率は低め）。配当は、ベット × 表のオッズです。</li>
         <li>オッズは、各ペンギンの勝つ確率から、控除率10%を引いて決めます（還元率 約90%）。着順は、スタートの時点で決まり、強いペンギンほど勝ちやすいですが、波乱もあります。</li>
         <li><b>応援</b>：レース中に20回以上タップして、賭けたペンギンが当たると、配当が +10%。見た目の応援で、着順は変わりません。</li>
@@ -342,7 +342,7 @@
 
   <!-- ───── 図鑑・ガチャ ───── -->
   <section class="game" id="game-zukan">
-    <p class="lead">氷山の海のなかまを集めよう。ガチャは、コインか<b>ガチャ券</b>で引けます。券は、毎日1枚の無料分と、ブリザードラッシュ・7️⃣7️⃣7️⃣・共通ジャックポットでもらえます。</p>
+    <p class="lead">氷山の海のなかまを集めよう。ガチャは、コインか<b>ガチャ券</b>で引けます。券は、毎日1枚の無料分と、ブリザードラッシュ・スロットの7揃い・共通ジャックポットでもらえます。</p>
     <div class="zk-top"><span>ガチャ券 <b id="zkTickets">0</b></span></div>
     <div class="zk-reveal" id="zkReveal" aria-live="polite"></div>
     <div class="row">
@@ -438,26 +438,26 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script src="main.js?v=20261222b"></script>
-<script src="season.js?v=20261222b"></script>
-<script src="progress.js?v=20261222c"></script>
-<script src="sharedjp.js?v=20261222c"></script>
-<script src="toss.js?v=20261222b"></script>
-<script src="catch.js?v=20261219q"></script>
-<script src="three.min.js?v=20261219l"></script>
-<script src="pusher3d.js?v=20261219r"></script>
-<script src="pusher.js?v=20261222b"></script>
-<script src="doubleup.js?v=20261219l"></script>
-<script src="jpchallenge.js?v=20261219l"></script>
-<script src="hyozan-core.js?v=20261219t"></script>
-<script src="hyozan-phys.js?v=20261221a"></script>
-<script src="hyozan3d.js?v=20261220a"></script>
-<script src="hyozan-sfx.js?v=20261222d"></script>
-<script src="hyozan.js?v=20261222d"></script>
-<script src="bingo.js?v=20261222c"></script>
-<script src="horse.js?v=20261222c"></script>
-<script src="collection.js?v=20261222b"></script>
-<script src="wheel.js?v=20261222b"></script>
-<script src="boot.js?v=20261222b"></script>
+<script src="main.js?v=20261222m"></script>
+<script src="season.js?v=20261222m"></script>
+<script src="progress.js?v=20261222m"></script>
+<script src="sharedjp.js?v=20261222m"></script>
+<script src="toss.js?v=20261222m"></script>
+<script src="catch.js?v=20261222m"></script>
+<script src="three.min.js?v=20261222m"></script>
+<script src="pusher3d.js?v=20261222m"></script>
+<script src="pusher.js?v=20261222m"></script>
+<script src="doubleup.js?v=20261222m"></script>
+<script src="jpchallenge.js?v=20261222m"></script>
+<script src="hyozan-core.js?v=20261222m"></script>
+<script src="hyozan-phys.js?v=20261222m"></script>
+<script src="hyozan3d.js?v=20261222m"></script>
+<script src="hyozan-sfx.js?v=20261222m"></script>
+<script src="hyozan.js?v=20261222m"></script>
+<script src="bingo.js?v=20261222m"></script>
+<script src="horse.js?v=20261222m"></script>
+<script src="collection.js?v=20261222m"></script>
+<script src="wheel.js?v=20261222m"></script>
+<script src="boot.js?v=20261222m"></script>
 </body>
 </html>

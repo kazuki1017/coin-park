@@ -52,14 +52,15 @@
   const powerBtns = $$('.power[data-power]');
   const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const SYMS = ['🍒', '🔔', '⭐', '7️⃣', '🍀'];
+  const SYMS = ['チェ', 'ベル', '★', '7', 'BAR'];
+  const setReel = (r, v) => { r.textContent = v; r.dataset.s = v; };
   // ジャックポットポケットに入るたびに1回抽選
   const OUTCOMES = [
     { id: 'none', w: 91.7 },
-    { id: 'cherry', w: 5, sym: '🍒', prize: 2 },
-    { id: 'bell', w: 2, sym: '🔔', prize: 6 },
-    { id: 'star', w: 0.8, sym: '⭐', prize: 15, fever: 6 },
-    { id: 'seven', w: 0.5, sym: '7️⃣', prize: 'pot', fever: 15 },
+    { id: 'cherry', w: 5, sym: 'チェ', name: 'チェリー', prize: 2 },
+    { id: 'bell', w: 2, sym: 'ベル', name: 'ベル', prize: 6 },
+    { id: 'star', w: 0.8, sym: '★', name: '★', prize: 15, fever: 6 },
+    { id: 'seven', w: 0.5, sym: '7', name: '7', prize: 'pot', fever: 15 },
   ];
 
   let front = FRONT_MIN, dir = 1, phase = 0, fmCur = FRONT_BASE, clock = 0;
@@ -395,9 +396,9 @@
   function drop(free = false) {
     const now = performance.now();
     if (!simulating && now - lastDrop < 110) return;
-    if (coins.length + incoming.length >= coinCap) { say('台がいっぱいです。少し待ってね。'); return; }
+    if (coins.length + incoming.length >= coinCap) { say('台がいっぱいです。'); return; }
     if (!free && !Wallet.spend(1)) {
-      say('コインが足りません。コイントスやコインキャッチで稼ごう！');
+      say('コインが足りません。');
       setAuto(false);
       return;
     }
@@ -468,13 +469,13 @@
     buzz(20);
     if (name === 'shower') {
       shower(10);
-      say('🌧 コインシャワー！');
+      say('コインシャワー');
     } else if (name === 'tower') {
       tower();
-      say('🗼 コインタワー！ 下の台に、らせんタワーを5本積み上げます');
+      say('コインタワー　下の台に5本');
     } else {
       power[name] = Math.min(60, power[name] + p.dur);
-      say(name === 'stroke' ? '🔧 ロングストローク！ プッシャーが長く動きます' : '🍀 ラッキータイム！ JPポケット拡大＆抽選アップ');
+      say(name === 'stroke' ? 'ロングストローク　20秒' : 'ラッキータイム　JPポケット拡大、抽選アップ　25秒');
     }
     renderPowers();
   }
@@ -530,14 +531,14 @@
   function runSlot(outcome, done) {
     const final = outcome.id === 'none' ? missSymbols() : [outcome.sym, outcome.sym, outcome.sym];
     const stopped = [false, false, false];
-    setJp('JP チャンス！', 'hit');
+    setJp('JP抽選', 'hit');
     reels.forEach((r) => r.classList.add('spin'));
     const iv = setInterval(() => {
-      reels.forEach((r, i) => { if (!stopped[i]) r.textContent = SYMS[Math.floor(Math.random() * SYMS.length)]; });
+      reels.forEach((r, i) => { if (!stopped[i]) setReel(r, SYMS[Math.floor(Math.random() * SYMS.length)]); });
     }, 70);
     [900, 1350, 1800].forEach((ms, i) => setTimeout(() => {
       stopped[i] = true;
-      reels[i].textContent = final[i];
+      setReel(reels[i], final[i]);
       reels[i].classList.remove('spin');
       Sfx.tick();
       if (i === 2) { clearInterval(iv); done(); }
@@ -545,7 +546,7 @@
   }
 
   /* ───── ジャックポットチャレンジ ─────
-   * 7️⃣7️⃣7️⃣ が揃うと、ボール抽選で JPチャンスの色が決まる（青・緑・赤）。
+   * 7 が3つ揃うと、ボール抽選で JPチャンスの色が決まる（青・緑・赤）。
    * 40秒以内に、広がった JP ポケットへコインを入れると、ポットが払い出される。
    *   ポットは、青（小）・緑（中）・赤（大）の3つ。投入のたびに、それぞれ貯まる。決まった色のポットが対象
    *   青：1回入れば、青ポット全額　／　緑：3回入れると、緑ポット全額
@@ -569,7 +570,7 @@
     slotGlow = 1;
     if (simulating) return;
     showChallenge();
-    say(`🎯 ${jpcLabel(color)}のJPチャンス！ ${JPC_TIME}秒以内に、光るJPポケットへコインを入れよう`);
+    say(`${jpcLabel(color)}ポット　${JPC_TIME}秒以内に、光るポケットへ`);
   }
 
   function startChallenge(o) {
@@ -579,7 +580,7 @@
     Sfx.jackpot();
     confetti(60);
     buzz([60, 40, 60]);
-    setJp('7️⃣7️⃣7️⃣  ジャックポットチャレンジ！', 'hit');
+    setJp('7 7 7　ジャックポットチャレンジ', 'hit');
     JPChallenge.lottery(rollColor(), beginChallenge);
   }
 
@@ -589,7 +590,7 @@
     if (s === jpc.shown && jpc.got === jpc.gotShown) return;
     jpc.shown = s; jpc.gotShown = jpc.got;
     const need = jpc.color === 'green' ? `あと${jpc.need - jpc.got}回` : jpc.color === 'red' ? '中央で全額' : 'あと1回';
-    setJp(`🎯 JPチャンス【${jpcLabel(jpc.color)}ポット ${Math.floor(pots[jpc.color])}】 ${need}　残り${s}秒`, 'hit');
+    setJp(`${jpcLabel(jpc.color)}ポット ${Math.floor(pots[jpc.color])}　${need}　残り${s}秒`, 'hit');
   }
 
   function challengeEntry(c) {
@@ -614,8 +615,8 @@
     jpc = null;
     if (!win) {
       if (!simulating) {
-        setJp('JPチャンス終了… 次のチャンスへ');
-        say('⏱ 時間切れ。次の 7️⃣7️⃣7️⃣ を狙おう');
+        setJp('JPチャレンジ終了');
+        say('時間切れ');
       }
       return;
     }
@@ -637,12 +638,12 @@
     confetti(90);
     buzz([60, 40, 60, 40, 140]);
     shake = 0.6; flash = 1;
-    setJp(`🎉 ジャックポット獲得！ +${pay.toLocaleString('ja-JP')} コイン`, 'hit');
+    setJp(`ジャックポット　+${pay.toLocaleString('ja-JP')}`, 'hit');
     renderStats();
   }
 
   function applyOutcome(o) {
-    // 7️⃣7️⃣7️⃣：実際の遊びではチャレンジへ。すでに挑戦中・抽選中、または計測中は、ポットの一部をそのまま払う
+    // 7 が3つ：実際の遊びではチャレンジへ。すでに挑戦中・抽選中、または計測中は、ポットの一部をそのまま払う
     if (o.id === 'seven' && !jpc && !jpcPending && (simulating || (typeof JPChallenge !== 'undefined' && typeof DoubleUp !== 'undefined'))) {
       startChallenge(o);
       renderStats();
@@ -672,9 +673,9 @@
     if (o.fever) startFever(o.fever);
     if (!simulating) {
       if (o.id === 'none') {
-        setJp('ハズレ… 次のチャンスへ');
+        setJp('ハズレ');
       } else {
-        setJp(`${o.sym}${o.sym}${o.sym}  +${prize.toLocaleString('ja-JP')} コイン！` + (o.fever ? `  FEVER ${o.fever}秒（獲得2倍）！` : ''), 'hit');
+        setJp(`${o.name} ×3　+${prize.toLocaleString('ja-JP')}` + (o.fever ? `　FEVER ${o.fever}秒（獲得2倍）` : ''), 'hit');
         if (o.id === 'seven') {
           Sfx.jackpot();
           bigWin('JACKPOT!', `+${prize.toLocaleString('ja-JP')} コイン`);
@@ -939,7 +940,7 @@
     if (c.v >= 10) {
       shake = 0.35;
       flash = Math.max(flash, 0.5);
-      say('🎉 赤い大コイン！ +10 コイン');
+      say('赤コイン　+10');
       prog('bigCoin');
       prog('payout', 10);
       buzz([30, 30, 60]);
@@ -1557,7 +1558,7 @@
     pots = { ...POT_START };
     renderPot();
     save();
-    say('台をリセットしました。');
+    say('台をリセットした。');
   });
 
   window.addEventListener('keydown', (e) => {

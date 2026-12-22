@@ -34,25 +34,25 @@ const Progress = (() => {
   const ALL_MISSIONS = POOL.concat(SEASON_POOL);
 
   const ACH = [
-    { id: 'first', icon: '🪙', text: 'はじめの一枚', desc: 'コインを投入する', test: (s) => s.total.drop >= 1 },
-    { id: 'drop500', icon: '🎰', text: 'ベテラン', desc: 'コインを累計500枚投入', test: (s) => s.total.drop >= 500 },
-    { id: 'jp', icon: '7️⃣', text: 'ジャックポット！', desc: '7️⃣7️⃣7️⃣を揃える', test: (s) => s.total.jackpot >= 1 },
-    { id: 'fever5', icon: '🔥', text: 'FEVER常連', desc: 'FEVERを累計5回発動', test: (s) => s.total.fever >= 5 },
-    { id: 'combo10', icon: '⚡', text: 'コンボマスター', desc: '10コンボを達成', test: (s) => s.rec.combo >= 10 },
-    { id: 'rich', icon: '💰', text: '大富豪', desc: '所持コインが1,000枚', test: () => Wallet.get() >= 1000 },
-    { id: 'streak5', icon: '🎯', text: '5連勝', desc: 'コイントスで5連勝', test: (s) => s.rec.streak >= 5 },
-    { id: 'catch100', icon: '🧺', text: 'キャッチ名人', desc: 'コインキャッチで100点', test: (s) => s.rec.catch >= 100 },
-    { id: 'blizzard', icon: '❄️', text: 'ブリザード！', desc: '氷山クルーンでブリザードラッシュに突入', test: (s) => s.total.blizzard >= 1 },
-    { id: 'rush10', icon: '🧊', text: '10連荘', desc: 'ブリザードラッシュで10連荘', test: (s) => s.rec.rush >= 10 },
-    { id: 'lv10', icon: '🏅', text: 'レベル10', desc: 'レベル10に到達', test: (s) => s.level >= 10 },
-    { id: 'bingo', icon: '🎱', text: 'ビンゴ！', desc: 'ボール抽選で、ラインをそろえる', test: (s) => s.total.bingoWin >= 1 },
-    { id: 'bingo6', icon: '🎯', text: '6ライン', desc: 'ボール抽選で、1枚のカードに6ライン', test: (s) => s.rec.bingoLines >= 6 },
-    { id: 'bingofull', icon: '💎', text: 'フルカード', desc: 'ボール抽選で、カードを全部そろえる', test: (s) => s.rec.bingoLines >= 8 },
-    { id: 'horse', icon: '🐧', text: '的中！', desc: 'ペンギンダービーで的中', test: (s) => s.total.raceWin >= 1 },
-    { id: 'longshot', icon: '🌠', text: '大穴', desc: 'オッズ20倍以上で的中', test: (s) => s.rec.longshot >= 20 },
-    { id: 'pjp', icon: '👑', text: 'パーク・ジャックポット', desc: '共通ジャックポットに当選', test: (s) => s.total.pjpWin >= 1 },
-    { id: 'zukan10', icon: '📖', text: '図鑑10種', desc: '図鑑を10種類集める', test: () => typeof Collection !== 'undefined' && Collection.count() >= 10 },
-    { id: 'zukanall', icon: '🏆', text: '図鑑コンプリート', desc: '図鑑をすべて集める', test: () => typeof Collection !== 'undefined' && Collection.complete() },
+    { id: 'first', text: '初投入', desc: 'コインを1枚入れる', test: (s) => s.total.drop >= 1 },
+    { id: 'drop500', text: '500枚投入', desc: '累計500枚', test: (s) => s.total.drop >= 500 },
+    { id: 'jp', text: 'スロット7揃い', desc: 'プッシャーのスロットで7を3つ', test: (s) => s.total.jackpot >= 1 },
+    { id: 'fever5', text: 'FEVER 5回', desc: 'FEVERを累計5回', test: (s) => s.total.fever >= 5 },
+    { id: 'combo10', text: '10コンボ', desc: '1回の連続で10コンボ', test: (s) => s.rec.combo >= 10 },
+    { id: 'rich', text: '1,000枚', desc: '所持コインが1,000枚', test: () => Wallet.get() >= 1000 },
+    { id: 'streak5', text: '5連勝', desc: 'コイントス', test: (s) => s.rec.streak >= 5 },
+    { id: 'catch100', text: '100点', desc: 'コインキャッチ', test: (s) => s.rec.catch >= 100 },
+    { id: 'blizzard', text: 'ブリザード突入', desc: '氷山クルーン', test: (s) => s.total.blizzard >= 1 },
+    { id: 'rush10', text: '10連荘', desc: 'ブリザードラッシュ', test: (s) => s.rec.rush >= 10 },
+    { id: 'lv10', text: 'Lv10', desc: 'レベル10に到達', test: (s) => s.level >= 10 },
+    { id: 'bingo', text: '初ビンゴ', desc: 'ボール抽選でライン成立', test: (s) => s.total.bingoWin >= 1 },
+    { id: 'bingo6', text: '6ライン', desc: 'ボール抽選・1枚のカード', test: (s) => s.rec.bingoLines >= 6 },
+    { id: 'bingofull', text: '全ライン', desc: 'ボール抽選・1枚のカード', test: (s) => s.rec.bingoLines >= 8 },
+    { id: 'horse', text: '初的中', desc: 'ペンギンダービー', test: (s) => s.total.raceWin >= 1 },
+    { id: 'longshot', text: '大穴', desc: 'オッズ20倍以上で的中', test: (s) => s.rec.longshot >= 20 },
+    { id: 'pjp', text: '共通JP', desc: '共通ジャックポットに当選', test: (s) => s.total.pjpWin >= 1 },
+    { id: 'zukan10', text: '図鑑10種', desc: '10種類を集める', test: () => typeof Collection !== 'undefined' && Collection.count() >= 10 },
+    { id: 'zukanall', text: '図鑑全種', desc: 'すべて集める', test: () => typeof Collection !== 'undefined' && Collection.complete() },
   ];
   const ACH_REWARD = 50;
 
@@ -159,7 +159,7 @@ const Progress = (() => {
       s.tickets++;
       Wallet.add(LEVEL_UP_COINS, 'gift');
       const unlock = UNLOCKS[s.level];
-      Toast.show(`レベル${s.level}！ +${LEVEL_UP_COINS}コイン＆ホイールチケット` + (unlock ? `　「${unlock}」解放！` : ''), 4200);
+      Toast.show(`Lv${s.level}　+${LEVEL_UP_COINS}コイン、ホイールチケット1枚` + (unlock ? `　「${unlock}」解放` : ''), 4200);
     }
     if (up) { Sfx.levelUp(); Haptics.buzz([30, 40, 30]); checkAch(); }
     touch();
@@ -303,7 +303,7 @@ const Progress = (() => {
       const on = !!s.ach[a.id];
       const li = h('li', 'ach' + (on ? ' on' : ''));
       li.title = a.desc;
-      li.append(h('span', 'ach-ico', on ? a.icon : '🔒'), h('b', '', a.text), h('small', '', a.desc));
+      li.append(h('b', '', on ? a.text : '？？？'), h('small', '', a.desc));
       return li;
     }));
 

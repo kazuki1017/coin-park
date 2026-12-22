@@ -87,7 +87,7 @@
     spinning = true;
     spinBtn.disabled = true;
     closeBtn.disabled = true;
-    resultEl.textContent = '…';
+    resultEl.textContent = '回転中';
     renderTickets();
 
     const idx = roll();
@@ -110,20 +110,20 @@
     needPusher = false;
     if (p.kind === 'coin') {
       Wallet.add(p.v, 'gift');
-      resultEl.textContent = `${p.v} コイン獲得！`;
+      resultEl.textContent = `+${p.v} コイン`;
       Sfx.win();
     } else if (p.kind === 'fever') {
       Games.pusher.startFever(12);
       needPusher = true;
-      resultEl.textContent = 'FEVER 12秒（獲得2倍）！ 閉じるとプッシャーに戻ります';
+      resultEl.textContent = 'FEVER 12秒（獲得2倍）';
     } else if (p.kind === 'shower') {
       Games.pusher.shower(12);
       needPusher = true;
-      resultEl.textContent = 'コインシャワー！ 閉じるとプッシャーに戻ります';
+      resultEl.textContent = 'コインシャワー';
       Sfx.win();
     } else {
       Progress.addTicket(1);
-      resultEl.textContent = 'もう1回チャレンジ！（チケット +1）';
+      resultEl.textContent = 'チケット +1';
       Sfx.levelUp();
     }
     Progress.addXp(3);

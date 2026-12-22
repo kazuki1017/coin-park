@@ -13,6 +13,7 @@
   const MIN_ODDS = 1.1;
   const BETS = [10, 50, 100, 500];
   const CHEER_NEED = 20, CHEER_BONUS = 0.1;
+  const LEAD = 1.8;                                   // ファンファーレのあと、ゲートが開くまでの静かな間（秒）
   const COLORS = ['#e24a2c', '#f0b93a', '#3cb7a4', '#3d8bff', '#b06cff', '#ff7ab6', '#7ad34a', '#f4ecda'];
 
   const RUNNERS = [
@@ -187,7 +188,6 @@
     }
 
     // ペンギン
-    ctx.font = '20px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
     ctx.textAlign = 'center';
     race.runners.forEach((r, i) => {
       const p = run ? posAt(run, i, t) : 0;
@@ -196,14 +196,13 @@
       ctx.save();
       ctx.translate(x, y);
       if (run && p < 1) ctx.rotate(Math.sin(t * 14 + i * 1.7) * 0.18);
-      ctx.fillText('🐧', 0, 0);
+      drawPenguin(ctx, 0, 0, 24, { scarf: COLORS[i] });
       ctx.restore();
       if (run && run.finish[i] <= t) {
         const rk = run.order.indexOf(i) + 1;
         ctx.fillStyle = rk <= 3 ? '#f0b93a' : '#9fc3e6';
         ctx.font = '800 11px system-ui, sans-serif';
         ctx.fillText(`${rk}着`, X1 + 4 - 14, y - 11);
-        ctx.font = '20px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
       }
     });
 
@@ -242,15 +241,20 @@
       finish[idx] = t;
     });
     run = {
-      t0: performance.now(), order, finish, bet, kind, pick,
+      t0: performance.now() + LEAD * 1000, order, finish, bet, kind, pick,
       amp: finish.map(() => rand(0.04, 0.1)), k: finish.map(() => 2 + Math.floor(Math.random() * 3)), ph: finish.map(() => rand(0, 6.28)),
-      sparks: [], cheers: 0, said: 0, settled: false,
+      sparks: [], cheers: 0, said: 0, settled: false, timers: [],
     };
     el.skip.hidden = false;
     el.cheer.hidden = false;
     el.cheerN.textContent = '0';
-    say('スタート！ 応援ボタンを連打して、賭けたペンギンを応援しよう。');
-    Sfx.slot();
+    say('ファンファーレ');
+    Sfx.fanfare();
+    run.timers.push(setTimeout(() => {
+      say('スタート　応援ボタンで、賭けたペンギンを応援');
+      Sfx.gate();
+      Sfx.hoof(true);
+    }, LEAD * 1000));
     try { Progress.event('racePlay'); Progress.addXp(2); } catch { /* 進行状況が使えなくても遊べる */ }
     renderList();
     refresh();
@@ -279,9 +283,9 @@
     if (stage <= run.said) return;
     run.said = stage;
     const L = leaderAt(t);
-    if (stage === 2) say(`先頭は ${L.no}番 ${L.name}！`);
-    else if (stage === 3) say(`最後のカーブ！ ${L.no}番 ${L.name} がリード！`);
-    else if (stage === 4) say('ゴール前の追い込み！！');
+    if (stage === 2) say(`先頭 ${L.no}番 ${L.name}`);
+    else if (stage === 3) say(`最終コーナー　先頭 ${L.no}番 ${L.name}`);
+    else if (stage === 4) say('ゴール前');
   }
 
   function settle() {
@@ -289,6 +293,9 @@
     run.settled = true;
     cancelAnimationFrame(raf);
     const r = run;
+    r.timers.forEach(clearTimeout);
+    Sfx.hoof(false);
+    Sfx.crowd(0.26);
     const winner = race.runners[r.order[0]];
     const mine = race.runners[r.pick - 1];
     const rank = r.order.indexOf(r.pick - 1) + 1;
@@ -317,11 +324,11 @@
         Progress.event('won', pay);
         Progress.addXp(6 + Math.min(20, Math.floor(odds)));
       } catch { /* 同上 */ }
-      if (odds >= 10) { Sfx.jackpot(); Haptics.buzz([60, 40, 60, 40, 140]); } else { Sfx.win(); Haptics.buzz(30); }
-      say(`${top3}　的中！ ${mine.name} ${rank}着　+${fmt(pay)} コイン` + (bonus ? `（応援ボーナス +${fmt(bonus)}）` : ''), 'win');
+      if (odds >= 10) { Sfx.bigWin(); Haptics.buzz([60, 40, 60, 40, 140]); } else { Sfx.win(); Haptics.buzz(30); }
+      say(`${top3}　的中　${mine.name} ${rank}着　+${fmt(pay)}` + (bonus ? `（応援ボーナス +${fmt(bonus)}）` : ''), 'win');
     } else {
       Sfx.lose();
-      say(`${top3}　${mine.name} は ${rank}着…ハズレ。`, 'lose');
+      say(`${top3}　${mine.name} ${rank}着　ハズレ`, 'lose');
     }
     renderStats();
     renderHist();
@@ -348,7 +355,7 @@
     run.sparks.push({ x: X0 + p * (X1 - X0), y: TOP + (run.pick - 1) * LANE_H + 6, t });
     if (run.sparks.length > 12) run.sparks.shift();
     Sfx.tick();
-    if (run.cheers === CHEER_NEED) { Sfx.power(); Toast.show('応援ボーナス発動！ 的中なら配当 +10%', 2200); }
+    if (run.cheers === CHEER_NEED) { Sfx.power(); Toast.show('応援ボーナス　的中なら配当+10%', 2200); }
   });
   Wallet.onChange(() => { if (race) refresh(); });
   window.addEventListener('pagehide', settleNow);

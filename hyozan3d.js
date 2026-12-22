@@ -72,12 +72,10 @@ const Hyozan3D = (() => {
     return t;
   }
 
-  function emojiTex(ch) {
+  function penguinTex() {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
-    const x = c.getContext('2d');
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '96px system-ui, sans-serif';
-    x.fillText(ch, 64, 70);
+    drawPenguin(c.getContext('2d'), 64, 66, 112);
     return new THREE.CanvasTexture(c);
   }
 
@@ -325,7 +323,7 @@ const Hyozan3D = (() => {
     spire.position.y = TIER.t4.y + 5.2; scene.add(spire);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(TIER.t1.R * 1.05, TIER.t1.R * 1.3, 2.4, 48), new THREE.MeshStandardMaterial({ color: 0xa9ddf5, roughness: 0.5 }));
     base.position.y = -1.5; scene.add(base);
-    const pen = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex('🐧'), transparent: true, depthWrite: false }));
+    const pen = new THREE.Sprite(new THREE.SpriteMaterial({ map: penguinTex(), transparent: true, depthWrite: false }));
     pen.scale.set(2.2, 2.2, 1);
     pen.position.set(0, TIER.t2.y + TOP + 1.5, 0);
     scene.add(pen);

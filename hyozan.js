@@ -372,7 +372,7 @@ const Hyozan = (() => {
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '800 12px system-ui, sans-serif'; ctx.fillStyle = '#bff3ff';
-    ctx.fillText(alt && rushView.round ? '獲得メダル' : 'BLIZZARD RUSH', CW / 2, 22);
+    ctx.fillText(alt && rushView.round ? '獲得コイン' : 'BLIZZARD RUSH', CW / 2, 22);
     ctx.font = '900 46px system-ui, sans-serif';
     ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#0a3a9a';
     ctx.shadowColor = '#6ff0ff'; ctx.shadowBlur = 16;
@@ -452,7 +452,7 @@ const Hyozan = (() => {
         ctx.beginPath(); ctx.arc(lx, ly, 15, 0, TAU);
         ctx.fillStyle = on ? (lit ? '#fff3a0' : '#9fb0c8') : '#12294d'; ctx.fill();
         ctx.lineWidth = 2.5; ctx.strokeStyle = on ? '#fff' : '#3a5a90'; ctx.stroke();
-        ctx.font = '18px system-ui, sans-serif'; ctx.globalAlpha = lit ? 1 : 0.28; ctx.fillStyle = '#fff'; ctx.fillText('🐧', lx, ly + 1); ctx.globalAlpha = 1;
+        ctx.globalAlpha = lit ? 1 : 0.28; drawPenguin(ctx, lx, ly, 22); ctx.globalAlpha = 1;
       }
       if (stopped) {
         ctx.font = '900 16px system-ui, sans-serif';
@@ -540,9 +540,8 @@ const Hyozan = (() => {
     for (const t of TIERS) drawTier(t, t.key === curKey, now);
 
     // 中央のペンギンと、ホールドされているボール
-    ctx.font = '26px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fff';
-    ctx.fillText('🐧', CX, TIERS[2].cy - 3);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    drawPenguin(ctx, CX, TIERS[2].cy - 3, 32);
     if (view.held > 0) {
       ctx.fillStyle = '#9fe8ff'; ctx.font = '900 10px system-ui, sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(`HOLD ×${view.held}`, CX, TIERS[2].cy + 26);
@@ -1012,37 +1011,37 @@ const Hyozan = (() => {
       case 'up':
         fxSparkle(CW / 2, CH * 0.5, 36, '#9be8ff'); fxFlash(0.18); fxGlare(26, 0.8, true);
         HySfx.up();
-        line = s.wheel === 't1' ? 'UP！ 2段目へ' : `UP！ 3段目へ（ボール${s.balls}球${s.noHold ? '・ホールドなし→トーチ全点灯' : ''}）`;
+        line = s.wheel === 't1' ? 'UP　2段目へ' : `UP　3段目へ（ボール${s.balls}球${s.noHold ? '・ホールドなし→トーチ全点灯' : ''}）`;
         if (s.wheel === 't2') view.held = 0;
         break;
       case 'torch':
-        if (!s.hit) { HySfx.lose(); line = 'トーチチャンス… ハズレ（ペンギンが点灯しなかった）'; head = 'ハズレ'; break; }
+        if (!s.hit) { HySfx.lose(); line = 'トーチ　ハズレ（ペンギンが点灯せず）'; head = 'ハズレ'; break; }
         HySfx.reach();
         fxSparkle(CW / 2, CH * 0.45, 40, s.color === 'y' ? '#ffd23a' : '#5dff8a');
         view.ty = s.ty; view.tg = s.tg;
         torchShow = { t: 1.8, color: s.color, got: s.got };
         if (s.got) { big('BONUS!', s.color === 'y' ? '3段目 3倍以上 確定!' : 'ダイヤボーナス ×2倍!'); fxSpout(60, 0.9); fxPop('ドパドパ!!', 1.1); fxFlash(0.4); fxGlare(50, 1.4, true); }
-        line = `トーチチャンス！ ${s.color === 'y' ? 'イエロー' : 'グリーン'}トーチ獲得` + (s.got ? (s.color === 'y' ? '　→ イエロートーチボーナス！ 次の3段目は3倍以上' : '　→ グリーントーチボーナス！ 次のダイヤボーナスが2倍') : '');
+        line = `トーチ　${s.color === 'y' ? 'イエロー' : 'グリーン'}獲得` + (s.got ? (s.color === 'y' ? '　→ イエロートーチボーナス！ 次の3段目は3倍以上' : '　→ グリーントーチボーナス！ 次のダイヤボーナスが2倍') : '');
         break;
       case 'out':
         HySfx.lose();
-        line = `OUT… （ダイヤチャレンジは10枚以上のベットで）`;
+        line = `OUT（ダイヤチャレンジは10枚以上のベット）`;
         head = 'OUT';
         break;
       case 'dia':
         view.dia = s.dia;
-        line = `ダイヤチャレンジ！ +${s.k}個（${s.full ? '8個そろった！' : `${s.dia}/8`}）` + (s.full ? `　ボーナス +${s.bonus}` : '');
+        line = `ダイヤ +${s.k}個（${s.full ? '8個そろった' : `${s.dia}/8`}）` + (s.full ? `　ボーナス +${s.bonus}` : '');
         if (s.full) { HySfx.win(3); big('DIAMOND!', `+${s.bonus} コイン`); fxRain(100); fxPop('ドパドパドパ!!', 1.3); fxFlash(0.6); fxSparkle(CW / 2, CH * 0.45, 60, '#9be8ff'); fxGlare(90, 2.2, true); } else { HySfx.dia(s.k); fxSparkle(CW / 2, CH * 0.5, 14 + 6 * s.k, '#9be8ff'); }
         break;
       case 'hold':
         view.held = s.heldN; view.slots = s.slots.slice();
         HySfx.hold();
-        line = `${label} ホールド！` + (s.held ? `　ボールが残ります（${s.heldN}/3）` : '　（ホールドはいっぱい）') + `　+${s.pay}`;
+        line = `${label} ホールド` + (s.held ? `　ボールが残ります（${s.heldN}/3）` : '　（ホールドはいっぱい）') + `　+${s.pay}`;
         break;
       case 'enter':
         fxRain(120); fxSpout(60, 1); fxPop('ドバァァッ!!', 1.3); fxFlash(0.6); fxSparkle(CW / 2, CH * 0.4, 60, '#bff3ff'); fxGlare(100, 2.4, true);
         HySfx.enter(); HySfx.rush(true, 0); buzzSafe([60, 40, 100]);
-        line = 'ブリザードラッシュ 突入！！';
+        line = 'ブリザードラッシュ';
         big('BLIZZARD RUSH!!', '天井へ');
         stats.rushes++; prog('blizzard'); xp(20);
         rushTotal = 0;
@@ -1057,7 +1056,7 @@ const Hyozan = (() => {
         head = `${s.round}連荘`;
         if (s.end) { HySfx.end(); HySfx.rush(false); buzzSafe([120, 60, 200]); } else { HySfx.cont(); HySfx.rush(true, s.round); buzzSafe(25); }
         flashStage(s.end ? 'rend' : 'rcont');
-        line = `${s.round}連荘！ ×${s.m}${s.dbl ? '（10連荘以降は2倍）' : ''}　+${s.pay}` + (s.end ? `　ラッシュ終了　合計 +${rushTotal}` : '　継続！');
+        line = `${s.round}連荘　×${s.m}${s.dbl ? '（10連荘以降は2倍）' : ''}　+${s.pay}` + (s.end ? `　ラッシュ終了　合計 +${rushTotal}` : '　継続');
         prog('rush', s.round);
         if (rushView) { rushView.round = s.round; rushView.total = rushTotal; if (s.end) spawnSparks(); }
         if (s.end) { fxSpout(120, 1); fxRain(90); fxPop('ドバドバドバ!!!', 1.4); fxFlash(0.7); fxSparkle(CW / 2, CH * 0.45, 70, '#ffe27a'); fxGlare(60, 1.4, true); }
@@ -1203,7 +1202,7 @@ const Hyozan = (() => {
 
   function launch() {
     if (playing) return;
-    if (!Wallet.spend(bet)) { say('コインが足りません。（ほかのゲームで稼ごう）'); if (auto) { auto = false; renderStatus(); } return; }
+    if (!Wallet.spend(bet)) { say('コインが足りません'); if (auto) { auto = false; renderStatus(); } return; }
     stats.ins += bet; stats.balls++; ballWin = 0;
     SharedJP.bet(bet, 'hyozan');
     prog('hyoPlay'); xp(1);

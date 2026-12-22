@@ -2,7 +2,7 @@
 
 /*
  * 図鑑とガチャ。氷山の海のなかまを集める。コインかガチャ券で引く。
- * ガチャ券は、毎日1枚の無料分と、ブリザードラッシュ・7️⃣7️⃣7️⃣・共通ジャックポットでもらえる。
+ * ガチャ券は、毎日1枚の無料分と、ブリザードラッシュ・スロットの7揃い・共通ジャックポットでもらえる。
  * 期間限定イベントの間だけ、限定キャラが出る（引いたキャラは、イベントが終わっても、図鑑に残る）。
  */
 const Collection = (() => {
@@ -21,32 +21,32 @@ const Collection = (() => {
 
   // season: そのイベントの間だけ出る限定キャラ
   const CHARS = [
-    { id: 'sardine', e: '🐟', name: 'いわしのむれ', r: 'N', note: 'きらきら光って、氷のすきまを泳ぐ。' },
-    { id: 'crab', e: '🦀', name: 'ベニズワイガニ', r: 'N', note: '氷の下を、横歩きで進む。' },
-    { id: 'shell', e: '🐚', name: 'ほらがい', r: 'N', note: '耳に当てると、波の音がする。' },
-    { id: 'emperor', e: '🐧', name: 'コウテイペンギン', r: 'N', note: '氷山の上で、一番えらそう。' },
-    { id: 'seal', e: '🦭', name: 'ごまアザラシ', r: 'N', note: 'ごろんと寝て、動かない。' },
-    { id: 'snowman', e: '⛄', name: 'ゆきだるま', r: 'N', note: '氷山のふもとで、ずっと待っている。' },
-    { id: 'polar', e: '🐻‍❄️', name: 'シロクマ', r: 'R', note: '氷の上の、王者。' },
-    { id: 'otter', e: '🦦', name: 'ラッコ', r: 'R', note: 'お気に入りの石を、いつも持っている。' },
-    { id: 'whale', e: '🐋', name: 'クジラ', r: 'R', note: '氷山のまわりを、ゆっくり回る。' },
-    { id: 'octo', e: '🐙', name: 'タコ', r: 'R', note: '8本の腕で、コインを集める。' },
-    { id: 'shark', e: '🦈', name: 'サメ', r: 'R', note: '冷たい海でも、元気。' },
-    { id: 'dolphin', e: '🐬', name: 'イルカ', r: 'R', note: 'ジャンプして、氷山をこえる。' },
-    { id: 'mammoth', e: '🦣', name: 'マンモス', r: 'SR', note: '氷の中から、ふたたび現れた。' },
-    { id: 'icedragon', e: '🐲', name: 'ひょうざんりゅう', r: 'SR', note: '吹雪を起こす、氷山の主。' },
-    { id: 'mermaid', e: '🧜', name: 'にんぎょ', r: 'SR', note: 'ブリザードの夜に、歌う。' },
-    { id: 'aurora', e: '👑', name: 'オーロラのおうさま', r: 'UR', note: '空いっぱいのオーロラを、まとっている。' },
+    { id: 'sardine', m: '鰯', name: 'いわしのむれ', r: 'N', note: 'きらきら光って、氷のすきまを泳ぐ。' },
+    { id: 'crab', m: '蟹', name: 'ベニズワイガニ', r: 'N', note: '氷の下を、横歩きで進む。' },
+    { id: 'shell', m: '貝', name: 'ほらがい', r: 'N', note: '耳に当てると、波の音がする。' },
+    { id: 'emperor', m: '帝', name: 'コウテイペンギン', r: 'N', note: '氷山の上で、一番えらそう。' },
+    { id: 'seal', m: '海', name: 'ごまアザラシ', r: 'N', note: 'ごろんと寝て、動かない。' },
+    { id: 'snowman', m: '雪', name: 'ゆきだるま', r: 'N', note: '氷山のふもとで、ずっと待っている。' },
+    { id: 'polar', m: '熊', name: 'シロクマ', r: 'R', note: '氷の上の、王者。' },
+    { id: 'otter', m: 'ラ', name: 'ラッコ', r: 'R', note: 'お気に入りの石を、いつも持っている。' },
+    { id: 'whale', m: '鯨', name: 'クジラ', r: 'R', note: '氷山のまわりを、ゆっくり回る。' },
+    { id: 'octo', m: '蛸', name: 'タコ', r: 'R', note: '8本の腕で、コインを集める。' },
+    { id: 'shark', m: '鮫', name: 'サメ', r: 'R', note: '冷たい海でも、元気。' },
+    { id: 'dolphin', m: 'イ', name: 'イルカ', r: 'R', note: 'ジャンプして、氷山をこえる。' },
+    { id: 'mammoth', m: '象', name: 'マンモス', r: 'SR', note: '氷の中から、ふたたび現れた。' },
+    { id: 'icedragon', m: '龍', name: 'ひょうざんりゅう', r: 'SR', note: '吹雪を起こす、氷山の主。' },
+    { id: 'mermaid', m: '魚', name: 'にんぎょ', r: 'SR', note: 'ブリザードの夜に、歌う。' },
+    { id: 'aurora', m: '王', name: 'オーロラのおうさま', r: 'UR', note: '空いっぱいのオーロラを、まとっている。' },
     // ウィンターフェス限定
-    { id: 'reindeer', e: '🦌', name: 'トナカイ', r: 'R', note: '雪の夜に、そりを引く。', season: 'winter2026' },
-    { id: 'xmastree', e: '🎄', name: 'ツリーアザラシ', r: 'R', note: '頭に、小さなツリー。', season: 'winter2026' },
-    { id: 'santa', e: '🎅', name: 'サンタペンギン', r: 'SR', note: '氷山から、プレゼントを配る。', season: 'winter2026' },
-    { id: 'present', e: '🎁', name: 'プレゼントタコ', r: 'SR', note: '8本の腕に、8つのプレゼント。', season: 'winter2026' },
+    { id: 'reindeer', m: '鹿', name: 'トナカイ', r: 'R', note: '雪の夜に、そりを引く。', season: 'winter2026' },
+    { id: 'xmastree', m: '樹', name: 'ツリーアザラシ', r: 'R', note: '頭に、小さなツリー。', season: 'winter2026' },
+    { id: 'santa', m: '聖', name: 'サンタペンギン', r: 'SR', note: '氷山から、プレゼントを配る。', season: 'winter2026' },
+    { id: 'present', m: '贈', name: 'プレゼントタコ', r: 'SR', note: '8本の腕に、8つのプレゼント。', season: 'winter2026' },
   ];
   const BASE = CHARS.filter((c) => !c.season);
   const byId = Object.fromEntries(CHARS.map((c) => [c.id, c]));
 
-  const TICKET_EVENTS = { blizzard: 'ブリザードラッシュ', jackpot: '7️⃣7️⃣7️⃣', pjpWin: '共通ジャックポット' };
+  const TICKET_EVENTS = { blizzard: 'ブリザードラッシュ', jackpot: 'スロット7揃い', pjpWin: '共通ジャックポット' };
 
   /* ───── 保存データ ───── */
   const num = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(MAX_N, Math.floor(Number(v)))) : 0);
@@ -98,8 +98,8 @@ const Collection = (() => {
       if (!set.length || !set.every((c) => s.owned[c.id])) continue;
       s.claimed[r] = true;
       Wallet.add(RARITY[r].bonus, 'gift');
-      Toast.show(`図鑑「${r}」コンプリート！ +${RARITY[r].bonus.toLocaleString('ja-JP')}コイン`, 4600);
-      Sfx.jackpot();
+      Toast.show(`図鑑 ${r} 全種　+${RARITY[r].bonus.toLocaleString('ja-JP')}コイン`, 4600);
+      Sfx.bigWin();
     }
   }
 
@@ -150,7 +150,7 @@ const Collection = (() => {
   function tile(c, opts = {}) {
     const t = h('div', `zk-tile r-${c.r.toLowerCase()}`);
     if (opts.locked) t.classList.add('lock');
-    t.append(h('span', 'zk-e', c.e), h('b', 'zk-n', opts.locked ? '？？？' : c.name), h('small', 'zk-r', c.r + (c.season ? '・限定' : '')));
+    t.append(h('span', 'zk-e', opts.locked ? '？' : c.m), h('b', 'zk-n', opts.locked ? '？？？' : c.name), h('small', 'zk-r', c.r + (c.season ? '・限定' : '')));
     return t;
   }
 
@@ -165,12 +165,12 @@ const Collection = (() => {
       return t;
     }));
     const top = list.reduce((a, x) => (ORDER.indexOf(x.c.r) > ORDER.indexOf(a) ? x.c.r : a), 'N');
-    if (top === 'UR' || top === 'SR') { Sfx.jackpot(); Haptics.buzz([40, 30, 40, 30, 90]); }
-    else if (top === 'R') { Sfx.win(); Haptics.buzz(30); }
-    else Sfx.coin();
+    Sfx.gachaReveal(list.map((x) => x.c.r));
+    if (top === 'UR' || top === 'SR') Haptics.buzz([40, 30, 40, 30, 90]);
+    else if (top === 'R') Haptics.buzz(30);
     const fresh = list.filter((x) => x.isNew).length;
     const refund = list.reduce((a, x) => a + (x.isNew ? 0 : RARITY[x.c.r].dupe), 0);
-    setMsg(`${list.length}回引いた！ 新しい仲間 ${fresh}` + (refund ? `　かぶり分 +${refund}コイン` : ''), fresh ? 'win' : '');
+    setMsg(`${list.length}回　新規 ${fresh}` + (refund ? `　かぶり分 +${refund}コイン` : ''), fresh ? 'win' : '');
   }
 
   function render() {

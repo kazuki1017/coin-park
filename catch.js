@@ -69,9 +69,9 @@
     Progress.addXp(2 + Math.ceil(score / 5));
     const isBest = score > best;
     if (isBest) { best = score; store.set('coinpark.catchBest', best); bestEl.textContent = best; }
-    titleEl.textContent = 'タイムアップ！';
-    resultEl.textContent = `スコア ${score}` + (isBest && score > 0 ? '　ベスト更新！' : '') +
-      `\n${score} コインを獲得しました`;
+    titleEl.textContent = 'タイムアップ';
+    resultEl.textContent = `スコア ${score}` + (isBest && score > 0 ? '　ベスト更新' : '') +
+      `\n+${score} コイン`;
     startBtn.textContent = 'もう一回';
     overlay.hidden = false;
     if (score > 0) Sfx.win();
@@ -161,10 +161,7 @@
 
     for (const it of items) {
       if (it.k === 'bomb') {
-        ctx.font = '28px serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('💣', it.x, it.y);
+        drawBomb(ctx, it.x, it.y - 2, 13);
       } else {
         drawCoin(ctx, it.x, it.y, it.r, it.k);
       }

@@ -56,9 +56,9 @@ const SharedJP = (() => {
       clearTimeout(hideT);
       hideT = setTimeout(() => { box.hidden = true; }, 4200);
     }
-    Sfx.jackpot();
+    Sfx.megaJackpot();
     Haptics.buzz([60, 40, 60, 40, 140]);
-    Toast.show(`PARK JACKPOT！ +${amount.toLocaleString('ja-JP')} コイン＆ガチャ券`, 4600);
+    Toast.show(`PARK JACKPOT　+${amount.toLocaleString('ja-JP')}　ガチャ券付き`, 4600);
   }
 
   function win(game) {

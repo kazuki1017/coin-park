@@ -17,18 +17,19 @@ const Sfx = (() => {
   let ctx = null;
   let on = store.get('coinpark.sound', true);
 
+  // 単純な音。マスター（コンプ・リミッター）を通し、立ち上がりに数msのランプを付け、音程と音量を毎回少し揺らす
   function tone(freq, dur, type = 'sine', vol = 0.07, delay = 0) {
-    if (!on) return;
+    if (!ac()) return;
     try {
-      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
       const t = ctx.currentTime + delay;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = type;
-      o.frequency.setValueAtTime(freq, t);
-      g.gain.setValueAtTime(vol, t);
+      o.frequency.setValueAtTime(freq * (1 + (Math.random() * 2 - 1) * 0.012), t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol * (1 + (Math.random() * 2 - 1) * 0.12), t + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g).connect(ctx.destination);
+      o.connect(g).connect(master);
       o.start(t);
       o.stop(t + dur + 0.02);
     } catch { /* audio not available */ }
@@ -41,7 +42,7 @@ const Sfx = (() => {
     if (!on) return null;
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') ctx.resume();             // suspended のほか、iOS の interrupted からも戻す
       if (!master) {
         master = ctx.createGain();
         master.gain.value = 0.7;
@@ -49,6 +50,8 @@ const Sfx = (() => {
         const lim = ctx.createWaveShaper();                  // やわらかい上限（tanh）：どれだけ重なっても 0.8 を超えない
         lim.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(((i - 1024) / 1024) * 2) * 0.8);
         master.connect(comp).connect(lim).connect(ctx.destination);
+        makeReverb();
+        loadBank();
       }
       return ctx;
     } catch { return null; }
@@ -91,8 +94,8 @@ const Sfx = (() => {
   }
 
   // 金属のコイン同士が当たる音。v: 強さ 0〜1、pitch: 音の高さの倍率
-  function clink(v = 0.6, pitch = 1, delay = 0) {
-    if (!ac() || voices > 18) return;
+  function clink(v = 0.6, pitch = 1, delay = 0, force = false) {
+    if (!ac() || voices > (force ? 60 : 18)) return;
     voices++;
     setTimeout(() => { voices--; }, 220);
     const t = ctx.currentTime + delay, vol = 0.025 + 0.11 * v;
@@ -104,11 +107,11 @@ const Sfx = (() => {
   }
 
   // コインが台やトレーに落ちる、鈍い音
-  function thud(v = 0.5, pitch = 1) {
+  function thud(v = 0.5, pitch = 1, delay = 0) {
     if (!ac() || voices > 18) return;
     voices++;
     setTimeout(() => { voices--; }, 220);
-    const t = ctx.currentTime, vol = 0.04 + 0.14 * v;
+    const t = ctx.currentTime + delay, vol = 0.04 + 0.14 * v;
     const o = ctx.createOscillator();
     o.frequency.setValueAtTime(190 * pitch, t);
     o.frequency.exponentialRampToValueAtTime(70 * pitch, t + 0.09);
@@ -119,8 +122,265 @@ const Sfx = (() => {
     o.start(t);
     o.stop(t + 0.13);
     burst(t, 'lowpass', 1500, vol * 0.7, 0.05);
-    clink(v * 0.45, pitch * 0.82, 0.01);
+    clink(v * 0.45, pitch * 0.82, 0.01 + delay);
   }
+
+  /*
+   * 2026-12：報酬音の作り直し。純音のビープをやめ、実音のサンプル（sfx/）と、金属・ベルの合成を重ねる。
+   * 頻出する小さな音は、短く控えめに。大きな出来事ほど、層・長さ・溜め（直前の無音）・残響で差をつける（音量だけで差をつけない）。
+   * ピッチ・音量・間隔は、毎回、少しずつ揺らし、直前と同じサンプルは避ける。
+   */
+  const jit = (p) => 1 + (Math.random() * 2 - 1) * p;                 // 1 ± p
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const choose = (a) => a[Math.floor(Math.random() * a.length)];
+  const ROOTS = [523.25, 587.33, 659.25, 783.99, 880];                // ペンタトニックの音。毎回、主音を変えて、同じ旋律にならないようにする
+
+  const lastPick = {};
+  function pick(list) {                                                // 直前に選んだものを避けて、選ぶ
+    const key = list.join();
+    let i = Math.floor(Math.random() * list.length);
+    if (list.length > 1 && i === lastPick[key]) i = (i + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+    lastPick[key] = i;
+    return list[i];
+  }
+
+  /* ── 残響：減衰するノイズから作ったインパルス応答（尾ほど高域が減る）。大きな出来事にだけ、少し混ぜる ── */
+  let revIn = null;
+  function makeReverb() {
+    const len = Math.floor(ctx.sampleRate * 1.3);
+    const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c);
+      let y = 0;
+      for (let i = 0; i < len; i++) {
+        const p = i / len;
+        y += ((Math.random() * 2 - 1) - y) * (0.55 - 0.47 * p);
+        d[i] = y * Math.pow(1 - p, 3.2);
+      }
+    }
+    const conv = ctx.createConvolver();
+    conv.buffer = ir;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.5;
+    revIn = ctx.createGain();
+    revIn.connect(conv).connect(wet).connect(master);
+  }
+  function send(node, amt) {
+    if (!revIn || !(amt > 0)) return;
+    const g = ctx.createGain();
+    g.gain.value = amt;
+    node.connect(g).connect(revIn);
+  }
+
+  /* ── サンプル：sfx/ の MP3 を、最初に音を鳴らすときに読み込む（同じサイトの中だけ）。ファイルごとにピークをそろえて持つ ── */
+  const FILES = ['money-drop1', 'money-drop2', 'money1', 'kira1', 'kira2', 'item-get1', 'item-get2', 'levelup1', 'jajean1',
+    'doon1', 'trumpet1', 'incorrect2', 'drum-roll1', 'roll-finish1', 'people-performance-cheer1', 'clapping-hands1'];
+  const bank = {};
+  let sv = 0;                                                          // いま鳴っているサンプルの数（上限あり）
+  function loadBank() {
+    for (const n of FILES) {
+      fetch('sfx/' + n + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => ctx.decodeAudioData(b)).then((buf) => {
+          let pk = 0;
+          for (let c = 0; c < buf.numberOfChannels; c++) {
+            const d = buf.getChannelData(c);
+            for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; }
+          }
+          bank[n] = { buf, norm: 0.5 / Math.max(0.05, pk) };
+        }).catch(() => {});
+    }
+  }
+
+  // 読み込めていれば鳴らして true。まだなら false（呼び出し側が、合成で代わりを鳴らす）
+  function sample(name, vol = 0.4, o = {}) {
+    const b = bank[name];
+    if (!b || !ac() || sv >= 10) return false;
+    const t = ctx.currentTime + (o.delay || 0);
+    const src = ctx.createBufferSource();
+    src.buffer = b.buf;
+    src.playbackRate.value = (o.rate || 1) * Math.pow(2, (o.cents ? rnd(-o.cents, o.cents) : 0) / 1200);
+    const g = ctx.createGain();
+    g.gain.value = vol * b.norm * jit(0.08);
+    src.connect(g).connect(master);
+    send(g, o.wet);
+    src.start(t);
+    sv++;
+    src.onended = () => { sv--; };
+    return true;
+  }
+
+  // FMの金属ベル：整数でない変調比と、減衰する変調指数。上に、速く消える高い部分音を重ねる
+  function fmBell(freq, vol, dur = 1.1, delay = 0, wet = 0.25) {
+    if (!ac()) return;
+    const t = ctx.currentTime + delay;
+    const car = ctx.createOscillator(), mod = ctx.createOscillator();
+    const mg = ctx.createGain(), g = ctx.createGain();
+    car.frequency.value = freq * jit(0.004);
+    mod.frequency.value = freq * 3.5 * jit(0.006);
+    mg.gain.setValueAtTime(freq * 2.2, t);
+    mg.gain.exponentialRampToValueAtTime(freq * 0.05, t + dur * 0.7);
+    mod.connect(mg).connect(car.frequency);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol * jit(0.1), t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    car.connect(g).connect(master);
+    send(g, wet);
+    const up = ctx.createOscillator(), ug = ctx.createGain();
+    up.frequency.value = freq * 2.76 * jit(0.005);
+    ug.gain.setValueAtTime(0.0001, t);
+    ug.gain.linearRampToValueAtTime(vol * 0.3, t + 0.002);
+    ug.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.35);
+    up.connect(ug).connect(master);
+    car.start(t); mod.start(t); up.start(t);
+    car.stop(t + dur + 0.05); mod.stop(t + dur + 0.05); up.stop(t + dur * 0.35 + 0.05);
+  }
+
+  // コインがばらまかれる音：間隔とピッチが不規則で、だんだん詰まる
+  function coins(n, delay, gap, v) {
+    let t = delay;
+    for (let i = 0; i < n; i++) {
+      clink(v * rnd(0.55, 1), rnd(0.8, 1.25), t, true);
+      t += gap * rnd(0.6, 1.3) * Math.pow(0.93, i);
+    }
+  }
+
+  // 低い一撃（直前に無音を置くと、効く）
+  function boom(v, delay = 0) {
+    thud(v, 0.7, delay);
+    sample('doon1', 0.5 * v, { delay, cents: 80 });
+  }
+
+  // 抽選のボール・小さな刻み音：硬い一粒。毎回、高さが少し違う
+  function pip(vol = 0.03, delay = 0) {
+    if (!ac()) return;
+    const t = ctx.currentTime + delay;
+    burst(t, 'highpass', rnd(2200, 3200), vol, 0.014);
+    ring(t, rnd(2300, 3600), vol * 0.5, 0.05);
+  }
+
+  /* ── 勝ちの階層：win（中）→ bigWin（大）→ megaJackpot（特大）。音量だけでなく、層と長さが違う ── */
+  function win() {
+    if (!ac()) return;
+    fmBell(choose(ROOTS), 0.1, 1.0, 0, 0.3);
+    if (!sample(pick(['item-get2', 'item-get1']), 0.34, { cents: 60, wet: 0.15 })) coins(4, 0.05, 0.08, 0.5);
+    coins(2 + Math.floor(Math.random() * 3), 0.1, 0.07, 0.4);
+  }
+
+  function bigWin() {
+    if (!ac()) return;
+    const r = choose(ROOTS);
+    boom(0.8, 0.06);                                                    // 直前に、60msの無音
+    coins(8, 0.14, 0.09, 0.7);
+    [1, 1.5, 2].forEach((m, i) => fmBell(r * m, 0.1, 1.4, 0.2 + i * 0.07, 0.4));
+    if (!sample(pick(['trumpet1', 'jajean1']), 0.42, { delay: 0.25, cents: 40, wet: 0.25 })) fmBell(r * 3, 0.1, 1.6, 0.3, 0.4);
+  }
+
+  function megaJackpot() {
+    if (!ac()) return;
+    const r = choose(ROOTS) / 2;
+    boom(1, 0.1);                                                       // 直前に、100msの無音
+    coins(18, 0.3, 0.075, 0.85);
+    [1, 1.25, 1.5, 2, 2.5].forEach((m, i) => fmBell(r * 2 * m, 0.11, 1.8, 0.5 + i * 0.13, 0.5));
+    sample('jajean1', 0.5, { delay: 0.9, wet: 0.2 });
+    sample('people-performance-cheer1', 0.38, { delay: 1.0 });
+    sample('clapping-hands1', 0.32, { delay: 1.7 });
+  }
+
+  /* ── ガチャ：レア度は、素材・溜め・層で見せる ── */
+  function gachaOne(rarity, delay) {
+    if (rarity === 'N') { clink(0.28, rnd(1.1, 1.4), delay, true); }
+    else if (rarity === 'R') { sample('kira2', 0.3, { delay, cents: 80, wet: 0.15 }) || fmBell(choose(ROOTS) * 2, 0.07, 0.8, delay, 0.3); }
+    else if (rarity === 'SR') { sample('kira1', 0.42, { delay, cents: 40, wet: 0.2 }); fmBell(choose(ROOTS) * 2, 0.09, 1.2, delay + 0.04, 0.35); }
+    else { sample('kira1', 0.5, { delay, wet: 0.3 }); fmBell(choose(ROOTS), 0.1, 1.6, delay, 0.45); }
+  }
+
+  function gachaReveal(rarities) {
+    if (!ac()) return;
+    rarities.forEach((r, i) => gachaOne(r, i * 0.07));
+    const end = rarities.length * 0.07 + 0.15;
+    const top = rarities.includes('UR') ? 'UR' : rarities.includes('SR') ? 'SR' : '';
+    if (top === 'UR') {                                                  // 溜め：無音のあと、ファンファーレ
+      boom(0.9, end + 0.1);
+      sample('jajean1', 0.5, { delay: end + 0.12, wet: 0.3 });
+      [1, 1.5, 2].forEach((m, i) => fmBell(880 * m / 2, 0.1, 1.8, end + 0.2 + i * 0.1, 0.5));
+    } else if (top === 'SR') {
+      sample(pick(['item-get1', 'item-get2']), 0.38, { delay: end, wet: 0.2 });
+      coins(5, end + 0.05, 0.08, 0.5);
+    }
+  }
+
+  /* ── ビンゴ ── */
+  function tumble() {                                                    // 抽選機が回る、カラカラ
+    if (!ac()) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 18; i++) {
+      const at = t + i * 0.045 * rnd(0.7, 1.3);
+      burst(at, 'bandpass', rnd(900, 2600), 0.035 * rnd(0.5, 1), 0.02);
+    }
+    thud(0.15, rnd(1.4, 1.8), 0.02);
+  }
+  function mark() { clink(0.3, rnd(1.15, 1.4), 0, true); }               // カードの数字に当たった
+  function line() {                                                      // ラインがそろった
+    if (!ac()) return;
+    fmBell(choose(ROOTS), 0.09, 0.9, 0, 0.25);
+    if (!sample('item-get2', 0.28, { cents: 50 })) coins(3, 0.04, 0.08, 0.5);
+    coins(2, 0.08, 0.07, 0.35);
+  }
+  function reach() {                                                     // リーチ：低いうなり（ボボボ）と、小さな刻み
+    if (!ac()) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
+    o.frequency.value = 72 * jit(0.03);
+    lfo.frequency.value = 9;
+    lg.gain.value = 0.03;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    lfo.connect(lg).connect(g.gain);
+    o.connect(g).connect(master);
+    o.start(t); lfo.start(t); o.stop(t + 0.65); lfo.stop(t + 0.65);
+    pip(0.05, 0.03);
+    pip(0.05, 0.12);
+  }
+  function gold() {                                                      // 金ボールが、カードに入った
+    if (!ac()) return;
+    if (!sample('kira1', 0.4, { cents: 30, wet: 0.25 })) fmBell(1046.5, 0.09, 1.0, 0, 0.35);
+    fmBell(1318.5 * jit(0.01), 0.07, 1.1, 0.06, 0.35);
+  }
+
+  /* ── 競馬：ファンファーレ → 約2秒の静寂 → ゲート開放 → 蹄の音 → 歓声 ── */
+  function fanfare() { sample('trumpet1', 0.42, { cents: 20, wet: 0.3 }) || fmBell(880, 0.1, 1.4, 0, 0.4); }
+  function gate() {                                                      // ゲートが開く：金属の一撃と、ばね
+    if (!ac()) return;
+    thud(0.9, 0.55);
+    clink(0.9, 0.7, 0.01, true);
+    thud(0.5, 0.8, 0.02);
+    burst(ctx.currentTime + 0.03, 'bandpass', 1800, 0.06, 0.12);
+  }
+  let hoofT = 0;
+  function hoofStep() {                                                  // 1歩の周期：ダッ・ダッ・ダッ・ダン
+    if (!ac()) return;
+    const t = ctx.currentTime;
+    [0, 0.085, 0.17, 0.3].forEach((o, k) => {
+      const at = t + o + rnd(0, 0.012), vol = (k === 3 ? 0.07 : 0.05) * rnd(0.7, 1);
+      burst(at, 'lowpass', rnd(420, 700), vol, 0.03);
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.frequency.setValueAtTime(110 * rnd(0.9, 1.1), at);
+      osc.frequency.exponentialRampToValueAtTime(55, at + 0.035);
+      g.gain.setValueAtTime(vol * 0.8, at);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.045);
+      osc.connect(g).connect(master);
+      osc.start(at); osc.stop(at + 0.06);
+    });
+  }
+  function hoof(onOff) {
+    clearInterval(hoofT);
+    hoofT = 0;
+    if (!onOff || !on) return;
+    hoofStep();
+    hoofT = setInterval(hoofStep, 420);
+  }
+  function crowd(v = 0.32) { sample('people-performance-cheer1', v, { cents: 60, wet: 0.2 }); }
 
   return {
     get on() { return on; },
@@ -198,22 +458,92 @@ const Sfx = (() => {
       amb.sg.gain.setTargetAtTime(0.07 * scrape, t, 0.06);
       amb.bp.frequency.setTargetAtTime(900 + scrape * 1400, t, 0.1);
     },
-    coin() { tone(988, 0.08, 'square', 0.04); tone(1319, 0.16, 'square', 0.04, 0.07); },
-    flip() { [300, 420, 560, 740].forEach((f, i) => tone(f, 0.12, 'triangle', 0.06, i * 0.12)); },
-    win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.2, 'triangle', 0.09, i * 0.09)); },
-    lose() { tone(196, 0.3, 'sawtooth', 0.05); tone(147, 0.4, 'sawtooth', 0.05, 0.15); },
-    bomb() { tone(110, 0.35, 'sawtooth', 0.09); tone(70, 0.45, 'square', 0.07, 0.05); },
-    drop() { tone(660, 0.06, 'sine', 0.06); },
-    tick() { tone(880, 0.05, 'square', 0.04); },
-    jackpot() {
-      [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.28, 'triangle', 0.09, i * 0.1));
-      [1047, 1319, 1568].forEach((f) => tone(f, 0.8, 'sine', 0.05, 0.65));
+    coin() { if (!sample(pick(['money-drop1', 'money-drop2', 'money1']), 0.3, { cents: 120 })) clink(0.5, rnd(1.1, 1.3), 0, true); },
+    flip() {                                                  // 投げる：ピン → 回転のうなり → 着地のコロコロ
+      if (!ac()) return;
+      clink(0.55, 1.5, 0, true);
+      const t = ctx.currentTime + 0.1;
+      const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
+      o.frequency.value = 2900;
+      lfo.frequency.value = 15;
+      lg.gain.value = 140;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.012, t + 0.15);
+      g.gain.linearRampToValueAtTime(0.0001, t + 1.05);
+      lfo.connect(lg).connect(o.frequency);
+      o.connect(g).connect(master);
+      o.start(t); lfo.start(t); o.stop(t + 1.1); lfo.stop(t + 1.1);
+      thud(0.45, 1.2, 1.25);
+      coins(4, 1.28, 0.06, 0.4);
     },
-    levelUp() { [392, 523, 659, 784].forEach((f, i) => tone(f, 0.16, 'square', 0.05, i * 0.08)); },
-    combo(n) { tone(440 + Math.min(n, 12) * 60, 0.07, 'square', 0.04); },
-    power() { tone(330, 0.08, 'sawtooth', 0.05); tone(660, 0.14, 'sawtooth', 0.05, 0.07); },
-    feverTick(i) { tone([660, 784, 880, 988][i % 4], 0.09, 'triangle', 0.05); },
-    wheelTick() { tone(1200, 0.025, 'square', 0.03); },
+    win,
+    bigWin,
+    megaJackpot,
+    jackpot: bigWin,
+    lose() {                                                  // 外れ：短く、中立（祝わない）
+      if (!ac()) return;
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(200 * jit(0.02), t);
+      o.frequency.exponentialRampToValueAtTime(140, t + 0.18);
+      lp.type = 'lowpass'; lp.frequency.value = 600;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.045, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(lp).connect(g).connect(master);
+      o.start(t); o.stop(t + 0.25);
+      thud(0.2, 0.9);
+    },
+    bomb() {                                                  // 爆弾：低い一撃と、ノイズの広がり
+      if (!ac()) return;
+      const t = ctx.currentTime;
+      thud(1, 0.6);
+      burst(t, 'lowpass', 1400, 0.22, 0.35);
+      const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(95, t);
+      o.frequency.exponentialRampToValueAtTime(38, t + 0.4);
+      lp.type = 'lowpass'; lp.frequency.value = 420;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.09, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      o.connect(lp).connect(g).connect(master);
+      o.start(t); o.stop(t + 0.5);
+    },
+    drop() { clink(0.2, 1.3, 0, true); },
+    tick() { pip(0.03); },
+    levelUp() {
+      if (!ac()) return;
+      const r = choose(ROOTS);
+      if (!sample('levelup1', 0.4, { cents: 30, wet: 0.2 })) { fmBell(r, 0.1, 1.0, 0, 0.3); fmBell(r * 1.5, 0.1, 1.2, 0.12, 0.3); }
+      else fmBell(r * 2, 0.05, 1.0, 0.05, 0.3);
+    },
+    combo(n) {                                                // 半音ずつ上がる
+      if (!ac()) return;
+      fmBell(523.25 * Math.pow(2, Math.min(n, 12) / 12), 0.045, 0.28, 0, 0);
+    },
+    power() {                                                 // 短い上昇ノイズと、小さなベル
+      if (!ac()) return;
+      const t = ctx.currentTime;
+      const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noise();
+      bp.type = 'bandpass'; bp.Q.value = 2;
+      bp.frequency.setValueAtTime(500, t);
+      bp.frequency.exponentialRampToValueAtTime(3200, t + 0.16);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.05, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      s.connect(bp).connect(g).connect(master);
+      s.start(t, Math.random() * 0.5); s.stop(t + 0.22);
+      fmBell(choose(ROOTS), 0.06, 0.45, 0.1, 0.15);
+    },
+    feverTick(i) { fmBell([587.33, 659.25, 783.99, 880][i % 4], 0.035, 0.22, 0, 0); },
+    wheelTick() { pip(0.03); },
+    gachaReveal,
+    tumble, mark, line, reach, gold,
+    ball() { pip(0.035); },
+    fanfare, gate, hoof, crowd,
   };
 })();
 
@@ -353,6 +683,71 @@ function drawCoin(ctx, x, y, r, v = 1, scale = 1, alpha = 1) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(String(v), 0, 1);
+  ctx.restore();
+}
+
+// ペンギン。氷山クルーンの中央・ランプ・3D、ペンギンダービーの走者で、同じ形を使う。h は全体の高さ。
+function drawPenguin(ctx, x, y, h, o = {}) {
+  const u = h / 11;
+  ctx.save();
+  ctx.translate(x, y);
+  if (o.rot) ctx.rotate(o.rot);
+  if (o.flip) ctx.scale(-1, 1);
+  const ell = (cx, cy, rx, ry, fill, rot = 0) => {
+    ctx.beginPath();
+    ctx.ellipse(cx * u, cy * u, rx * u, ry * u, rot, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  ell(-1.7, 5.2, 1.5, .6, '#e8892a');                 // あし
+  ell(1.7, 5.2, 1.5, .6, '#e8892a');
+  ell(-3.7, 1, .9, 2.6, '#18233d', .35);              // ひれ
+  ell(3.7, 1, .9, 2.6, '#18233d', -.35);
+  ell(0, .4, 3.7, 4.9, '#24365c');                    // からだ
+  ctx.lineWidth = Math.max(1, u * .28);
+  ctx.strokeStyle = 'rgba(214,232,255,.55)';
+  ctx.stroke();
+  ell(0, 1.5, 2.3, 3.4, '#f1ead8');                   // おなか
+  if (o.scarf) {                                       // マフラー（走者の見分け）
+    ctx.fillStyle = o.scarf;
+    ctx.fillRect(-3.2 * u, -.9 * u, 6.4 * u, 1.3 * u);
+  }
+  ell(-1.2, -2.5, .85, .85, '#fff');                  // め
+  ell(1.2, -2.5, .85, .85, '#fff');
+  ell(-1.1, -2.4, .4, .4, '#111');
+  ell(1.3, -2.4, .4, .4, '#111');
+  ctx.beginPath();                                     // くちばし
+  ctx.moveTo(-1 * u, -1.4 * u); ctx.lineTo(1 * u, -1.4 * u); ctx.lineTo(0, -.2 * u);
+  ctx.closePath();
+  ctx.fillStyle = '#f0a02a';
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBomb(ctx, x, y, r) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.arc(0, 2, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#1b1b1f';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#6a6a74';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(-r * .35, 2 - r * .35, r * .22, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  ctx.fill();
+  ctx.beginPath();                                     // 導火線
+  ctx.moveTo(r * .3, 2 - r * .9);
+  ctx.quadraticCurveTo(r * .9, 2 - r * 1.5, r * .6, 2 - r * 1.9);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#b79a62';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(r * .6, 2 - r * 1.9, 2.8, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff6a2c';
+  ctx.fill();
   ctx.restore();
 }
 

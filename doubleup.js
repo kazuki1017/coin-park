@@ -44,7 +44,7 @@ const DoubleUp = (() => {
   function gamble(pick) {
     if (busy || !done) return;
     busy = true;
-    msgEl.textContent = 'コインを投げた…';
+    msgEl.textContent = '投げた';
     render();
     Sfx.flip();
     setTimeout(() => {
@@ -56,12 +56,12 @@ const DoubleUp = (() => {
         round++;
         Sfx.win();
         Haptics.buzz(30);
-        msgEl.textContent = `${label}！ 当たり！ 2倍になった`;
+        msgEl.textContent = `${label}　当たり　2倍`;
         if (round >= MAX_ROUNDS) { render(); setTimeout(() => finish(amount, `ダブルアップ成功！ ${fmt(amount)} コイン`), 900); return; }
         render();
         armTimer();
       } else {
-        msgEl.textContent = `${label}… ハズレ`;
+        msgEl.textContent = `${label}　ハズレ`;
         Sfx.lose();
         render();
         setTimeout(() => finish(0, 'ダブルアップ失敗… 獲得は 0'), 900);
@@ -77,7 +77,7 @@ const DoubleUp = (() => {
     offer(prize, cb) {
       if (done || !modal) { cb(prize); return; }          // すでに開いているときは、そのまま受け取る
       amount = prize; round = 0; busy = false; done = cb;
-      msgEl.textContent = '表か裏を当てれば 2 倍！ 「獲得する」で、そのまま受け取れます。';
+      msgEl.textContent = '表か裏を当てると2倍。「獲得する」で受け取り';
       modal.hidden = false;
       render();
       armTimer();
