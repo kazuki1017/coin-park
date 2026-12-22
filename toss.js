@@ -49,6 +49,7 @@
     if (busy) return;
     const s = stake();
     if (s < 1 || !Wallet.spend(s)) { say('コインが足りません。', 'lose'); return; }
+    SharedJP.bet(s, 'toss');
 
     busy = true;
     refresh();

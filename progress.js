@@ -19,7 +19,19 @@ const Progress = (() => {
     { id: 'catch60', ev: 'catchPts', mode: 'sum', target: 60, reward: 60, text: 'コインキャッチで合計60点を稼ぐ' },
     { id: 'blizzard1', ev: 'blizzard', mode: 'sum', target: 1, reward: 80, text: '氷山クルーンでブリザードラッシュに突入する' },
     { id: 'hyo15', ev: 'hyoPlay', mode: 'sum', target: 15, reward: 50, text: '氷山クルーンでボールを15球遊ぶ' },
+    { id: 'bingo5', ev: 'bingoPlay', mode: 'sum', target: 5, reward: 50, text: 'ボール抽選を5回遊ぶ' },
+    { id: 'horse3', ev: 'racePlay', mode: 'sum', target: 3, reward: 60, text: 'ペンギンダービーで3レースに賭ける' },
+    { id: 'gacha3', ev: 'gachaPull', mode: 'sum', target: 3, reward: 50, text: '図鑑のガチャを3回引く' },
   ];
+
+  // 期間限定イベント中だけ、毎日1つ増える（報酬は、ふつうの約2〜3倍）
+  const SEASON_POOL = [
+    { id: 'sn_hyo', ev: 'hyoPlay', mode: 'sum', target: 30, reward: 150, text: '【イベント】氷山クルーンでボールを30球遊ぶ' },
+    { id: 'sn_bingo', ev: 'bingoWin', mode: 'sum', target: 3, reward: 150, text: '【イベント】ボール抽選で3回そろえる' },
+    { id: 'sn_horse', ev: 'raceWin', mode: 'sum', target: 2, reward: 150, text: '【イベント】ペンギンダービーで2回的中させる' },
+    { id: 'sn_pull', ev: 'gachaPull', mode: 'sum', target: 10, reward: 200, text: '【イベント】図鑑のガチャを10回引く' },
+  ];
+  const ALL_MISSIONS = POOL.concat(SEASON_POOL);
 
   const ACH = [
     { id: 'first', icon: '🪙', text: 'はじめの一枚', desc: 'コインを投入する', test: (s) => s.total.drop >= 1 },
@@ -33,11 +45,19 @@ const Progress = (() => {
     { id: 'blizzard', icon: '❄️', text: 'ブリザード！', desc: '氷山クルーンでブリザードラッシュに突入', test: (s) => s.total.blizzard >= 1 },
     { id: 'rush10', icon: '🧊', text: '10連荘', desc: 'ブリザードラッシュで10連荘', test: (s) => s.rec.rush >= 10 },
     { id: 'lv10', icon: '🏅', text: 'レベル10', desc: 'レベル10に到達', test: (s) => s.level >= 10 },
+    { id: 'bingo', icon: '🎱', text: 'ビンゴ！', desc: 'ボール抽選で、ラインをそろえる', test: (s) => s.total.bingoWin >= 1 },
+    { id: 'bingo6', icon: '🎯', text: '6ライン', desc: 'ボール抽選で、1枚のカードに6ライン', test: (s) => s.rec.bingoLines >= 6 },
+    { id: 'bingofull', icon: '💎', text: 'フルカード', desc: 'ボール抽選で、カードを全部そろえる', test: (s) => s.rec.bingoLines >= 8 },
+    { id: 'horse', icon: '🐧', text: '的中！', desc: 'ペンギンダービーで的中', test: (s) => s.total.raceWin >= 1 },
+    { id: 'longshot', icon: '🌠', text: '大穴', desc: 'オッズ20倍以上で的中', test: (s) => s.rec.longshot >= 20 },
+    { id: 'pjp', icon: '👑', text: 'パーク・ジャックポット', desc: '共通ジャックポットに当選', test: (s) => s.total.pjpWin >= 1 },
+    { id: 'zukan10', icon: '📖', text: '図鑑10種', desc: '図鑑を10種類集める', test: () => typeof Collection !== 'undefined' && Collection.count() >= 10 },
+    { id: 'zukanall', icon: '🏆', text: '図鑑コンプリート', desc: '図鑑をすべて集める', test: () => typeof Collection !== 'undefined' && Collection.complete() },
   ];
   const ACH_REWARD = 50;
 
-  const TOTAL_KEYS = ['drop', 'won', 'fever', 'jpEntry', 'jackpot', 'bigCoin', 'tossWin', 'catchPlay', 'catchPts', 'blizzard', 'hyoPlay'];
-  const REC_KEYS = ['combo', 'streak', 'catch', 'payout', 'rush'];
+  const TOTAL_KEYS = ['drop', 'won', 'fever', 'jpEntry', 'jackpot', 'bigCoin', 'tossWin', 'catchPlay', 'catchPts', 'blizzard', 'hyoPlay', 'bingoPlay', 'bingoWin', 'racePlay', 'raceWin', 'pjpWin', 'gachaPull'];
+  const REC_KEYS = ['combo', 'streak', 'catch', 'payout', 'rush', 'bingoLines', 'longshot'];
 
   const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
   const xpNeed = (level) => 40 + 25 * (level - 1);
@@ -80,7 +100,7 @@ const Progress = (() => {
     b.level = Math.max(1, Math.floor(num(raw.level, 1)));
     b.tickets = Math.max(0, Math.floor(num(raw.tickets)));
     b.day = typeof raw.day === 'string' ? raw.day : '';
-    if (Array.isArray(raw.mIds)) b.mIds = raw.mIds.filter((id) => POOL.some((m) => m.id === id)).slice(0, MISSIONS_PER_DAY);
+    if (Array.isArray(raw.mIds)) b.mIds = raw.mIds.filter((id) => ALL_MISSIONS.some((m) => m.id === id)).slice(0, MISSIONS_PER_DAY + 1);
     for (const id of b.mIds) {
       const m = raw.missions && raw.missions[id];
       b.missions[id] = { p: Math.max(0, num(m && m.p)), claimed: !!(m && m.claimed) };
@@ -93,17 +113,31 @@ const Progress = (() => {
 
   let s = load();
   const subs = [];
+  const listeners = [];
   let dirty = false;
+
+  const isSeasonMission = (id) => SEASON_POOL.some((m) => m.id === id);
+
+  function addSeasonMission(day) {
+    const m = SEASON_POOL[hash(day + 's') % SEASON_POOL.length];
+    s.mIds.push(m.id);
+    s.missions[m.id] = { p: 0, claimed: false };
+  }
 
   function ensureDay() {
     const day = todayKey();
-    if (s.day === day && s.mIds.length === MISSIONS_PER_DAY) return;
+    if (s.day === day && s.mIds.length >= MISSIONS_PER_DAY) {
+      // イベントが始まった日に、すでに遊んでいても、進み具合を消さずに、イベントのミッションだけ足す
+      if (Season.active() && !s.mIds.some(isSeasonMission)) addSeasonMission(day);
+      return;
+    }
     s.day = day;
     s.mIds = pickMissions(day);
     s.missions = Object.fromEntries(s.mIds.map((id) => [id, { p: 0, claimed: false }]));
+    if (Season.active()) addSeasonMission(day);
   }
 
-  const todays = () => s.mIds.map((id) => POOL.find((m) => m.id === id));
+  const todays = () => s.mIds.map((id) => ALL_MISSIONS.find((m) => m.id === id));
 
   /* ───── 保存・再描画（まとめて遅延） ───── */
   function persist() { store.set(KEY, s); }
@@ -123,7 +157,7 @@ const Progress = (() => {
       s.level++;
       up = true;
       s.tickets++;
-      Wallet.add(LEVEL_UP_COINS);
+      Wallet.add(LEVEL_UP_COINS, 'gift');
       const unlock = UNLOCKS[s.level];
       Toast.show(`レベル${s.level}！ +${LEVEL_UP_COINS}コイン＆ホイールチケット` + (unlock ? `　「${unlock}」解放！` : ''), 4200);
     }
@@ -135,7 +169,7 @@ const Progress = (() => {
     for (const a of ACH) {
       if (s.ach[a.id] || !a.test(s)) continue;
       s.ach[a.id] = true;
-      Wallet.add(ACH_REWARD);
+      Wallet.add(ACH_REWARD, 'gift');
       Toast.show(`実績解除「${a.text}」 +${ACH_REWARD}コイン`, 4200);
       Sfx.win();
     }
@@ -156,18 +190,63 @@ const Progress = (() => {
     }
     checkAch();
     touch();
+    listeners.forEach((f) => { try { f(type, n); } catch { /* 聞き手のエラーで、進行を止めない */ } });
   }
 
   function claim(id) {
-    const m = POOL.find((x) => x.id === id);
+    const m = ALL_MISSIONS.find((x) => x.id === id);
     const st = s.missions[id];
     if (!m || !st || st.claimed || st.p < m.target) return;
     st.claimed = true;
-    Wallet.add(m.reward);
+    Wallet.add(m.reward, 'gift');
     Sfx.win();
     Haptics.buzz(30);
     Toast.show(`ミッション報酬 +${m.reward}コイン`);
     addXp(10);
+    touch();
+  }
+
+  /* ───── 収支の履歴（ゲーム別の累計と、日ごとの収支） ───── */
+  const HKEY = 'coinpark.hist';
+  const GAME_LABEL = {
+    pusher: 'コインプッシャー', hyozan: '氷山クルーン', bingo: 'ボール抽選', horse: 'ペンギンダービー',
+    toss: 'コイントス', catch: 'コインキャッチ', pjp: '共通ジャックポット',
+  };
+  const DAYS_SHOWN = 14;
+  const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const money = (v) => Math.max(0, Math.floor(num(v)));
+
+  function loadHist() {
+    const r = store.get(HKEY, null);
+    const hh = { days: {}, games: {} };
+    for (const g of Object.keys(GAME_LABEL)) {
+      const v = r && r.games && r.games[g];
+      hh.games[g] = { bet: money(v && v.bet), won: money(v && v.won) };
+    }
+    if (r && r.days && typeof r.days === 'object') {
+      for (const [k, v] of Object.entries(r.days).slice(-40)) {
+        if (DAY_RE.test(k) && v && typeof v === 'object') hh.days[k] = { bet: money(v.bet), won: money(v.won) };
+      }
+    }
+    return hh;
+  }
+
+  const hist = loadHist();
+  let histT = 0;
+
+  function histSave() { clearTimeout(histT); histT = 0; store.set(HKEY, hist); }
+
+  function recordCoin(delta, tag) {
+    if (tag === 'gift' || !delta) return;                       // ゲームの外から入ったコイン（報酬・ホイール・もらうボタン）は、集計しない
+    const key = GAME_LABEL[tag] ? tag : (window.App && App.current);
+    if (!GAME_LABEL[key]) return;
+    const day = todayKey();
+    const d = hist.days[day] || (hist.days[day] = { bet: 0, won: 0 });
+    const g = hist.games[key];
+    if (delta < 0) { g.bet += -delta; d.bet += -delta; } else { g.won += delta; d.won += delta; }
+    const keys = Object.keys(hist.days);
+    if (keys.length > 40) keys.sort().slice(0, keys.length - 40).forEach((k) => { delete hist.days[k]; });
+    if (!histT) histT = setTimeout(histSave, 2000);
     touch();
   }
 
@@ -203,7 +282,7 @@ const Progress = (() => {
     list.replaceChildren(...todays().map((m) => {
       const st = s.missions[m.id];
       const done = st.p >= m.target;
-      const li = h('li', 'mission' + (st.claimed ? ' claimed' : done ? ' done' : ''));
+      const li = h('li', 'mission' + (isSeasonMission(m.id) ? ' sn-mission' : '') + (st.claimed ? ' claimed' : done ? ' done' : ''));
       const top = h('div', 'm-top');
       top.append(h('span', 'm-text', m.text), h('span', 'm-reward', `+${m.reward}`));
       const bar = h('span', 'bar');
@@ -237,19 +316,90 @@ const Progress = (() => {
       ['累計獲得', `${fmt(s.total.won)} 枚`],
       ['FEVER回数', `${s.total.fever}`],
       ['JP獲得回数', `${s.total.jackpot}`],
+      ['ボール抽選の最大ライン', `${s.rec.bingoLines}`],
+      ['競馬の的中', `${s.total.raceWin} / ${s.total.racePlay}`],
+      ['共通JPの当選', `${s.total.pjpWin}`],
     ];
     $('#recList').replaceChildren(...rec.map(([k, v]) => {
       const d = h('div', 'rec');
       d.append(h('span', '', k), h('b', '', v));
       return d;
     }));
+
+    renderGameStats();
+    drawHist();
+  }
+
+  const signed = (n) => (n > 0 ? '+' : '') + fmt(n);
+
+  function renderGameStats() {
+    const box = $('#gameStats');
+    if (!box) return;
+    const rows = Object.keys(GAME_LABEL).filter((g) => hist.games[g].bet || hist.games[g].won).map((g) => {
+      const { bet, won } = hist.games[g];
+      const net = won - bet;
+      const d = h('div', 'rec');
+      d.title = `投入 ${fmt(bet)} ／ 獲得 ${fmt(won)}`;
+      const b = h('b', net > 0 ? 'up' : net < 0 ? 'down' : '', `${signed(net)} 枚`);
+      d.append(h('span', '', GAME_LABEL[g]), b);
+      return d;
+    });
+    box.replaceChildren(...(rows.length ? rows : [h('p', 'lead', 'ゲームを遊ぶと、ここに、ゲームごとの収支が出ます。')]));
+  }
+
+  let hctx = null;
+  function drawHist() {
+    const cv = $('#histCv');
+    if (!cv) return;
+    const W = 320, H = 150;
+    if (!hctx) hctx = setupCanvas(cv, W, H);
+    const c = hctx;
+    c.clearRect(0, 0, W, H);
+
+    const days = [];
+    const now = new Date();
+    for (let i = DAYS_SHOWN - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const r = hist.days[k];
+      days.push({ date: d.getDate(), net: r ? r.won - r.bet : 0, has: !!r });
+    }
+    const maxAbs = Math.max(50, ...days.map((d) => Math.abs(d.net)));
+    const top = 22, bottom = H - 22, mid = (top + bottom) / 2, half = (bottom - top) / 2 - 2;
+    const slot = (W - 16) / DAYS_SHOWN;
+
+    c.strokeStyle = 'rgba(244,236,218,.3)';
+    c.lineWidth = 1;
+    c.beginPath(); c.moveTo(8, mid); c.lineTo(W - 8, mid); c.stroke();
+
+    c.textAlign = 'center';
+    days.forEach((d, i) => {
+      const x = 8 + slot * i + slot / 2;
+      const len = Math.max(d.has ? 1 : 0, (Math.abs(d.net) / maxAbs) * half);
+      c.fillStyle = d.net >= 0 ? '#3cb7a4' : '#e24a2c';
+      c.fillRect(x - slot * 0.33, d.net >= 0 ? mid - len : mid, slot * 0.66, len);
+      c.fillStyle = i === DAYS_SHOWN - 1 ? '#f0b93a' : '#b9aa8f';
+      c.font = '10px system-ui, sans-serif';
+      c.textBaseline = 'alphabetic';
+      c.fillText(String(d.date), x, H - 7);
+    });
+
+    const last = days[DAYS_SHOWN - 1];
+    c.textAlign = 'left';
+    c.fillStyle = '#f4ecda';
+    c.font = '700 12px system-ui, sans-serif';
+    c.fillText(`今日の収支 ${signed(last.net)}`, 8, 15);
+    c.textAlign = 'right';
+    c.fillStyle = '#b9aa8f';
+    c.font = '10px system-ui, sans-serif';
+    c.fillText(`±${fmt(maxAbs)}`, W - 8, 15);
   }
 
   ensureDay();
   for (const m of todays()) { const st = s.missions[m.id]; if (st && !st.claimed && st.p >= m.target) claim(m.id); }      // 達成ずみで、まだ受け取っていないものは、自動で受け取る
   registerGame('quest', { show: render, hide() {} });
-  Wallet.onChange(() => { checkAch(); });
-  window.addEventListener('pagehide', persist);
+  Wallet.onChange((coins, delta, tag) => { checkAch(); recordCoin(delta, tag); });
+  window.addEventListener('pagehide', () => { persist(); histSave(); });
   document.addEventListener('DOMContentLoaded', () => { render(); });
   if (document.readyState !== 'loading') render();
 
@@ -265,6 +415,7 @@ const Progress = (() => {
     },
     addTicket(n = 1) { s.tickets += n; touch(); },
     onChange: (f) => subs.push(f),
+    listen: (f) => listeners.push(f),
     render,
   };
 })();

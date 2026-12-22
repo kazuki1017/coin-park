@@ -1,0 +1,363 @@
+'use strict';
+
+/*
+ * ペンギンダービー（競馬）。8羽のペンギンが氷のコースを走る。単勝（1着）か複勝（3着以内）に賭ける。
+ * 強さ（調子つき）から、勝つ確率を決め、オッズは、その確率に、控除率10%をかけて決める（還元率 約90%）。
+ * 着順は、レースの前に決まる（強い順に勝ちやすい。レース中の応援は、結果を変えない）。
+ * 応援：レース中に20回以上タップして、賭けたペンギンが当たると、配当が +10%（見た目の演出だけで、着順は変わらない）。
+ */
+(() => {
+  const W = 360, H = 292;
+  const TOP = 28, LANE_H = 29, LEFT = 92, X0 = LEFT + 8, X1 = W - 26;
+  const TAKEOUT = 0.9;
+  const MIN_ODDS = 1.1;
+  const BETS = [10, 50, 100, 500];
+  const CHEER_NEED = 20, CHEER_BONUS = 0.1;
+  const COLORS = ['#e24a2c', '#f0b93a', '#3cb7a4', '#3d8bff', '#b06cff', '#ff7ab6', '#7ad34a', '#f4ecda'];
+
+  const RUNNERS = [
+    { name: 'ピーキー', base: 1.0 }, { name: 'ブリザード', base: 1.25 }, { name: 'ユキマル', base: 0.9 }, { name: 'コオリノオウ', base: 1.4 },
+    { name: 'ペンタ', base: 0.8 }, { name: 'ツララ', base: 1.1 }, { name: 'オーロラ', base: 0.7 }, { name: 'ダイヤモンド', base: 1.55 },
+  ];
+
+  const cv = $('#hrCv');
+  const ctx = setupCanvas(cv, W, H);
+  const el = {
+    list: $('#hrList'), go: $('#hrGo'), cheer: $('#hrCheer'), skip: $('#hrSkip'), msg: $('#hrMsg'), cost: $('#hrCost'),
+    in: $('#hrIn'), won: $('#hrWon'), net: $('#hrNet'), rate: $('#hrRate'), hist: $('#hrHist'), cheerN: $('#hrCheerN'),
+  };
+
+  let bet = 10, kind = 'win', pick = 3;               // kind: win = 単勝 / place = 複勝
+  let race = null;                                     // 今のレース（賭ける前から用意する）
+  let run = null;                                      // 走っている最中の状態
+  let raf = 0;
+  let raceNo = 0;
+  const stats = { ins: 0, won: 0, plays: 0, hits: 0 };
+  const history = [];
+
+  const fmt = (n) => Math.floor(n).toLocaleString('ja-JP');
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function say(text, cls = '') {
+    el.msg.textContent = text;
+    el.msg.className = 'msg ' + cls;
+  }
+
+  function h(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  /* ───── レースの用意：調子・確率・オッズ ───── */
+  function placeProbs(w) {
+    const n = w.length, W0 = w.reduce((a, b) => a + b, 0);
+    const win = w.map((x) => x / W0), top3 = new Array(n).fill(0);
+    for (let a = 0; a < n; a++) {                       // 1着・2着・3着の全部の並びを数える（8×7×6通り）
+      const pa = w[a] / W0;
+      top3[a] += pa;
+      for (let b = 0; b < n; b++) {
+        if (b === a) continue;
+        const pb = pa * (w[b] / (W0 - w[a]));
+        top3[b] += pb;
+        for (let c = 0; c < n; c++) {
+          if (c === a || c === b) continue;
+          top3[c] += pb * (w[c] / (W0 - w[a] - w[b]));
+        }
+      }
+    }
+    return { win, top3 };
+  }
+
+  const toOdds = (p) => Math.max(MIN_ODDS, Math.floor((TAKEOUT / p) * 10) / 10);
+
+  function newRace() {
+    raceNo++;
+    const runners = RUNNERS.map((r, i) => {
+      const form = rand(0.78, 1.3);
+      return { no: i + 1, name: r.name, form, str: r.base * form };
+    });
+    const w = runners.map((r) => Math.pow(r.str, 2.2));
+    const { win, top3 } = placeProbs(w);
+    runners.forEach((r, i) => { r.pWin = win[i]; r.oddsWin = toOdds(win[i]); r.oddsPlace = toOdds(top3[i]); r.w = w[i]; });
+    return { runners };
+  }
+
+  // 強さに比例した確率で、1着から順に選ぶ（Plackett-Luce）
+  function drawOrder(runners) {
+    const left = runners.map((r) => r.no - 1);
+    const order = [];
+    while (left.length) {
+      let x = Math.random() * left.reduce((a, i) => a + runners[i].w, 0);
+      let k = 0;
+      for (; k < left.length - 1; k++) { if ((x -= runners[left[k]].w) < 0) break; }
+      order.push(left.splice(k, 1)[0]);
+    }
+    return order;
+  }
+
+  const formMark = (f) => (f >= 1.15 ? '↑' : f >= 1.03 ? '↗' : f >= 0.93 ? '→' : f >= 0.83 ? '↘' : '↓');
+
+  /* ───── 出走表 ───── */
+  function renderList() {
+    const favs = [...race.runners].sort((a, b) => b.pWin - a.pWin);
+    const rank = new Map(favs.map((r, i) => [r.no, i + 1]));
+    el.list.replaceChildren(...race.runners.map((r) => {
+      const b = h('button', 'hr-row' + (r.no === pick ? ' on' : ''));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(r.no === pick));
+      b.disabled = !!run;
+      const no = h('span', 'hr-no c' + (r.no - 1), String(r.no));
+      b.append(no, h('b', 'hr-name', r.name), h('span', 'hr-form', `調子${formMark(r.form)}`), h('span', 'hr-pop', `${rank.get(r.no)}番人気`),
+        h('span', 'hr-odds', `単${r.oddsWin.toFixed(1)}`), h('span', 'hr-odds', `複${r.oddsPlace.toFixed(1)}`));
+      b.addEventListener('click', () => { if (!run) { pick = r.no; renderList(); refresh(); draw(0); } });
+      return b;
+    }));
+  }
+
+  function renderHist() {
+    el.hist.replaceChildren(...history.slice(-8).map((x) => {
+      const i = h('i', x.hit ? 'w' : 'l', String(x.winner));
+      i.title = `${x.raceNo}R 1着 ${x.name}`;
+      return i;
+    }));
+  }
+
+  function renderStats() {
+    const net = stats.won - stats.ins;
+    el.in.textContent = fmt(stats.ins);
+    el.won.textContent = fmt(stats.won);
+    el.net.textContent = (net > 0 ? '+' : '') + fmt(net);
+    el.net.style.color = net > 0 ? 'var(--ok)' : net < 0 ? 'var(--danger)' : '';
+    el.rate.textContent = stats.plays ? `${Math.round((stats.hits / stats.plays) * 100)}%` : '–';
+  }
+
+  function refresh() {
+    el.cost.textContent = fmt(bet);
+    el.go.disabled = !!run || Wallet.get() < bet;
+    $$('.chip[data-hrbet]').forEach((b) => { b.classList.toggle('active', Number(b.dataset.hrbet) === bet); b.disabled = !!run; });
+    $$('.seg[data-hrkind]').forEach((b) => { b.classList.toggle('active', b.dataset.hrkind === kind); b.disabled = !!run; });
+  }
+
+  /* ───── 描画 ───── */
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0a2a4a');
+    bg.addColorStop(1, '#0a1c33');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = '#9fc3e6';
+    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`第${raceNo}レース　ペンギンダービー`, 8, 14);
+
+    race.runners.forEach((r, i) => {
+      const y = TOP + i * LANE_H;
+      ctx.fillStyle = i % 2 ? 'rgba(190,230,255,.10)' : 'rgba(190,230,255,.18)';
+      ctx.fillRect(LEFT, y, W - LEFT, LANE_H);
+      if (r.no === pick) {
+        ctx.strokeStyle = '#f0b93a';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, y + 1, W - 2, LANE_H - 2);
+      }
+      ctx.fillStyle = COLORS[i];
+      ctx.beginPath();
+      ctx.arc(14, y + LANE_H / 2, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#15120f';
+      ctx.font = '800 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(r.no), 14, y + LANE_H / 2 + 1);
+      ctx.fillStyle = '#e8f2ff';
+      ctx.font = '700 11px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(r.name, 29, y + LANE_H / 2 + 1);
+    });
+
+    // スタートとゴール
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.fillRect(X0 - 3, TOP, 2, LANE_H * 8);
+    for (let k = 0; k < LANE_H * 8; k += 8) {
+      ctx.fillStyle = (k / 8) % 2 ? '#f4ecda' : '#15120f';
+      ctx.fillRect(X1 + 14, TOP + k, 6, 8);
+    }
+
+    // ペンギン
+    ctx.font = '20px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    race.runners.forEach((r, i) => {
+      const p = run ? posAt(run, i, t) : 0;
+      const x = X0 + p * (X1 - X0);
+      const y = TOP + i * LANE_H + LANE_H / 2 + 1;
+      ctx.save();
+      ctx.translate(x, y);
+      if (run && p < 1) ctx.rotate(Math.sin(t * 14 + i * 1.7) * 0.18);
+      ctx.fillText('🐧', 0, 0);
+      ctx.restore();
+      if (run && run.finish[i] <= t) {
+        const rk = run.order.indexOf(i) + 1;
+        ctx.fillStyle = rk <= 3 ? '#f0b93a' : '#9fc3e6';
+        ctx.font = '800 11px system-ui, sans-serif';
+        ctx.fillText(`${rk}着`, X1 + 4 - 14, y - 11);
+        ctx.font = '20px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+      }
+    });
+
+    // 応援の火花
+    if (run && run.sparks.length) {
+      ctx.fillStyle = '#ffe27a';
+      ctx.font = '800 14px system-ui, sans-serif';
+      for (const s of run.sparks) {
+        ctx.globalAlpha = Math.max(0, 1 - (t - s.t) / 0.7);
+        ctx.fillText('★', s.x + (s.t - t) * 0, s.y - (t - s.t) * 26);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function posAt(r, i, t) {
+    const T = r.finish[i];
+    const u = Math.min(1, Math.max(0, t / T));
+    if (u >= 1) return 1;
+    return u + r.amp[i] * Math.sin(r.k[i] * Math.PI * u + r.ph[i]) * u * (1 - u) * 4;
+  }
+
+  /* ───── レースの進行 ───── */
+  function start() {
+    if (run || Wallet.get() < bet) return;
+    if (!Wallet.spend(bet, 'horse')) { say('コインが足りません。', 'lose'); return; }
+    SharedJP.bet(bet, 'horse');
+    stats.ins += bet; stats.plays++;
+    renderStats();
+
+    const order = drawOrder(race.runners);
+    const finish = new Array(8).fill(0);
+    let t = rand(7.2, 8.2);
+    order.forEach((idx, k) => {
+      if (k > 0) t += rand(0.12, 0.55);
+      finish[idx] = t;
+    });
+    run = {
+      t0: performance.now(), order, finish, bet, kind, pick,
+      amp: finish.map(() => rand(0.04, 0.1)), k: finish.map(() => 2 + Math.floor(Math.random() * 3)), ph: finish.map(() => rand(0, 6.28)),
+      sparks: [], cheers: 0, said: 0, settled: false,
+    };
+    el.skip.hidden = false;
+    el.cheer.hidden = false;
+    el.cheerN.textContent = '0';
+    say('スタート！ 応援ボタンを連打して、賭けたペンギンを応援しよう。');
+    Sfx.slot();
+    try { Progress.event('racePlay'); Progress.addXp(2); } catch { /* 進行状況が使えなくても遊べる */ }
+    renderList();
+    refresh();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(frame);
+  }
+
+  function frame(now) {
+    if (!run) return;
+    const t = (now - run.t0) / 1000;
+    draw(t);
+    commentary(t);
+    if (t >= run.finish[run.order[7]] + 0.5) { settle(); return; }
+    raf = requestAnimationFrame(frame);
+  }
+
+  function leaderAt(t) {
+    let best = 0, bp = -1;
+    race.runners.forEach((_, i) => { const p = posAt(run, i, t); if (p > bp) { bp = p; best = i; } });
+    return race.runners[best];
+  }
+
+  function commentary(t) {
+    const total = run.finish[run.order[0]];
+    const stage = t < total * 0.3 ? 1 : t < total * 0.65 ? 2 : t < total * 0.9 ? 3 : 4;
+    if (stage <= run.said) return;
+    run.said = stage;
+    const L = leaderAt(t);
+    if (stage === 2) say(`先頭は ${L.no}番 ${L.name}！`);
+    else if (stage === 3) say(`最後のカーブ！ ${L.no}番 ${L.name} がリード！`);
+    else if (stage === 4) say('ゴール前の追い込み！！');
+  }
+
+  function settle() {
+    if (!run || run.settled) return;
+    run.settled = true;
+    cancelAnimationFrame(raf);
+    const r = run;
+    const winner = race.runners[r.order[0]];
+    const mine = race.runners[r.pick - 1];
+    const rank = r.order.indexOf(r.pick - 1) + 1;
+    const hit = r.kind === 'win' ? rank === 1 : rank <= 3;
+    const odds = r.kind === 'win' ? mine.oddsWin : mine.oddsPlace;
+    let pay = 0, bonus = 0;
+    if (hit) {
+      pay = Math.floor(r.bet * odds);
+      if (r.cheers >= CHEER_NEED) { bonus = Math.floor(pay * CHEER_BONUS); pay += bonus; }
+    }
+
+    draw(r.finish[r.order[7]] + 1);
+    history.push({ raceNo, winner: winner.no, name: winner.name, hit });
+    if (hit) stats.hits++;
+    stats.won += pay;
+    run = null;
+    el.skip.hidden = true;
+    el.cheer.hidden = true;
+
+    const top3 = r.order.slice(0, 3).map((i, k) => `${k + 1}着 ${race.runners[i].no}番`).join('　');
+    if (hit) {
+      Wallet.add(pay, 'horse');
+      try {
+        Progress.event('raceWin');
+        if (r.kind === 'win') Progress.event('longshot', Math.floor(odds));
+        Progress.event('won', pay);
+        Progress.addXp(6 + Math.min(20, Math.floor(odds)));
+      } catch { /* 同上 */ }
+      if (odds >= 10) { Sfx.jackpot(); Haptics.buzz([60, 40, 60, 40, 140]); } else { Sfx.win(); Haptics.buzz(30); }
+      say(`${top3}　的中！ ${mine.name} ${rank}着　+${fmt(pay)} コイン` + (bonus ? `（応援ボーナス +${fmt(bonus)}）` : ''), 'win');
+    } else {
+      Sfx.lose();
+      say(`${top3}　${mine.name} は ${rank}着…ハズレ。`, 'lose');
+    }
+    renderStats();
+    renderHist();
+    race = newRace();                                  // 次のレースの出走表（画面のコースは、ゴールの様子のまま残す）
+    renderList();
+    refresh();
+  }
+
+  // タブを離れる・ページを閉じるときは、レースを、すぐ終わらせて、配当を確定させる
+  function settleNow() { if (run) settle(); }
+
+  /* ───── 操作 ───── */
+  $$('.chip[data-hrbet]').forEach((b) => b.addEventListener('click', () => { if (!run) { bet = Number(b.dataset.hrbet); refresh(); } }));
+  $$('.seg[data-hrkind]').forEach((b) => b.addEventListener('click', () => { if (!run) { kind = b.dataset.hrkind; refresh(); } }));
+  el.go.addEventListener('click', start);
+  el.skip.addEventListener('click', settleNow);
+  el.cheer.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (!run) return;
+    run.cheers++;
+    el.cheerN.textContent = String(run.cheers);
+    const t = (performance.now() - run.t0) / 1000;
+    const p = posAt(run, run.pick - 1, t);
+    run.sparks.push({ x: X0 + p * (X1 - X0), y: TOP + (run.pick - 1) * LANE_H + 6, t });
+    if (run.sparks.length > 12) run.sparks.shift();
+    Sfx.tick();
+    if (run.cheers === CHEER_NEED) { Sfx.power(); Toast.show('応援ボーナス発動！ 的中なら配当 +10%', 2200); }
+  });
+  Wallet.onChange(() => { if (race) refresh(); });
+  window.addEventListener('pagehide', settleNow);
+
+  race = newRace();
+  renderList();
+  renderStats();
+  refresh();
+  draw(0);
+
+  registerGame('horse', { show() { draw(0); refresh(); }, hide() { settleNow(); } });
+})();

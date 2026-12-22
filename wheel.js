@@ -109,7 +109,7 @@
     closeBtn.disabled = false;
     needPusher = false;
     if (p.kind === 'coin') {
-      Wallet.add(p.v);
+      Wallet.add(p.v, 'gift');
       resultEl.textContent = `${p.v} コイン獲得！`;
       Sfx.win();
     } else if (p.kind === 'fever') {

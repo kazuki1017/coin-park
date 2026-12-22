@@ -478,3 +478,135 @@ footer { border-top: 1px dashed rgba(244,236,218,.3); margin-top: 18px; padding-
 /* 画面の光（フラッシュ・脈動）を、控えめにする：サイトの設定「控えめ」／OSの「視覚効果を減らす」 */
 .hy-stage.calm.tense, .hy-stage.calm.rcont, .hy-stage.calm.rend { animation: none; }
 @media (prefers-reduced-motion: reduce) { .hy-stage.tense, .hy-stage.rcont, .hy-stage.rend { animation: none; } }
+
+/* ───── 2026-12 追加：タブ（8個）・共通ジャックポット・イベント・新しいゲーム ───── */
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.tab { border-bottom: 2px solid rgba(244,236,218,.5); border-radius: 3px; font-size: .84rem; padding: 10px 2px; }
+.tab.active { border-bottom-color: var(--text); }
+@media (max-width: 480px) { .tab { font-size: .74rem; letter-spacing: -.02em; } }
+
+.pjp {
+  display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 4px 14px;
+  max-width: 720px; margin: 8px auto 0; padding: 6px 16px;
+  background: linear-gradient(90deg, rgba(240,185,58,0), rgba(240,185,58,.16), rgba(240,185,58,0));
+}
+.pjp-l { color: var(--gold); font-weight: 900; letter-spacing: .22em; font-size: .72rem; }
+.pjp b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.4rem; color: #fff1b0; text-shadow: 0 0 10px rgba(240,185,58,.7); font-variant-numeric: tabular-nums; }
+.pjp small { color: var(--muted); font-size: .72rem; }
+
+.season {
+  max-width: 720px; margin: 6px auto 0; padding: 6px 16px; display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: baseline; justify-content: center;
+  background: linear-gradient(90deg, rgba(47,183,232,.05), rgba(47,183,232,.22), rgba(47,183,232,.05));
+  border-top: 1px solid rgba(127,208,255,.5); border-bottom: 1px solid rgba(127,208,255,.5); font-size: .78rem; color: #cfeaff;
+}
+.season[hidden] { display: none; }
+.season b { color: #fff; letter-spacing: .06em; }
+
+.pjp-win {
+  position: fixed; left: 50%; top: 28%; z-index: 30; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 32px;
+  background: rgba(21,18,15,.94); border: 3px solid var(--gold); box-shadow: 0 0 40px rgba(240,185,58,.65), 6px 6px 0 var(--accent);
+  text-align: center; pointer-events: none;
+}
+.pjp-win[hidden] { display: none; }
+.pjp-win b { font-size: 1.7rem; letter-spacing: .08em; color: #fff1b0; }
+.pjp-win span { font-size: 1.5rem; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.pjp-win small { color: var(--muted); }
+.pjp-win.show { animation: pjpPop .5s cubic-bezier(.2,1.4,.4,1) 1; }
+@keyframes pjpPop { from { transform: translate(-50%, -50%) scale(.5); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+
+.mission.sn-mission { box-shadow: inset 3px 0 0 #7fd0ff; }
+.rec b.up { color: var(--ok); }
+.rec b.down { color: var(--danger); }
+#histCv { display: block; width: 100%; max-width: 320px; margin: 0 auto; }
+
+/* 雪（イベント中だけ。動きを減らす設定では、止める） */
+body.season-winter::before {
+  content: ""; position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: .55;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 90px 80px, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 150px 20px, #dff3ff 50%, transparent 51%),
+    radial-gradient(2.5px 2.5px at 210px 120px, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 60px 150px, #dff3ff 50%, transparent 51%);
+  background-size: 240px 180px;
+  animation: snowFall 14s linear infinite;
+}
+@keyframes snowFall { from { background-position: 0 0; } to { background-position: 40px 180px; } }
+@media (prefers-reduced-motion: reduce) { body.season-winter::before { animation: none; } }
+
+/* ボール抽選 */
+.bn-top { display: flex; justify-content: center; align-items: center; gap: 18px; margin-bottom: 8px; }
+.bn-now { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.bn-lab { display: block; font-size: .68rem; color: var(--muted); letter-spacing: .12em; }
+.bn-info { display: grid; gap: 4px; text-align: left; }
+.bn-info b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.bn-gold { color: var(--gold); }
+.bn-now-ball, .bn-ball {
+  display: inline-grid; place-items: center; border-radius: 50%; font-weight: 900; color: #15120f; font-variant-numeric: tabular-nums;
+  background: radial-gradient(circle at 32% 28%, #fff, var(--bc, #ddd) 60%, rgba(0,0,0,.35));
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,.2), 0 2px 5px rgba(0,0,0,.5);
+}
+.bn-now-ball { width: 68px; height: 68px; font-size: 1.9rem; }
+.bn-ball { width: 28px; height: 28px; font-size: .78rem; }
+.c0 { --bc: #ff7a6b; } .c1 { --bc: #6db4ff; } .c2 { --bc: #6fdc9a; }
+.bn-now-ball.gold, .bn-ball.gold { --bc: #ffd23a; box-shadow: 0 0 10px 2px rgba(255,210,58,.9), inset 0 -3px 0 rgba(0,0,0,.2); }
+.bn-now-ball.c0, .bn-now-ball.c1, .bn-now-ball.c2 { animation: bnDrop .35s ease-out 1; }
+@keyframes bnDrop { from { transform: translateY(-18px) scale(.7); opacity: .2; } to { transform: none; opacity: 1; } }
+.bn-balls { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 32px; margin-bottom: 10px; }
+.bn-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 8px; }
+.bn-card { width: 132px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 6px; background: #0b121c; border: 2px solid rgba(244,236,218,.6); }
+.bn-cell { height: 36px; display: grid; place-items: center; font-weight: 800; background: var(--surface2); color: var(--text); font-variant-numeric: tabular-nums; }
+.bn-cell.gold { box-shadow: inset 0 0 0 2px var(--gold); }
+.bn-cell.hit { background: #2c6f62; color: #fff; }
+.bn-cell.line { background: var(--gold); color: #1b1405; }
+.bn-cell.reach { animation: bnReach .7s ease-in-out infinite alternate; }
+@keyframes bnReach { from { box-shadow: inset 0 0 0 2px #ff7a6b; } to { box-shadow: inset 0 0 0 2px #ffd23a, 0 0 8px #ffd23a; } }
+@media (prefers-reduced-motion: reduce) { .bn-cell.reach { animation: none; box-shadow: inset 0 0 0 2px #ff7a6b; } .bn-now-ball { animation: none !important; } }
+.bn-tag { grid-column: 1 / -1; font-size: .7rem; color: var(--muted); }
+
+/* ペンギンダービー */
+.hr-box { max-width: 440px; }
+.hr-box canvas { background: #0a1c33; }
+.hr-list { display: grid; gap: 4px; max-width: 440px; margin: 10px auto; }
+.hr-row {
+  display: grid; grid-template-columns: 26px 1fr auto auto auto auto; align-items: center; gap: 8px; padding: 6px 8px;
+  background: var(--surface2); border: 1px solid rgba(244,236,218,.3); text-align: left; font-size: .84rem;
+}
+.hr-row.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: #3a2f1c; }
+.hr-no { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-weight: 900; font-size: .75rem; color: #15120f; background: var(--hc, #ddd); }
+.hr-no.c0 { --hc: #e24a2c; } .hr-no.c1 { --hc: #f0b93a; } .hr-no.c2 { --hc: #3cb7a4; } .hr-no.c3 { --hc: #3d8bff; }
+.hr-no.c4 { --hc: #b06cff; } .hr-no.c5 { --hc: #ff7ab6; } .hr-no.c6 { --hc: #7ad34a; } .hr-no.c7 { --hc: #f4ecda; }
+.hr-form, .hr-pop { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+.hr-odds { color: var(--gold); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 420px) { .hr-pop { display: none; } .hr-row { grid-template-columns: 26px 1fr auto auto auto; gap: 6px; } }
+
+/* 図鑑・ガチャ */
+.zk-top { margin: 0 0 8px; color: var(--muted); }
+.zk-top b { color: var(--gold); font-size: 1.3rem; }
+.zk-reveal { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 8px; margin-bottom: 8px; }
+.primary small { display: block; font-size: .7rem; font-weight: 700; opacity: .85; }
+.zk-prog { margin: 8px 0 12px; color: var(--muted); font-size: .82rem; line-height: 1.6; }
+.zk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.zk-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px;
+  background: var(--surface2); border: 2px solid var(--rc, rgba(244,236,218,.4)); min-width: 86px;
+}
+.zk-tile.r-n { --rc: #8a8f99; } .zk-tile.r-r { --rc: #4aa3ff; } .zk-tile.r-sr { --rc: #f0b93a; } .zk-tile.r-ur { --rc: #ff5ad1; }
+.zk-reveal .zk-tile { width: 92px; }
+.zk-e { font-size: 2rem; line-height: 1.1; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
+.zk-n { font-size: .72rem; line-height: 1.25; }
+.zk-r { font-size: .64rem; color: var(--rc); font-weight: 800; letter-spacing: .08em; }
+.zk-tile.lock .zk-e { filter: brightness(0) opacity(.45); }
+.zk-tile.lock { border-style: dashed; opacity: .75; }
+.zk-new, .zk-dup, .zk-cnt, .zk-lim { position: absolute; font-style: normal; font-size: .62rem; font-weight: 900; padding: 1px 5px; }
+.zk-new { top: -7px; right: -4px; background: var(--accent); color: #fff; }
+.zk-dup { top: -7px; right: -4px; background: var(--ok); color: #06231e; }
+.zk-cnt { top: 2px; right: 3px; background: rgba(0,0,0,.55); color: var(--text); }
+.zk-lim { bottom: -7px; left: 50%; transform: translateX(-50%); background: #2f9fd6; color: #02222e; white-space: nowrap; }
+.zk-tile.pop { animation: zkPop .45s cubic-bezier(.2,1.4,.4,1) both; }
+.zk-tile.pop[data-i="1"] { animation-delay: .06s; } .zk-tile.pop[data-i="2"] { animation-delay: .12s; } .zk-tile.pop[data-i="3"] { animation-delay: .18s; }
+.zk-tile.pop[data-i="4"] { animation-delay: .24s; } .zk-tile.pop[data-i="5"] { animation-delay: .30s; } .zk-tile.pop[data-i="6"] { animation-delay: .36s; }
+.zk-tile.pop[data-i="7"] { animation-delay: .42s; } .zk-tile.pop[data-i="8"] { animation-delay: .48s; } .zk-tile.pop[data-i="9"] { animation-delay: .54s; }
+@keyframes zkPop { from { transform: scale(.4) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .zk-tile.pop { animation: none; } .pjp-win.show { animation: none; } }

@@ -1205,6 +1205,7 @@ const Hyozan = (() => {
     if (playing) return;
     if (!Wallet.spend(bet)) { say('コインが足りません。（ほかのゲームで稼ごう）'); if (auto) { auto = false; renderStatus(); } return; }
     stats.ins += bet; stats.balls++; ballWin = 0;
+    SharedJP.bet(bet, 'hyozan');
     prog('hyoPlay'); xp(1);
     HySfx.launch();
     multi = null;

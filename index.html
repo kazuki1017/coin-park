@@ -6,9 +6,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <meta name="referrer" content="no-referrer">
 <title>COIN PARK - コインゲーム広場</title>
-<meta name="description" content="コインプッシャー・氷山クルーン・コイントス・コインキャッチが遊べるコインゲームサイト。ミッションやレベルアップも。">
+<meta name="description" content="コインプッシャー・氷山クルーン・ボール抽選・ペンギンダービー・コイントス・コインキャッチが遊べるコインゲームサイト。図鑑・ミッション・期間限定イベントも。">
 <script src="guard.js?v=20261220e"></script>
-<link rel="stylesheet" href="style.css?v=20261222a">
+<link rel="stylesheet" href="style.css?v=20261222c">
 </head>
 <body>
 
@@ -30,11 +30,22 @@
 
 <div class="bulbs" aria-hidden="true"></div>
 
+<div class="pjp" id="pjpBar" role="status" aria-label="共通ジャックポット">
+  <span class="pjp-l">PARK JACKPOT</span>
+  <b id="pjpAmt">300</b>
+  <small id="pjpNote">全ゲームのベットから貯まる</small>
+</div>
+<div class="season" id="seasonBar" hidden></div>
+<div class="pjp-win" id="pjpWin" hidden role="alert"><b>PARK JACKPOT!!</b><span id="pjpWinAmt"></span><small id="pjpWinGame"></small></div>
+
 <nav class="tabs" role="tablist" aria-label="ゲーム選択">
   <button class="tab" role="tab" data-game="pusher">コインプッシャー</button>
   <button class="tab" role="tab" data-game="hyozan">氷山クルーン</button>
+  <button class="tab" role="tab" data-game="bingo">ボール抽選</button>
+  <button class="tab" role="tab" data-game="horse">ペンギンダービー</button>
   <button class="tab" role="tab" data-game="toss">コイントス</button>
   <button class="tab" role="tab" data-game="catch">コインキャッチ</button>
+  <button class="tab" role="tab" data-game="zukan">図鑑</button>
   <button class="tab" role="tab" data-game="quest">ミッション</button>
 </nav>
 
@@ -239,6 +250,119 @@
     </details>
   </section>
 
+  <!-- ───── ボール抽選（ビンゴ） ───── -->
+  <section class="game" id="game-bingo">
+    <p class="lead">1〜30のボールから14個が出ます。カードの数字がそろったラインの数で配当が決まります。<b>金ボール</b>が当たりラインに入ると、配当が2倍！</p>
+    <div class="bn-top">
+      <div class="bn-now"><span class="bn-lab">いま出た</span><b id="bnNow" class="bn-now-ball">–</b></div>
+      <div class="bn-info">
+        <div><span class="bn-lab">金ボール</span><b id="bnGold" class="bn-gold">–</b></div>
+        <div><span class="bn-lab">出た数</span><b id="bnCount">0 / 14</b></div>
+      </div>
+    </div>
+    <div class="bn-balls" id="bnBalls" aria-label="出たボール"></div>
+    <div class="bn-cards" id="bnCards" aria-label="ビンゴカード"></div>
+    <div class="row bets" role="group" aria-label="1枚あたりのベット">
+      <button class="chip" data-bnbet="10">10</button>
+      <button class="chip" data-bnbet="50">50</button>
+      <button class="chip" data-bnbet="100">100</button>
+      <button class="chip" data-bnbet="500">500</button>
+    </div>
+    <div class="row bets" role="group" aria-label="カードの枚数">
+      <button class="chip" data-bncards="1">カード1枚</button>
+      <button class="chip" data-bncards="2">2枚</button>
+      <button class="chip" data-bncards="3">3枚</button>
+    </div>
+    <div class="row controls">
+      <button class="primary" id="bnGo">抽選スタート（<span id="bnCost">10</span>）</button>
+      <button class="seg toggle" id="bnFast" aria-pressed="false">倍速</button>
+      <button class="seg" id="bnSkip" hidden>結果へ</button>
+    </div>
+    <p id="bnMsg" class="msg" aria-live="polite">ベットとカードの枚数を決めて、抽選スタート！</p>
+    <div class="stats">
+      <div>投入 <b id="bnIn">0</b></div>
+      <div>獲得 <b id="bnWon">0</b></div>
+      <div>収支 <b id="bnNet">0</b></div>
+      <div>最大 <b id="bnBest">0</b>ライン</div>
+    </div>
+    <details class="howto">
+      <summary>遊び方</summary>
+      <ul>
+        <li>カードは3×3の9マス。1〜30の数字が、重ならずに並びます。ボールが出て、数字が当たるとマスが光ります。</li>
+        <li>縦・横・ななめの<b>8本のライン</b>のうち、そろったライン数で配当が決まります（ベットに対する倍率）：1ライン×1 ／ 2ライン×2 ／ 3ライン×3 ／ 4ライン×6 ／ 5ライン×12 ／ 6ライン×25 ／ <b>フルカード（8ライン）×120</b>。</li>
+        <li><b>金ボール</b>：抽選の前に1つ決まります。その数字が、そろったライン（カードの当たりマス）に入っていると、そのカードの配当が2倍になります。</li>
+        <li>あと1つでそろうラインは<b>リーチ</b>。そのマスが点滅します。</li>
+        <li>カードは1〜3枚。1枚ごとにベットします（10・50・100・500）。「結果へ」で、最後まで一気に進めます。</li>
+        <li>還元率は、約94%です（金ボール込み）。ほかに、共通ジャックポットが、ごくまれに当たります。</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ───── ペンギンダービー（競馬） ───── -->
+  <section class="game" id="game-horse">
+    <p class="lead">氷のコースを走る、8羽のペンギンのレース。1着を当てる<b>単勝</b>、3着以内を当てる<b>複勝</b>に賭けます。オッズは、その場の調子で変わります。</p>
+    <div class="canvas-box hr-box">
+      <canvas id="hrCv" aria-label="レースのコース"></canvas>
+    </div>
+    <div class="hr-list" id="hrList" role="group" aria-label="出走表（賭けるペンギンを選ぶ）"></div>
+    <div class="row" role="group" aria-label="賭け式">
+      <button class="seg active" data-hrkind="win">単勝（1着）</button>
+      <button class="seg" data-hrkind="place">複勝（3着以内）</button>
+    </div>
+    <div class="row bets" role="group" aria-label="ベット">
+      <button class="chip" data-hrbet="10">10</button>
+      <button class="chip" data-hrbet="50">50</button>
+      <button class="chip" data-hrbet="100">100</button>
+      <button class="chip" data-hrbet="500">500</button>
+    </div>
+    <div class="row controls">
+      <button class="primary" id="hrGo">レーススタート（<span id="hrCost">10</span>）</button>
+      <button class="seg" id="hrCheer" hidden>応援！ <b id="hrCheerN">0</b></button>
+      <button class="seg" id="hrSkip" hidden>結果へ</button>
+    </div>
+    <p id="hrMsg" class="msg" aria-live="polite">賭けるペンギンと賭け式を選んで、レーススタート！</p>
+    <div class="history" id="hrHist" aria-label="直近の1着"></div>
+    <div class="stats">
+      <div>投入 <b id="hrIn">0</b></div>
+      <div>獲得 <b id="hrWon">0</b></div>
+      <div>収支 <b id="hrNet">0</b></div>
+      <div>的中率 <b id="hrRate">–</b></div>
+    </div>
+    <details class="howto">
+      <summary>遊び方</summary>
+      <ul>
+        <li>出走表の行を押して、賭けるペンギンを選びます。「調子」の矢印と「人気」を、参考にしてください。</li>
+        <li><b>単勝</b>は、1着だけが当たり。<b>複勝</b>は、3着以内なら当たり（そのぶん、倍率は低め）。配当は、ベット × 表のオッズです。</li>
+        <li>オッズは、各ペンギンの勝つ確率から、控除率10%を引いて決めます（還元率 約90%）。着順は、スタートの時点で決まり、強いペンギンほど勝ちやすいですが、波乱もあります。</li>
+        <li><b>応援</b>：レース中に20回以上タップして、賭けたペンギンが当たると、配当が +10%。見た目の応援で、着順は変わりません。</li>
+        <li>「結果へ」で、レースを、すぐ終わらせます。</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ───── 図鑑・ガチャ ───── -->
+  <section class="game" id="game-zukan">
+    <p class="lead">氷山の海のなかまを集めよう。ガチャは、コインか<b>ガチャ券</b>で引けます。券は、毎日1枚の無料分と、ブリザードラッシュ・7️⃣7️⃣7️⃣・共通ジャックポットでもらえます。</p>
+    <div class="zk-top"><span>ガチャ券 <b id="zkTickets">0</b></span></div>
+    <div class="zk-reveal" id="zkReveal" aria-live="polite"></div>
+    <div class="row">
+      <button class="primary" id="zkPull1">1回引く<small id="zkCost1"></small></button>
+      <button class="primary" id="zkPull10">10回引く<small id="zkCost10"></small></button>
+    </div>
+    <p id="zkMsg" class="msg" aria-live="polite">どんな仲間が来るかな？（10回目は、R以上が1つ以上確定）</p>
+    <p class="zk-prog" id="zkProg"></p>
+    <div class="zk-grid" id="zkGrid" aria-label="図鑑"></div>
+    <details class="howto">
+      <summary>遊び方</summary>
+      <ul>
+        <li>1回 100コイン、10回 900コイン（ガチャ券があれば、先に使います）。出る確率は、N 62% ／ R 25% ／ SR 10% ／ UR 3% です。</li>
+        <li>すでに持っているキャラが出ると、コインが戻ります（N 15 ／ R 50 ／ SR 150 ／ UR 500）。</li>
+        <li>N・R・SR・UR を、それぞれ全部そろえると、ボーナスコイン（200 ／ 500 ／ 1,200 ／ 3,000）。</li>
+        <li>期間限定イベントの間は、限定キャラが、出やすくなります。イベントが終わっても、集めたキャラは、図鑑に残ります。</li>
+      </ul>
+    </details>
+  </section>
+
   <!-- ───── ミッション・成長 ───── -->
   <section class="game" id="game-quest">
     <div class="q-level">
@@ -257,6 +381,12 @@
 
     <h2 class="q-h">実績</h2>
     <ul class="achs" id="achList"></ul>
+
+    <h2 class="q-h">ゲーム別の収支</h2>
+    <div class="recs" id="gameStats"></div>
+
+    <h2 class="q-h">収支の推移（14日）</h2>
+    <canvas id="histCv" aria-label="日ごとの収支のグラフ"></canvas>
 
     <h2 class="q-h">記録</h2>
     <div class="recs" id="recList"></div>
@@ -308,21 +438,26 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script src="main.js?v=20261220e"></script>
-<script src="progress.js?v=20261219s"></script>
-<script src="toss.js?v=20261219l"></script>
+<script src="main.js?v=20261222b"></script>
+<script src="season.js?v=20261222b"></script>
+<script src="progress.js?v=20261222c"></script>
+<script src="sharedjp.js?v=20261222c"></script>
+<script src="toss.js?v=20261222b"></script>
 <script src="catch.js?v=20261219q"></script>
 <script src="three.min.js?v=20261219l"></script>
 <script src="pusher3d.js?v=20261219r"></script>
-<script src="pusher.js?v=20261219s"></script>
+<script src="pusher.js?v=20261222b"></script>
 <script src="doubleup.js?v=20261219l"></script>
 <script src="jpchallenge.js?v=20261219l"></script>
 <script src="hyozan-core.js?v=20261219t"></script>
 <script src="hyozan-phys.js?v=20261221a"></script>
 <script src="hyozan3d.js?v=20261220a"></script>
 <script src="hyozan-sfx.js?v=20261222d"></script>
-<script src="hyozan.js?v=20261222c"></script>
-<script src="wheel.js?v=20261219n"></script>
-<script src="boot.js?v=20261220a"></script>
+<script src="hyozan.js?v=20261222d"></script>
+<script src="bingo.js?v=20261222c"></script>
+<script src="horse.js?v=20261222c"></script>
+<script src="collection.js?v=20261222b"></script>
+<script src="wheel.js?v=20261222b"></script>
+<script src="boot.js?v=20261222b"></script>
 </body>
 </html>

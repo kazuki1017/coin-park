@@ -402,6 +402,7 @@
       return;
     }
     lastDrop = now;
+    if (!free && !simulating) SharedJP.bet(1, 'pusher');
     stats.ins++;
     for (const k of Object.keys(POT_RATE)) pots[k] += POT_RATE[k];
     renderPot();

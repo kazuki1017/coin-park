@@ -20,10 +20,10 @@
   }
 
   tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.game)));
-  window.App = { select };
+  window.App = { select, get current() { return current; } };
 
   $('#addCoins').addEventListener('click', () => {                   // 自分で遊ぶためのコインを、すぐ増やせる（仮想コイン）
-    Wallet.add(10000); Sfx.win();
+    Wallet.add(10000, 'gift'); Sfx.win();
     Toast.show('コインを10,000枚 増やしました');
   });
 

@@ -276,24 +276,25 @@ const Wallet = (() => {
     raf = requestAnimationFrame(step);
   }
 
-  function set(n) {
+  function set(n, tag = '') {
+    const prev = coins;
     coins = clampCoins(n);
     store.set(KEY, coins);
     rescue.hidden = coins > 0;
     tween();
-    subs.forEach((f) => f(coins));
+    subs.forEach((f) => f(coins, coins - prev, tag));       // tag: 'gift' = ゲームの外から入ったコイン（収支の集計に入れない）
   }
 
-  rescue.addEventListener('click', () => { set(coins + 50); Sfx.win(); });
+  rescue.addEventListener('click', () => { set(coins + 50, 'gift'); Sfx.win(); });
   render();
   rescue.hidden = coins > 0;
 
   return {
     get: () => coins,
-    add: (n) => set(coins + n),
-    spend(n) {
+    add: (n, tag = '') => set(coins + n, tag),
+    spend(n, tag = '') {
       if (coins < n) return false;
-      set(coins - n);
+      set(coins - n, tag);
       return true;
     },
     onChange: (f) => subs.push(f),
