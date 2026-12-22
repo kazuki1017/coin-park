@@ -1480,7 +1480,7 @@
       ctx.restore();
     }
 
-    if (feverT > 0) {
+    if (feverT > 0 && !view3d) {      // 3D 表示では、台の電球と回転灯が知らせる
       tablePath();
       ctx.strokeStyle = `rgba(255,90,170,${0.6 + 0.4 * Math.sin(clock * 10)})`;
       ctx.lineWidth = 4;

@@ -1,11 +1,363 @@
 'use strict';
 
 /*
- * コインプッシャーの3D表示（Three.js）。
+ * コインプッシャーの3D表示（Three.js）。昔のメダルコーナーの筐体：木目の側板、遊園地の絵の印刷ガラス、電球の看板、傷のついたステンレスの台。
  * コインの動きの計算は pusher.js が受け持ち、ここは「見た目」だけを担当する。
  * 世界の座標系: pusher.js の (x, y) → 3D の (X = x - W/2, Z = y)。高さが Y。
  */
 const Pusher3D = (() => {
+  const TAU = Math.PI * 2;
+  const FONT = '"Arial Black", Impact, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif';
+  const INK = { cream: '#efe0bd', red: '#cf3f22', deep: '#8f2415', gold: '#e8a92b', orange: '#e2742a', teal: '#1f5c58', night: '#16343c', brown: '#2b1a10' };
+  // 色は、画面の色（sRGB）で書いて、計算用の明るさに直して使う
+  const lin = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+  const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+
+  /* ───── 絵柄（すべて canvas で描く。画像ファイルは使わない） ───── */
+  function paint(w, h, fn, srgb = true) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    fn(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    if (srgb) t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 8;
+    return t;
+  }
+
+  // ステンレス：縦のヘアラインと、コインがすべった傷
+  function steel(x, w, h, base, seed) {
+    const rnd = seeded(seed);
+    x.fillStyle = base; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2200; i++) {
+      const y = rnd() * h, l = h * (0.05 + rnd() * 0.4);
+      x.fillStyle = rnd() < 0.5 ? `rgba(255,250,240,${rnd() * 0.07})` : `rgba(20,14,8,${rnd() * 0.08})`;
+      x.fillRect(rnd() * w, y - l / 2, 0.6 + rnd() * 1.4, l);
+    }
+    x.lineCap = 'round';
+    for (let i = 0; i < 150; i++) {
+      const px = rnd() * w, py = rnd() * h, l = 20 + rnd() * rnd() * 200, a = Math.PI / 2 + (rnd() - 0.5) * (rnd() < 0.2 ? 1.6 : 0.3);
+      x.strokeStyle = rnd() < 0.6 ? `rgba(255,252,244,${0.1 + rnd() * 0.25})` : `rgba(25,18,10,${0.1 + rnd() * 0.2})`;
+      x.lineWidth = 0.5 + rnd() * 1.1;
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke();
+    }
+  }
+  // 印刷が、はげたところ（下の金属が見える）
+  function rub(x, x0, y0, w, h, n, col, seed) {
+    const rnd = seeded(seed);
+    for (let i = 0; i < n; i++) {
+      x.strokeStyle = col; x.globalAlpha = 0.25 + rnd() * 0.6; x.lineWidth = 0.6 + rnd() * rnd() * 5;
+      const px = x0 + rnd() * w, py = y0 + rnd() * h, l = 10 + rnd() * 80;
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + (rnd() - 0.5) * 16, py + l); x.stroke();
+    }
+    x.globalAlpha = 1;
+  }
+
+  // 下の台：中央に、ポケットへ向かう矢印の印刷
+  const floorTex = (W, H) => paint(W * 2, H * 2, (x, w, h) => {
+    steel(x, w, h, '#857f75', 3);
+    x.save(); x.translate(w / 2, 0);
+    for (let i = 0; i < 6; i++) {
+      const y = h * (0.42 + i * 0.075), s = 96;
+      x.fillStyle = i % 2 ? INK.gold : INK.red;
+      x.beginPath(); x.moveTo(-s, y); x.lineTo(0, y + 58); x.lineTo(s, y); x.lineTo(s, y + 34); x.lineTo(0, y + 92); x.lineTo(-s, y + 34); x.closePath(); x.fill();
+    }
+    x.restore();
+    x.fillStyle = INK.red; x.fillRect(16, 0, 7, h); x.fillRect(w - 23, 0, 7, h);
+    rub(x, w / 2 - 110, h * 0.4, 220, h * 0.5, 240, '#8d877c', 8); rub(x, 10, 0, 20, h, 70, '#8d877c', 9); rub(x, w - 30, 0, 20, h, 70, '#8d877c', 10);
+    const g = x.createLinearGradient(0, 0, w, 0);                  // 壁ぎわの、汚れと陰
+    g.addColorStop(0, 'rgba(20,10,4,.5)'); g.addColorStop(0.05, 'rgba(20,10,4,0)'); g.addColorStop(0.95, 'rgba(20,10,4,0)'); g.addColorStop(1, 'rgba(20,10,4,.5)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  });
+
+  // 上の台（動く板）の上面
+  const deckTex = (W, L) => paint(W * 2, L * 2, (x, w, h) => {
+    steel(x, w, h, '#96918a', 21);
+    x.fillStyle = INK.red; x.fillRect(0, h - 22, w, 9);
+    rub(x, 0, h - 40, w, 30, 170, '#a19c94', 5);
+    const g = x.createLinearGradient(0, h, 0, 0);
+    g.addColorStop(0, 'rgba(20,10,4,0)'); g.addColorStop(0.75, 'rgba(20,10,4,.06)'); g.addColorStop(1, 'rgba(20,10,4,.4)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  });
+
+  const letters = (x, s, px, y, size, fill, edge, shadow) => {
+    const lw = size * 0.16;
+    x.font = `italic 900 ${size}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    if (shadow) { x.fillStyle = x.strokeStyle = shadow; x.lineWidth = lw; const d = size * 0.07; x.strokeText(s, px + d, y + d); x.fillText(s, px + d, y + d); }
+    if (edge) { x.strokeStyle = edge; x.lineWidth = lw; x.strokeText(s, px, y); }
+    x.fillStyle = fill; x.fillText(s, px, y);
+  };
+
+  // 動く板の前の面：裏から光る、アクリルの印刷
+  const deckFaceTex = () => paint(2048, 128, (x, w, h) => {
+    x.fillStyle = INK.red; x.fillRect(0, 0, w, h);
+    for (const s of [-1, 1]) for (let i = 0; i < 7; i++) {          // 両わきの、斜めのしま。外へ向かって太くなる
+      const px = w / 2 + s * (420 + i * 96), t = 26 + i * 6;
+      x.fillStyle = i % 2 ? INK.gold : INK.cream;
+      x.beginPath(); x.moveTo(px, h); x.lineTo(px + s * 60, 0); x.lineTo(px + s * (60 + t), 0); x.lineTo(px + s * t, h); x.fill();
+    }
+    letters(x, 'COIN PARK', w / 2, h * 0.53, 88, INK.cream, INK.brown, INK.gold);
+    const g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(30,8,0,.45)'); g.addColorStop(0.35, 'rgba(30,8,0,0)'); g.addColorStop(1, 'rgba(30,8,0,.35)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  });
+
+  // 木目
+  function wood(x, w, h, seed, base) {
+    const rnd = seeded(seed);
+    x.fillStyle = base; x.fillRect(0, 0, w, h);
+    const waves = Array.from({ length: 4 }, () => [rnd() * h, 60 + rnd() * 120, 0.002 + rnd() * 0.004, rnd() * 6]);
+    for (let y0 = -40; y0 < h + 40; y0 += 2 + rnd() * 6) {
+      x.strokeStyle = rnd() < 0.62 ? `rgba(20,9,3,${0.12 + rnd() * 0.4})` : `rgba(176,112,62,${0.06 + rnd() * 0.2})`;
+      x.lineWidth = 0.6 + rnd() * 2.2;
+      x.beginPath();
+      for (let px = 0; px <= w; px += 32) {
+        let y = y0;
+        for (const [c, s, f, p] of waves) y += Math.exp(-(((y0 - c) / s) ** 2)) * Math.sin(px * f + p) * 26;
+        if (px) x.lineTo(px, y); else x.moveTo(px, y);
+      }
+      x.stroke();
+    }
+  }
+  // 3本のしまが、奥の上から手前へ、流れ落ちる
+  function sweep(x, p, t) {
+    [INK.cream, INK.red, INK.gold].forEach((c, i) => {
+      const o = i * t * 1.22;
+      x.strokeStyle = c; x.lineWidth = t; x.lineCap = 'butt';
+      x.beginPath(); x.moveTo(p[0] + o, p[1]); x.bezierCurveTo(p[2] + o, p[3] - o, p[4] + o, p[5] - o, p[6], p[7] - o); x.stroke();
+    });
+  }
+  const sideTex = () => paint(2048, 820, (x, w, h) => {              // 内側の側板
+    wood(x, w, h, 17, '#4a2a17');
+    sweep(x, [180, -10, 330, 560, 560, 690, 2060, 690], 46);
+    const g = x.createLinearGradient(0, 0, w * 0.35, 0);
+    g.addColorStop(0, 'rgba(10,4,0,.62)'); g.addColorStop(1, 'rgba(10,4,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  });
+  const outerTex = () => paint(2048, 620, (x, w, h) => {             // 外側の側板（横から見たとき）
+    wood(x, w, h, 29, '#573319');
+    sweep(x, [-20, 470, 500, 470, 900, 470, 2060, 200], 40);
+    letters(x, 'COIN PARK', 660, 190, 150, INK.cream, INK.brown, INK.red);
+    const g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(10,4,0,0)'); g.addColorStop(1, 'rgba(10,4,0,.7)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  });
+
+  // 奥の印刷ガラス：夕暮れの遊園地
+  const glassTex = () => paint(2048, 568, (x, w, h) => {
+    const rnd = seeded(77), hy = h * 0.86;
+    const disc = (px, py, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill(); };
+    x.fillStyle = INK.night; x.fillRect(0, 0, w, h);
+    const sx = w * 0.4;                                             // 沈む日と、光の輪
+    for (const [r, c] of [[900, INK.teal], [690, '#3d7a62'], [520, INK.gold], [395, INK.orange], [285, INK.red], [180, INK.cream]]) disc(sx, hy, r, c);
+    for (let r = 0, y = hy; y > hy - 230; y -= 11, r++) for (let px = (r % 2) * 6; px < w; px += 12) disc(px, y, 4.6 * (1 - (hy - y) / 230), 'rgba(43,26,16,.2)');   // 網点
+    for (let i = 0; i < 46; i++) { const s = 1 + rnd() * 2.4, px = rnd() < 0.3 ? rnd() * 180 : w * 0.7 + rnd() * w * 0.3; disc(px, rnd() * h * 0.5, s, INK.cream); }
+    // ジェットコースター
+    const top = (px) => hy - 62 - 190 * Math.exp(-(((px - 240) / 150) ** 2)) - 120 * Math.exp(-(((px - 610) / 110) ** 2)) - 62 * Math.exp(-(((px - 900) / 90) ** 2));
+    x.strokeStyle = INK.brown;
+    for (let px = 10; px < 1070; px += 34) {
+      x.lineWidth = 4; x.beginPath(); x.moveTo(px, top(px)); x.lineTo(px, hy); x.stroke();
+      x.lineWidth = 2;
+      for (let y = hy; y > top(px) + 20; y -= 46) { x.beginPath(); x.moveTo(px, y); x.lineTo(px + 34, Math.max(top(px + 34), y - 46)); x.moveTo(px, Math.max(top(px), y - 46)); x.lineTo(px + 34, y); x.stroke(); }
+    }
+    for (const [o, c, l] of [[0, INK.brown, 14], [-3, INK.cream, 5]]) {
+      x.strokeStyle = c; x.lineWidth = l; x.beginPath();
+      for (let px = 0; px <= 1080; px += 8) { if (px) x.lineTo(px, top(px) + o); else x.moveTo(px, top(px) + o); }
+      x.stroke();
+    }
+    for (let i = 0; i < 4; i++) {                                   // 車両と、手をあげた人
+      const px = 330 + i * 46;
+      x.save(); x.translate(px, top(px) - 6); x.rotate(Math.atan2(top(px + 5) - top(px - 5), 10));
+      x.strokeStyle = INK.brown;
+      for (const q of [-9, 9]) { disc(q, -34, 6.5, INK.brown); x.fillRect(q - 5, -30, 10, 14); x.lineWidth = 4; x.beginPath(); x.moveTo(q - 4, -26); x.lineTo(q - 11, -48); x.moveTo(q + 4, -26); x.lineTo(q + 11, -46); x.stroke(); }
+      x.fillStyle = i ? INK.red : INK.gold; x.lineWidth = 3; x.beginPath(); x.moveTo(-21, -20); x.lineTo(21, -20); x.lineTo(18, 0); x.lineTo(-18, 0); x.closePath(); x.fill(); x.stroke();
+      x.restore();
+    }
+    // 観覧車
+    const cx = w * 0.76, cy = h * 0.46, R = h * 0.4;
+    x.strokeStyle = INK.brown; x.lineWidth = 15; x.beginPath(); x.moveTo(cx - 120, hy); x.lineTo(cx, cy); x.lineTo(cx + 120, hy); x.stroke();
+    x.strokeStyle = INK.cream;
+    for (const [r, l] of [[R, 7], [R * 0.86, 3], [R * 0.4, 3]]) { x.lineWidth = l; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.stroke(); }
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU + 0.12, ex = cx + Math.cos(a) * R, ey = cy + Math.sin(a) * R;
+      x.strokeStyle = INK.cream; x.lineWidth = 3; x.beginPath(); x.moveTo(cx, cy); x.lineTo(ex, ey); x.stroke();
+      if (i % 2) continue;
+      x.fillStyle = [INK.red, INK.gold, INK.cream, INK.orange][(i / 2) % 4]; x.strokeStyle = INK.brown; x.lineWidth = 4;
+      x.beginPath(); x.moveTo(ex - 20, ey + 12); x.arc(ex, ey + 12, 20, Math.PI, 0); x.lineTo(ex + 16, ey + 38); x.lineTo(ex - 16, ey + 38); x.closePath(); x.fill(); x.stroke();
+    }
+    disc(cx, cy, 22, INK.gold); x.stroke();
+    // テント
+    for (const [tx, tw, th, c] of [[1130, 150, 120, INK.red], [1290, 110, 84, INK.teal], [1845, 170, 132, INK.red], [1985, 110, 80, INK.orange]]) {
+      for (let i = 0; i < 8; i++) { const a = tx - tw / 2 + (i * tw) / 8, b = a + tw / 8; x.fillStyle = i % 2 ? c : INK.cream; x.beginPath(); x.moveTo(tx, hy - th); x.lineTo(b, hy - th * 0.45); x.lineTo(b, hy); x.lineTo(a, hy); x.lineTo(a, hy - th * 0.45); x.fill(); }
+      x.strokeStyle = INK.brown; x.lineWidth = 4; x.beginPath(); x.moveTo(tx - tw / 2 - 8, hy - th * 0.45); x.lineTo(tx, hy - th); x.lineTo(tx + tw / 2 + 8, hy - th * 0.45); x.closePath(); x.stroke();
+      x.beginPath(); x.moveTo(tx, hy - th); x.lineTo(tx, hy - th - 26); x.stroke();
+      x.fillStyle = INK.gold; x.beginPath(); x.moveTo(tx, hy - th - 28); x.lineTo(tx + 26, hy - th - 20); x.lineTo(tx, hy - th - 12); x.fill();
+    }
+    // 地面、木、風船
+    x.fillStyle = INK.brown; x.fillRect(0, hy - 2, w, h - hy + 2);
+    for (let px = -10; px < w; px += 16 + rnd() * 26) disc(px, hy + 2, 7 + rnd() * 15, INK.brown);
+    for (let px = 20; px < w; px += 58) disc(px, hy + 34 + Math.sin(px * 0.01) * 6, 5, INK.gold);
+    for (const [px, py, c] of [[1035, 150, INK.red], [1078, 118, INK.gold], [1098, 176, INK.cream]]) {
+      x.strokeStyle = INK.brown; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py + 30); x.quadraticCurveTo(px + 12, py + 90, 1066, hy - 60); x.stroke();
+      x.fillStyle = c; x.beginPath(); x.ellipse(px, py, 23, 29, 0, 0, TAU); x.fill();
+    }
+  });
+
+  // 看板：裏の蛍光灯の明るさに、むらがある
+  const signTex = () => paint(2048, 196, (x, w, h) => {
+    x.fillStyle = INK.red; x.fillRect(0, 0, w, h);
+    x.fillStyle = INK.deep;
+    for (let i = -8; i <= 8; i++) { x.beginPath(); x.moveTo(w / 2, h * 1.9); x.lineTo(w / 2 + i * 190 - 46, -10); x.lineTo(w / 2 + i * 190 + 46, -10); x.fill(); }
+    letters(x, 'COIN PARK', w / 2, h * 0.53, 158, INK.cream, INK.brown, INK.gold);
+    letters(x, 'メダル', 250, h * 0.3, 60, INK.cream, INK.brown, null); letters(x, 'コーナー', 250, h * 0.7, 60, INK.gold, INK.brown, null);
+    letters(x, 'MEDAL', w - 250, h * 0.3, 60, INK.cream, INK.brown, null); letters(x, 'PUSHER', w - 250, h * 0.7, 60, INK.gold, INK.brown, null);
+    const g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(30,6,0,.5)'); g.addColorStop(0.4, 'rgba(255,220,150,.12)'); g.addColorStop(1, 'rgba(30,6,0,.45)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  });
+
+  // 台のわきの、樹脂の棚。左右で、貼ってあるシールがちがう
+  const shelfTex = (side) => paint(256, 2400, (x, w, h) => {
+    const rnd = seeded(side > 0 ? 61 : 62);
+    x.fillStyle = '#cbb88f'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(70,40,15,${rnd() * 0.06})`; x.beginPath(); x.ellipse(rnd() * w, rnd() * h, 10 + rnd() * 60, 20 + rnd() * 120, 0, 0, TAU); x.fill(); }
+    for (let i = 0; i < 60; i++) { x.strokeStyle = `rgba(60,35,15,${0.08 + rnd() * 0.2})`; x.lineWidth = 0.6 + rnd(); const px = rnd() * w, py = rnd() * h; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (rnd() - 0.5) * 70, py + (rnd() - 0.5) * 120); x.stroke(); }
+    const label = (y, hh, bg, rot, fn) => { x.save(); x.translate(w / 2, y); x.rotate(rot); x.fillStyle = 'rgba(40,20,5,.3)'; x.fillRect(-98, -hh / 2 + 4, 200, hh); x.fillStyle = bg; x.fillRect(-100, -hh / 2, 200, hh); fn(); x.restore(); };
+    const line = (s, y, px, c) => { x.font = `900 ${px}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = c; x.fillText(s, 0, y, 184); };
+    if (side < 0) {
+      label(1180, 236, INK.gold, -0.015, () => { x.fillStyle = INK.brown; x.fillRect(-100, -118, 200, 62); line('おねがい', -86, 40, INK.gold); line('台を', -22, 48, INK.brown); line('ゆらさ', 32, 48, INK.brown); line('ないで', 86, 48, INK.brown); });
+    } else {
+      label(860, 200, '#f1ead8', 0.02, () => { x.strokeStyle = INK.red; x.lineWidth = 8; x.strokeRect(-90, -90, 180, 180); line('メダル', -36, 52, INK.red); line('専用', 34, 64, INK.red); });
+    }
+    const g = x.createLinearGradient(0, 0, 0, h * 0.4);
+    g.addColorStop(0, 'rgba(20,8,0,.65)'); g.addColorStop(1, 'rgba(20,8,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  });
+
+  // 手前の操作台
+  const consoleTex = () => paint(1024, 512, (x, w, h) => {
+    x.fillStyle = '#cbb88f'; x.fillRect(0, 0, w, h);
+    x.fillStyle = INK.red; x.fillRect(0, 26, w, 18); x.fillStyle = INK.gold; x.fillRect(0, 50, w, 10);
+    letters(x, 'とれたメダルは、ここから出ます', w / 2, 112, 40, INK.brown, null, null);
+  });
+
+  // ポケット：受け口の底と、台の上のふちの印刷
+  const chuteTex = (lucky) => paint(512, 176, (x, w, h) => {
+    x.fillStyle = lucky ? '#1d7a55' : INK.gold; x.fillRect(0, 0, w, h);
+    x.fillStyle = lucky ? '#2a9a6c' : '#f3c65a';
+    for (let i = 0; i < 9; i += 2) { x.beginPath(); x.moveTo(w / 2, -60); x.lineTo(i * 62 - 20, h); x.lineTo(i * 62 + 42, h); x.fill(); }
+    letters(x, lucky ? 'LUCKY JP' : 'JACKPOT', w / 2, h * 0.52, 84, lucky ? '#f4ffe9' : INK.red, lucky ? '#0b3323' : INK.cream, INK.brown);
+  });
+  const lipTex = () => paint(256, 64, (x, w, h) => {
+    x.fillStyle = INK.gold; x.fillRect(0, 0, w, h);
+    x.fillStyle = INK.red;
+    for (let i = -2; i < 9; i++) { x.beginPath(); x.moveTo(i * 36, 0); x.lineTo(i * 36 + 18, 0); x.lineTo(i * 36 + 50, h); x.lineTo(i * 36 + 32, h); x.fill(); }
+    rub(x, 0, -20, w, h, 90, '#8d877c', 31);
+  });
+
+  // 受け口の、左右の案内：メダル1枚が、何枚分になるか
+  const payTex = (rows) => paint(320, 176, (x, w, h) => {
+    x.fillStyle = INK.brown; x.fillRect(0, 0, w, h);
+    x.fillStyle = INK.red; x.fillRect(0, 0, w, 12); x.fillRect(0, h - 12, w, 12);
+    rows.forEach(([v, s], i) => {
+      const cx = w * (rows.length > 1 ? 0.25 + i * 0.5 : 0.5), m = MEDAL[v];
+      x.fillStyle = v === 10 ? MEDAL[1].base : m.dark; x.beginPath(); x.arc(cx, 66, 42, 0, TAU); x.fill();
+      x.fillStyle = m.base; x.beginPath(); x.arc(cx, 66, 35, 0, TAU); x.fill();
+      x.font = `900 40px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = v === 10 ? m.hi : m.dark; x.fillText(String(v), cx, 69);
+      x.font = `900 36px ${FONT}`; x.fillStyle = INK.cream; x.fillText(s, cx, 136);
+    });
+  });
+
+  // 投入口の銘板
+  const plateTex = () => paint(256, 72, (x, w, h) => {
+    x.fillStyle = INK.brown; x.fillRect(0, 0, w, h);
+    x.strokeStyle = INK.gold; x.lineWidth = 4; x.strokeRect(6, 6, w - 12, h - 12);
+    letters(x, 'メダル入口', w / 2, h / 2 + 2, 40, INK.cream, null, null);
+  });
+
+  /* ───── メダル：表の絵・側面のぎざぎざ・浮き彫りの高さを、1枚の絵にまとめる ───── */
+  const MEDAL = {
+    1: { base: '#d2a24c', dark: '#7c5318', hi: '#eac276', label: '' },        // 真ちゅう
+    3: { base: '#ccd2d8', dark: '#5f6871', hi: '#eef1f4', label: '3' },       // 銀貨
+    10: { base: '#c22f1b', dark: '#5d0f07', hi: '#f0cf86', label: '10' },     // 赤いメダル（ふちは、真ちゅう）
+  };
+  const FACE = 512, SHEET = 640;                              // 上の 512 が面、下の帯が側面
+  function wheel(x, r) {                                      // 観覧車の紋章
+    x.lineWidth = 12; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.stroke();
+    x.lineWidth = 9;
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI + 0.2, c = Math.cos(a) * r, s = Math.sin(a) * r; x.beginPath(); x.moveTo(-c, -s); x.lineTo(c, s); x.stroke(); }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2; x.beginPath(); x.arc(Math.cos(a) * r, Math.sin(a) * r, 17, 0, TAU); x.fill(); }
+    x.beginPath(); x.arc(0, 0, 24, 0, TAU); x.fill();
+    x.lineWidth = 14; x.beginPath(); x.moveTo(-62, r + 46); x.lineTo(0, 0); x.lineTo(62, r + 46); x.moveTo(-84, r + 46); x.lineTo(84, r + 46); x.stroke();
+  }
+  function relief(x, v) {                                     // 面の浮き彫り。色は、呼ぶ側が決める
+    x.save(); x.translate(256, 256);
+    x.lineWidth = 7; x.beginPath(); x.arc(0, 0, 204, 0, TAU); x.stroke();
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    if (MEDAL[v].label) {
+      x.font = `900 ${v === 10 ? 210 : 260}px ${FONT}`; x.fillText(MEDAL[v].label, 0, 14);
+      x.beginPath(); x.arc(0, 0, 168, 0, TAU); x.stroke();
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; x.beginPath(); x.arc(Math.cos(a) * 186, Math.sin(a) * 186, 7, 0, TAU); x.fill(); }
+    } else {
+      x.save(); x.translate(0, -12); wheel(x, 112); x.restore();
+      x.font = `900 38px ${FONT}`;
+      [...'COINPARK'].forEach((c, i) => { x.save(); x.rotate((i - 3.5 + (i > 3 ? 0.5 : -0.5)) * 0.27); x.fillText(c, 0, -174); x.restore(); });
+    }
+    x.restore();
+  }
+  function medalTex(v) {
+    const m = MEDAL[v], brass = MEDAL[1].base;
+    const col = paint(FACE, SHEET, (x) => {
+      const rnd = seeded(40 + v);
+      x.fillStyle = v === 10 ? brass : m.base; x.fillRect(0, 0, FACE, SHEET);
+      x.fillStyle = m.base; x.beginPath(); x.arc(256, 256, 226, 0, TAU); x.fill();
+      // 浮き彫りのまわりに、たまった汚れ
+      x.fillStyle = x.strokeStyle = x.shadowColor = m.dark; x.shadowBlur = 12; x.globalAlpha = 0.55;
+      relief(x, v); x.beginPath(); x.arc(256, 256, 226, 0, TAU); x.lineWidth = 8; x.stroke();
+      x.shadowBlur = 0; x.globalAlpha = 1; x.fillStyle = x.strokeStyle = m.hi; relief(x, v);
+      for (let i = 0; i < 70; i++) {
+        x.strokeStyle = rnd() < 0.5 ? 'rgba(255,255,255,.16)' : 'rgba(30,15,0,.16)'; x.lineWidth = 0.8 + rnd() * 1.5;
+        const a = rnd() * TAU, px = 256 + (rnd() - 0.5) * 420, py = 256 + (rnd() - 0.5) * 420, l = 20 + rnd() * 90;
+        x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke();
+      }
+      x.fillStyle = m.base; x.fillRect(0, 520, FACE, 120);
+      if (v === 10) { x.fillStyle = brass; for (let i = 0; i < 8; i++) x.fillRect(i * 64, 520, 24, 120); }
+      x.fillStyle = m.dark; x.globalAlpha = 0.5; for (let i = 0; i < 64; i++) x.fillRect(i * 8, 536, 3, 80); x.globalAlpha = 1;
+    });
+    const hgt = paint(FACE, SHEET, (x) => {
+      x.fillStyle = '#fff'; x.fillRect(0, 0, FACE, SHEET);
+      x.fillStyle = '#3a3a3a'; x.beginPath(); x.arc(256, 256, 226, 0, TAU); x.fill();
+      x.fillStyle = x.strokeStyle = '#d8d8d8'; relief(x, v);
+    }, false);
+    return [col, hgt];
+  }
+  // 角を落とした、円い板。面と側面で、上の絵の別の場所を使う
+  function medalGeo(R, th, n) {
+    const P = [], N = [], U = [], h = th / 2, c = 0.75, k = Math.SQRT1_2;
+    const ring = (r, y, ny, nr, uv) => (a) => [[Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(a) * nr, ny, Math.sin(a) * nr], uv(a, r)];
+    const face = (a, r) => [(256 + (Math.cos(a) * r * 252) / R) / FACE, 1 - (256 + (Math.sin(a) * r * 252) / R) / SHEET];
+    const edge = (y) => (a) => [a / TAU, 1 - (576 - y * 16) / SHEET];
+    const strips = [
+      [ring(0, h, 1, 0, face), ring(R - c, h, 1, 0, face)],
+      [ring(R - c, h, k, k, face), ring(R, h - c, k, k, face)],
+      [ring(R, h - c, 0, 1, edge(1.7)), ring(R, c - h, 0, 1, edge(-1.7))],
+      [ring(R, c - h, -k, k, face), ring(R - c, -h, -k, k, face)],
+      [ring(R - c, -h, -1, 0, face), ring(0, -h, -1, 0, face)],
+    ];
+    const put = (q) => { P.push(...q[0]); N.push(...q[1]); U.push(...q[2]); };
+    strips.forEach(([A, B], s) => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU, b = ((i + 1) / n) * TAU;
+        if (s !== 4) { put(A(a)); put(B(b)); put(B(a)); }
+        if (s !== 0) { put(A(a)); put(A(b)); put(B(b)); }
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    return g;
+  }
+
   function create(o) {
     const THREE = window.THREE;
     if (!THREE) return null;
@@ -27,7 +379,7 @@ const Pusher3D = (() => {
     renderer.setSize(SW, SH, false);
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.8;
+    renderer.toneMappingExposure = 0.82;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -50,393 +402,299 @@ const Pusher3D = (() => {
     camera.updateMatrixWorld();
     let lastT = 0;
 
-    /* ───── テクスチャ（すべて canvas で生成。画像ファイルは使わない） ───── */
-    const mkCanvas = (w, h) => {
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      return [c, c.getContext('2d')];
-    };
-    const aniso = renderer.capabilities.getMaxAnisotropy();
-    const tex = (c, rep) => {
-      const t = new THREE.CanvasTexture(c);
-      t.encoding = THREE.sRGBEncoding;
-      t.anisotropy = aniso;
-      if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
-      return t;
-    };
-
-    // 青い六角パネル（継ぎ目なく並べられる）
-    function hexTexture(rep) {
-      const hs = 64, hh = hs * Math.sqrt(3) / 2;
-      const [c, g] = mkCanvas(Math.round(hs * 9), Math.round(hh * 6));
-      const sx = c.width / (hs * 3 * 3), sy = c.height / (hh * 2 * 3);
-      g.scale(sx, sy);
-      const grad = g.createLinearGradient(0, 0, 0, hh * 6);
-      grad.addColorStop(0, '#4a3a2a'); grad.addColorStop(1, '#2c2117');
-      g.fillStyle = grad;
-      g.fillRect(0, 0, hs * 9, hh * 6);
-      for (let q = -1; q < 7; q++) {
-        for (let r = -1; r < 4; r++) {
-          const cx = q * hs * 1.5, cy = r * hh * 2 + (q % 2 ? hh : 0);
-          g.beginPath();
-          for (let k = 0; k < 6; k++) {
-            const a = (Math.PI / 3) * k;
-            const px = cx + hs * 0.92 * Math.cos(a), py = cy + hs * 0.92 * Math.sin(a);
-            if (k) g.lineTo(px, py); else g.moveTo(px, py);
-          }
-          g.closePath();
-          g.fillStyle = (q + r) % 3 === 0 ? 'rgba(255,240,210,.07)' : 'rgba(30,15,0,.16)';
-          g.fill();
-          g.strokeStyle = 'rgba(244,236,218,.38)';
-          g.lineWidth = 3;
-          g.stroke();
-        }
-      }
-      return tex(c, rep);
-    }
-
-    // 下段の台の床：格子
-    function floorTexture() {
-      const k = 2;
-      const [c, g] = mkCanvas(W * k, H * k);
-      g.scale(k, k);
-      const grad = g.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, '#4a2a1a'); grad.addColorStop(1, '#1f1209');
-      g.fillStyle = grad;
-      g.fillRect(0, 0, W, H);
-      g.strokeStyle = 'rgba(255,190,120,.16)';
-      g.lineWidth = 1;
-      for (let y = 40; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-      for (const x of [W / 3, (2 * W) / 3]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-      return tex(c);
-    }
-
-    function labelTexture(text, color, w = 512, h = 96, font = 900) {
-      const [c, g] = mkCanvas(w, h);
-      g.font = `${font} ${Math.round(h * 0.62)}px system-ui, sans-serif`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillStyle = color;
-      g.fillText(text, w / 2, h / 2 + 2);
-      return tex(c);
-    }
-
-    function glowTexture() {
-      const [c, g] = mkCanvas(8, 64);
-      const gr = g.createLinearGradient(0, 0, 0, 64);
-      gr.addColorStop(0, 'rgba(255,255,255,0)');
-      gr.addColorStop(1, 'rgba(255,255,255,1)');
-      g.fillStyle = gr;
-      g.fillRect(0, 0, 8, 64);
-      return tex(c);
-    }
-
-    // コインの表面（銀緑の市松模様。3 は緑、10 はピンクのチップ）
-    const PAL = {
-      1: { t0: '#f2fffb', t1: '#a8e0d4', t2: '#5aa39a', edge: '#2e7a74', label: '', th: 5 },
-      3: { t0: '#d4ffdb', t1: '#4fd36b', t2: '#1f8a3a', edge: '#12702a', label: '3', th: 5 },
-      10: { t0: '#ffd9c8', t1: '#ee5a38', t2: '#a02c14', edge: '#7a2010', label: '10', th: 5 },
-    };
-    function coinFaceTexture(v) {
-      const p = PAL[v];
-      const [c, g] = mkCanvas(256, 256);
-      g.fillStyle = p.t2;
-      g.fillRect(0, 0, 256, 256);
-      const gr = g.createRadialGradient(100, 100, 10, 128, 128, 128);
-      gr.addColorStop(0, p.t0); gr.addColorStop(0.55, p.t1); gr.addColorStop(1, p.t2);
-      g.fillStyle = gr;
-      g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.fill();
-      g.save();
-      g.beginPath(); g.arc(128, 128, 122, 0, Math.PI * 2); g.clip();
-      g.fillStyle = 'rgba(255,255,255,.22)';
-      g.fillRect(0, 0, 128, 128);
-      g.fillRect(128, 128, 128, 128);
-      g.restore();
-      g.strokeStyle = 'rgba(0,0,0,.3)';
-      g.lineWidth = 5;
-      g.beginPath(); g.arc(128, 128, 94, 0, Math.PI * 2); g.stroke();
-      if (p.label) {
-        if (v >= 3) {
-          g.strokeStyle = 'rgba(255,255,255,.85)';
-          g.lineWidth = 14;
-          g.setLineDash([26, 20]);
-          g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.stroke();
-          g.setLineDash([]);
-        }
-        g.fillStyle = 'rgba(0,0,0,.6)';
-        g.font = '800 96px system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(p.label, 128, 136);
-      }
-      return tex(c);
-    }
-
-    /* ───── 環境マップ（金属に青とピンクの光を映す） ───── */
+    /* ───── 映り込み：木の筐体の中に、白い蛍光灯 ───── */
     {
+      const es = new THREE.Scene();
+      es.add(new THREE.Mesh(new THREE.BoxGeometry(40, 30, 40), new THREE.MeshBasicMaterial({ color: lin(0x4a3524), side: THREE.BackSide })));
+      const lamp = (w, h, x, y, z, k, col) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: lin(col).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
+      lamp(26, 2.2, 0, 13, -9, 11, 0xfff2da); lamp(22, 2.2, 0, 14, 7, 7, 0xffffff);
+      lamp(3, 14, -18, 5, 6, 3, 0xffe2b0); lamp(3, 14, 18, 5, -4, 3, 0xffe2b0); lamp(24, 7, 0, 3, -19, 1.6, 0xd8512c);
       const pm = new THREE.PMREMGenerator(renderer);
-      const env = new THREE.Scene();
-      const dg = new THREE.SphereGeometry(50, 32, 16);
-      const pos = dg.attributes.position;
-      const cols = new Float32Array(pos.count * 3);
-      const top = new THREE.Color(0xfff0d4), mid = new THREE.Color(0x8a6a48), bot = new THREE.Color(0xc4432a);
-      const tmp = new THREE.Color();
-      for (let i = 0; i < pos.count; i++) {
-        const t = (pos.getY(i) / 50 + 1) / 2;
-        if (t > 0.5) tmp.copy(mid).lerp(top, (t - 0.5) * 2); else tmp.copy(bot).lerp(mid, t * 2);
-        cols.set([tmp.r, tmp.g, tmp.b], i * 3);
-      }
-      dg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      env.add(new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-      const box = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), side: THREE.DoubleSide });
-      for (const [x, y, z, w, h] of [[0, 40, -10, 40, 8], [-30, 20, 20, 8, 30], [30, 20, 20, 8, 30], [0, 10, 40, 30, 6]]) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), box);
-        m.position.set(x, y, z);
-        m.lookAt(0, 0, 0);
-        env.add(m);
-      }
-      scene.environment = pm.fromScene(env, 0.03).texture;
+      scene.environment = pm.fromScene(es, 0.02).texture;
       pm.dispose();
     }
 
     /* ───── 照明 ───── */
-    const ambient = new THREE.AmbientLight(0xffd9a8, 0.3);
-    scene.add(ambient);
-    const hemi = new THREE.HemisphereLight(0xffe6c0, 0x3a1a10, 0.5);
-    scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(-140, 420, 320);
+    const ambient = new THREE.AmbientLight(lin(0xffe4c0), 0.25);
+    const hemi = new THREE.HemisphereLight(lin(0xfff0da), lin(0x4a2412), 0.45);
+    const sun = new THREE.DirectionalLight(lin(0xfff4e2), 1.7);
+    sun.position.set(-120, 460, 250);
     sun.target.position.set(0, 0, 230);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(small ? 1024 : 1536, small ? 1024 : 1536);
-    sun.shadow.camera.left = -240; sun.shadow.camera.right = 240;
-    sun.shadow.camera.top = 420; sun.shadow.camera.bottom = -300;
-    sun.shadow.camera.near = 50; sun.shadow.camera.far = 1000;
-    sun.shadow.bias = -0.0006;
-    scene.add(sun, sun.target);
-    const rimFront = new THREE.PointLight(0xffe2a8, 1.1, 520, 1.6);
-    rimFront.position.set(0, 50, H + 20);
-    scene.add(rimFront);
-    const rimBack = new THREE.PointLight(0xe24a2c, 0.9, 560, 1.6);
-    rimBack.position.set(0, 140, 20);
-    scene.add(rimBack);
+    sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+    Object.assign(sun.shadow.camera, { left: -290, right: 290, top: 320, bottom: -330, near: 50, far: 900 });
+    sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.4;
+    const rimFront = new THREE.PointLight(lin(0xffdca0), 0.7, 420, 1.6);
+    rimFront.position.set(0, 60, H + 50);
+    const rimBack = new THREE.PointLight(lin(0xffc98a), 0.9, 420, 1.4);       // 看板の下の、蛍光灯
+    rimBack.position.set(0, 226, 40);
+    scene.add(ambient, hemi, sun, sun.target, rimFront, rimBack);
 
-    /* ───── 筐体（壁・枠・床） ───── */
-    const hexBack = hexTexture([5.2, 3.4]);
-    const wallMat = new THREE.MeshStandardMaterial({ map: hexBack, metalness: 0.2, roughness: 0.6, envMapIntensity: 0.35 });
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(1040, 680), wallMat);
-    back.position.set(0, 200, -52);
-    back.receiveShadow = true;
-    scene.add(back);
+    /* ───── 形の部品 ───── */
+    const dummy = new THREE.Object3D();
+    // 色つきの頂点で、1つの形にまとめる（描画の回数を減らす）
+    function bin() {
+      const P = [], N = [], C = [];
+      return {
+        add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+          const g = geo.index ? geo.toNonIndexed() : geo.clone();
+          dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.setScalar(1); dummy.updateMatrix(); g.applyMatrix4(dummy.matrix);
+          const p = g.attributes.position, n = g.attributes.normal;
+          for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); C.push(color.r, color.g, color.b); }
+        },
+        mesh(mat, parent) {
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+          g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+          g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+          const m = new THREE.Mesh(g, mat);
+          m.castShadow = m.receiveShadow = true; parent.add(m);
+          return m;
+        },
+      };
+    }
+    // 角の丸い板（中心が原点、厚みは z）
+    function slab(w, h, d, r = 3, bev = 1) {
+      const s = new THREE.Shape(), a = w / 2 - bev, b = h / 2 - bev, q = Math.max(0.01, Math.min(r, a, b)), Q = Math.PI / 2;
+      s.moveTo(-a + q, -b); s.lineTo(a - q, -b); s.absarc(a - q, -b + q, q, -Q, 0); s.lineTo(a, b - q); s.absarc(a - q, b - q, q, 0, Q);
+      s.lineTo(-a + q, b); s.absarc(-a + q, b - q, q, Q, Q * 2); s.lineTo(-a, -b + q); s.absarc(-a + q, -b + q, q, Q * 2, Q * 3);
+      const g = new THREE.ExtrudeGeometry(s, { depth: d - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 5 });
+      g.translate(0, 0, -(d - bev * 2) / 2);
+      return g;
+    }
+    const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    const cyl = (r, l, n = 16, r2 = r) => new THREE.CylinderGeometry(r, r2, l, n);
+    const lathe = (pts, n) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), n);
+    const COL = { steel: lin(0xb9b6b0), dark: lin(0x3a3733), red: lin(0xb83318), cream: lin(0xc7b489), black: lin(0x14100d), gold: lin(0xc79a45), wood: lin(0x3c2112) };
+    const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.88, roughness: 0.3, envMapIntensity: 0.9 });
+    const plasticMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.38, envMapIntensity: 0.55 });
+    const metal = bin(), plastic = bin();
+    const upperM = bin(), upperP = bin();                                    // 看板まわり（台に、大きな影を落とさない）
+    // ねじ：頭のみぞの向きは、1本ずつちがう
+    const srnd = seeded(12);
+    function screw(b, x, y, z, up) {
+      const a = srnd() * 3, r = 2.1;
+      if (up) { b.add(cyl(r, 1.2, 12, r * 1.15), COL.steel, x, y + 0.4, z); b.add(box(r * 1.7, 0.3, 0.6), COL.black, x, y + 1.02, z, 0, a, 0); }
+      else { b.add(cyl(r, 1.2, 12, r * 1.15), COL.steel, x, y, z + 0.4, Math.PI / 2); b.add(box(r * 1.7, 0.6, 0.3), COL.black, x, y, z + 1.02, 0, 0, a); }
+    }
+    const flat = (map, roughness = 0.5, tint = 0xffffff) => new THREE.MeshStandardMaterial({ map, color: lin(tint), metalness: 0, roughness, envMapIntensity: 0.4 });
+    const panel = (w, h, mat, x, y, z, rx = 0, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); m.receiveShadow = true; scene.add(m); return m; };
+    // 裏から光る印刷（絵が、そのまま光る）
+    const litMat = (map, k, tint = 0xffffff) => new THREE.MeshStandardMaterial({ map, color: lin(tint), emissiveMap: map, emissive: 0xffffff, emissiveIntensity: k, metalness: 0, roughness: 0.25, envMapIntensity: 0.35 });
+
+    /* ───── 筐体 ───── */
+    const X1 = W / 2 + 70, Z0 = -50, Z1 = 800, ZL = Z1 - Z0, ZM = (Z0 + Z1) / 2;      // 側板の位置／奥／手前
+    const inner = flat(sideTex(), 0.34);
+    panel(ZL, 340, inner, X1, 170, ZM, 0, -Math.PI / 2);
+    const left = panel(ZL, 340, inner, -X1, 170, ZM, 0, Math.PI / 2);
+    { const u = left.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, 1 - u.getX(i)); }      // 左右対称に
+    panel(ZL, 257, flat(outerTex(), 0.4), -X1 - 2, -112, ZM, 0, -Math.PI / 2);
+    plastic.add(slab(4, 12, ZL, 1, 0.8), COL.red, -X1, 15, ZM);              // 左の側板の、上のふち（横から見たとき）
+    upperP.add(box(X1 * 2, 370, 6), COL.wood, 0, 160, Z0 - 3);              // 奥の板
+    upperP.add(box(W + 40, 96, 2), COL.black, 0, 82, Z0 + 3);               // 投入口の通る、暗いすき間
+
+    // 奥の印刷ガラスと、その枠
+    const glass = litMat(glassTex(), 0.42);
+    panel(404, 112, glass, 0, 190, Z0 + 10);
     for (const s of [-1, 1]) {
-      const sideTex = hexTexture([6.2, 3.4]);
-      const side = new THREE.Mesh(new THREE.PlaneGeometry(1240, 680),
-        new THREE.MeshStandardMaterial({ map: sideTex, metalness: 0.2, roughness: 0.6, envMapIntensity: 0.35 }));
-      side.position.set(s * (W / 2 + 70), 200, 160);
-      side.rotation.y = -s * Math.PI / 2;
-      side.receiveShadow = true;
-      scene.add(side);
+      upperM.add(slab(420, 7, 8, 2), COL.steel, 0, 190 + s * 59, Z0 + 11);
+      upperM.add(slab(7, 126, 8, 2), COL.steel, s * 205, 190, Z0 + 11);
+      for (const y of [-40, 40]) screw(upperM, s * 205, 190 + y, Z0 + 15);
     }
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600),
-      new THREE.MeshStandardMaterial({ color: 0x1f1710, metalness: 0.5, roughness: 0.5 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -30;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    // 看板
+    const HY = 278;
+    upperP.add(slab(456, 58, 40, 7, 2), COL.wood, 0, HY, Z0 + 22);
+    upperM.add(slab(424, 44, 3, 4), COL.gold, 0, HY, Z0 + 43);
+    const sign = litMat(signTex(), 0.5);
+    panel(398, 38, sign, 0, HY, Z0 + 45);
+    const tube = new THREE.Mesh(cyl(3.2, 360, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.4, 2.05) }));
+    tube.rotation.z = Math.PI / 2; tube.position.set(0, HY - 34, Z0 + 28); scene.add(tube);
+    for (const s of [-1, 1]) upperP.add(box(12, 11, 10), COL.cream, s * 184, HY - 33, Z0 + 28);
+    // 看板のまわりの電球
+    const spots = [];
+    for (let i = 0; i < 25; i++) spots.push([-216 + i * 18, HY + 25]);
+    spots.push([221, HY + 9], [221, HY - 9]);
+    for (let i = 24; i >= 0; i--) spots.push([-216 + i * 18, HY - 25]);
+    spots.push([-221, HY - 9], [-221, HY + 9]);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(3.1, 10, 8), new THREE.MeshBasicMaterial(), spots.length);
+    const BULB = { on: lin(0xffe9b0).multiplyScalar(1.7), fever: lin(0xffb35c).multiplyScalar(2.2), off: lin(0x6e5230) };
+    spots.forEach(([x, y], i) => {
+      dummy.position.set(x, y, Z0 + 43); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix); bulbs.setColorAt(i, BULB.off);
+      upperM.add(cyl(3.9, 2, 12), COL.gold, x, y, Z0 + 42.4, Math.PI / 2);
+    });
+    scene.add(bulbs);
 
-    const pink = new THREE.MeshStandardMaterial({ color: 0xe24a2c, metalness: 0.45, roughness: 0.4, envMapIntensity: 0.55 });
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(W + 190, 36, 30), pink);
-    topBar.position.set(0, 268, -40);
-    topBar.castShadow = true;
-    scene.add(topBar);
-    const rivetGeo = new THREE.SphereGeometry(3, 12, 8);
-    const rivetMat = new THREE.MeshStandardMaterial({ color: 0xdfe6f5, metalness: 0.9, roughness: 0.25 });
+    // 下の台
+    panel(W, H, new THREE.MeshStandardMaterial({ map: floorTex(W, H), color: lin(0xdcdcdc), metalness: 0.62, roughness: 0.46, envMapIntensity: 0.55 }), 0, 0, H / 2, -Math.PI / 2);
+    // 台のわき：ステンレスの囲い、赤い樹脂のふち、棚
+    const SW2 = X1 - W / 2 - 5;                                              // 棚の幅
     for (const s of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(34, 330, 30), pink);
-      post.position.set(s * (W / 2 + 88), 110, -40);
-      post.rotation.z = s * 0.1;
-      post.castShadow = true;
-      scene.add(post);
-      for (let i = 0; i < 9; i++) {          // 柱の前面に並べる（柱の傾きについていく）
-        const r = new THREE.Mesh(rivetGeo, rivetMat);
-        r.position.set(0, (i - 4) * 34, 15.5);
-        post.add(r);
-      }
+      const zl = H + 4 - Z0, zc = (H + 4 + Z0) / 2;
+      metal.add(box(5, 40, zl), COL.steel, s * (W / 2 + 2.6), 6, zc);
+      plastic.add(slab(9, 6, zl, 3, 1.6), COL.red, s * (W / 2 + 3.4), 28, zc);
+      for (const z of [58, 212, 371, 488]) screw(metal, s * (W / 2 + 13), 17, z, true);
+      panel(SW2, 602, flat(shelfTex(s), 0.5, 0xc4c4c4), s * (W / 2 + 5 + SW2 / 2), 17, 250, -Math.PI / 2);
+      metal.add(cyl(15, 6, 28, 17), COL.dark, s * 219, 20, 34);              // 回転灯の台座
     }
-    for (let i = 0; i < 14; i++) {
-      const r = new THREE.Mesh(rivetGeo, rivetMat);
-      r.position.set(-W / 2 - 60 + i * ((W + 120) / 13), 268, -24);
-      scene.add(r);
-    }
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(280, 6, 34),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3.4) }));
-    lamp.position.set(0, 246, -24);
-    scene.add(lamp);
+    // 回転灯（フィーバーのときだけ、光って回る）
+    const domeMat = new THREE.MeshStandardMaterial({ color: lin(0xc02412), emissive: lin(0xff3a1c), emissiveIntensity: 0.05, metalness: 0, roughness: 0.12, transparent: true, opacity: 0.72, envMapIntensity: 1.1 });
+    const mirrorMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const mirrors = [-1, 1].map((s) => {
+      const d = new THREE.Mesh(lathe([[12.6, 0], [12, 16], [9.5, 22.5], [5, 26], [0, 27]], 28), domeMat);
+      d.position.set(s * 219, 23, 34);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 13, 12, 1, true, 0, Math.PI * 0.8), mirrorMat);
+      m.position.set(s * 219, 33, 34);
+      scene.add(m, d);
+      return m;
+    });
 
-    // 下段の台
-    const floorMat = new THREE.MeshStandardMaterial({ map: floorTexture(), metalness: 0.35, roughness: 0.5, envMapIntensity: 0.3 });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, 0, H / 2);
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    const wallBlue = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, metalness: 0.4, roughness: 0.4, envMapIntensity: 0.5 });
-    const neonCyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 2.4, 2.6) });
+    // 前のふち：巻いたステンレス。その下は、メダルの受け口
+    metal.add(cyl(5, W + 10, 14), COL.steel, 0, -4.6, H + 0.5, 0, 0, Math.PI / 2);
+    const chuteA = 0.62;                                                     // 手前へ下る、受け口の底の角度
+    plastic.add(box(W + 10, 3, 62), COL.black, 0, -34, H + 32, chuteA);
+    plastic.add(box(W + 10, 46, 2), COL.dark, 0, -30, H + 1);
     for (const s of [-1, 1]) {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(8, 28, GUTTER_Y), wallBlue);
-      wall.position.set(s * (W / 2 + 4), 14, GUTTER_Y / 2);
-      wall.castShadow = true; wall.receiveShadow = true;
-      scene.add(wall);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(10, 4, GUTTER_Y), pink);
-      rail.position.set(s * (W / 2 + 4), 30, GUTTER_Y / 2);
-      scene.add(rail);
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, GUTTER_Y), neonCyan);
-      strip.position.set(s * (W / 2 - 0.4), 4, GUTTER_Y / 2);
-      scene.add(strip);
+      metal.add(box(4, 52, 60), COL.steel, s * (W / 2 + 5), -20, H + 30);
+      plastic.add(box(SW2 - 1, 50, 62), COL.cream, s * (W / 2 + 5.5 + SW2 / 2), -9, H + 30);
     }
+    plastic.add(slab(X1 * 2, 34, 9, 4, 2), COL.red, 0, -22, H + 62);
+    panel(X1 * 2, 240, flat(consoleTex()), 0, -6, H + 184, -Math.PI / 2);
 
-    // 前のふちと受け皿
-    const gold = new THREE.MeshStandardMaterial({ color: 0xffd45a, metalness: 0.85, roughness: 0.28, envMapIntensity: 1.3 });
-    const lip = new THREE.Mesh(new THREE.BoxGeometry(W + 24, 7, 8), gold);
-    lip.position.set(0, 3, H + 4);
-    lip.castShadow = true;
-    scene.add(lip);
-    const tray = new THREE.Mesh(new THREE.BoxGeometry(W + 24, 6, 110),
-      new THREE.MeshStandardMaterial({ color: 0x120d09, metalness: 0.6, roughness: 0.4 }));
-    tray.position.set(0, -26, H + 62);
-    tray.receiveShadow = true;
-    scene.add(tray);
-    const trayLabel = new THREE.Mesh(new THREE.PlaneGeometry(150, 26),
-      new THREE.MeshBasicMaterial({ map: labelTexture('P A Y O U T', 'rgba(244,236,218,.8)'), transparent: true }));
-    trayLabel.rotation.x = -Math.PI / 2;
-    trayLabel.position.set(0, -22.8, H + 60);
-    scene.add(trayLabel);
-    const trayStrip = new THREE.Mesh(new THREE.BoxGeometry(W + 24, 2.4, 2.4), neonCyan);
-    trayStrip.position.set(0, -22, H + 8);
-    scene.add(trayStrip);
-
-    // ジャックポットポケット（前の縁の中央）
-    const glowTex = glowTexture();
-    const jpMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffd65a, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending });
-    const jp = new THREE.Mesh(new THREE.PlaneGeometry(1, 34), jpMat);
-    jp.rotation.x = -Math.PI / 2;
-    jp.position.set(0, 0.6, H - 17);
+    // ジャックポットポケット（前のふちの中央）。幅は、ラッキータイムで広がる
+    const jp = new THREE.Group();
     scene.add(jp);
-    const jpTexNormal = labelTexture('JACKPOT', 'rgba(255,244,190,.95)');
-    const jpTexLucky = labelTexture('LUCKY JACKPOT', 'rgba(200,255,230,.95)');
-    const jpLabel = new THREE.Mesh(new THREE.PlaneGeometry(100, 19), new THREE.MeshBasicMaterial({ map: jpTexNormal, transparent: true, depthWrite: false }));
-    jpLabel.rotation.x = -Math.PI / 2;
-    jpLabel.position.set(0, 0.9, H - 11);
-    scene.add(jpLabel);
+    const jpTex = [chuteTex(false), chuteTex(true)];
+    const jpMat = litMat(jpTex[0], 0.4, 0xa0a0a0);
+    const jpPlate = new THREE.Mesh(new THREE.PlaneGeometry(1, 31), jpMat);
+    jpPlate.rotation.x = -Math.PI / 2 + chuteA; jpPlate.position.set(0, -20.2, H + 17.5);
+    const lipMat = new THREE.MeshStandardMaterial({ map: lipTex(), metalness: 0.3, roughness: 0.42, envMapIntensity: 0.5, emissive: lin(0x23b57a), emissiveIntensity: 0 });
+    const jpLip = new THREE.Mesh(new THREE.PlaneGeometry(1, 24), lipMat);
+    jpLip.rotation.x = -Math.PI / 2; jpLip.position.set(0, 0.4, H - 13); jpLip.receiveShadow = true;
+    jp.add(jpPlate, jpLip);
+    const jpSides = [-1, 1].map((s) => {                                      // 仕切り
+      const b = bin(); b.add(slab(34, 24, 3, 3, 0.8), COL.gold, 0, 0, 0, 0, Math.PI / 2, 0);
+      const m = b.mesh(metalMat, jp); m.position.set(0, -18, H + 21); m.userData.s = s;
+      return m;
+    });
 
-    /* ───── デッキ（動く板） ───── */
-    const deckMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, metalness: 0.3, roughness: 0.5, envMapIntensity: 0.3 });
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(W, ZD, 1), deckMat);
-    deck.castShadow = true; deck.receiveShadow = true;
-    scene.add(deck);
-    const deckNeonMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 2.4, 2.6) });
-    const deckNeon = new THREE.Mesh(new THREE.BoxGeometry(W, 3, 3), deckNeonMat);
-    scene.add(deckNeon);
-    const deckPink = new THREE.Mesh(new THREE.BoxGeometry(W - 2, 2, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.5, 1.8) }));
-    scene.add(deckPink);
-    const bulbs = [];
-    for (let i = 0; i < 14; i++) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(3, 10, 8), new THREE.MeshBasicMaterial({ color: 0x5a4e40 }));
-      b.position.set(-W / 2 + 14 + i * 26, ZD + 2, 5);
-      scene.add(b);
-      bulbs.push(b);
+    // 受け口の底に貼った、案内
+    for (const [s, rows] of [[-1, [[1, '1枚分'], [3, '3枚分']]], [1, [[10, '10枚分']]]]) {
+      const m = panel(rows.length > 1 ? 74 : 44, 31, flat(payTex(rows), 0.4, 0xd0d0d0), s * (W / 2 - 46), -20.6, H + 17.5, -Math.PI / 2 + chuteA);
+      if (rows.length < 2) { const u = m.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, 0.2 + u.getX(i) * 0.6); }
     }
 
-    // 投入口：奥の上に吊るされた投入ユニット。コインは縁を下にしてスリットから入り、斜めのシュートを転がって、手前の台へ倒れ込む
+    // 棚に置いてある、メダルのカップ
+    const CUP = { x: 217, z: 452 };
+    {
+      const c = new THREE.Mesh(lathe([[0, 0.5], [18, 0.5], [19, 2], [24, 40], [25.6, 40.5], [25.6, 43], [23.4, 43], [22.6, 40], [18, 4]], 32),
+        new THREE.MeshStandardMaterial({ color: lin(0x1f6d64), roughness: 0.3, metalness: 0, envMapIntensity: 0.6, side: THREE.DoubleSide }));
+      c.position.set(CUP.x, 17, CUP.z); c.castShadow = c.receiveShadow = true; scene.add(c);
+    }
+
+    /* ───── 動く板 ───── */
+    const DL = 300;                                                       // 板の長さ（奥は、仕切りの下に入って見えない）
+    const deck = new THREE.Group();
+    scene.add(deck);
+    const deckTop = new THREE.Mesh(new THREE.PlaneGeometry(W, DL), new THREE.MeshStandardMaterial({ map: deckTex(W, DL), color: lin(0xd8d8d8), metalness: 0.62, roughness: 0.46, envMapIntensity: 0.6 }));
+    deckTop.rotation.x = -Math.PI / 2; deckTop.position.set(0, ZD, -DL / 2); deckTop.receiveShadow = true;
+    const faceMat = litMat(deckFaceTex(), 0.3);
+    const deckFace = new THREE.Mesh(new THREE.PlaneGeometry(W - 6, ZD - 7), faceMat);
+    deckFace.position.set(0, (ZD - 4) / 2 + 0.6, 0.2); deckFace.receiveShadow = true;
+    deck.add(deckTop, deckFace);
+    {
+      const b = bin();
+      b.add(box(W, ZD - 0.4, DL - 2), COL.dark, 0, ZD / 2 - 0.2, -DL / 2 - 1);
+      b.add(slab(W, 4.4, 5, 1.6, 0.8), COL.steel, 0, ZD - 2.3, -0.6);                // 前の角の、当て金
+      b.add(box(W, 2.2, 2.4), COL.steel, 0, 1.3, -0.4);
+      b.mesh(metalMat, deck);
+    }
+    const lenses = new THREE.InstancedMesh(new THREE.SphereGeometry(2.3, 12, 8), new THREE.MeshBasicMaterial(), 10);        // 前の面の、ランプ
+    for (let i = 0; i < 10; i++) {
+      dummy.position.set((i < 5 ? -1 : 1) * (72 + (i % 5) * 23), 11.4, 0.4); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 0.6); dummy.updateMatrix();
+      lenses.setMatrixAt(i, dummy.matrix); lenses.setColorAt(i, BULB.off);
+    }
+    lenses.frustumCulled = false; deck.add(lenses);
+    // 仕切り：板の上をこする、ステンレスの板。メダルは、ここより奥へ行かない
+    metal.add(slab(W, 13, 2.4, 1, 0.6), COL.steel, 0, ZD + 7.2, -2.2);
+    metal.add(box(W, 1.6, 44), COL.steel, 0, ZD + 13, -24);
+    for (const x of [-158, -96, 101, 160]) screw(metal, x, ZD + 8, -0.9);
+
+    // 投入口：横のレールを走る台車に、投入ユニットがついている。メダルは、縁を下にしてスリットから入り、斜めのシュートを転がって、手前の台へ倒れ込む
     const PA = { z: -34, h: 96 }, PB = { z: 6, h: 44 };      // シュートに沿った、コインの中心の通り道（始まりは、投入ユニットの中）
     const FACE_Z = -20;                                        // 投入ユニットの前の面
     const tf = (FACE_Z + 0.6 - PA.z) / (PB.z - PA.z);          // 道のうち、前の面から出てくる位置
     const hs = PA.h + (PB.h - PA.h) * tf;                      // スリットの高さ
     const slot = new THREE.Group();
-    const steel = new THREE.MeshStandardMaterial({ color: 0xcfd8ea, metalness: 0.9, roughness: 0.22, envMapIntensity: 1.5 });
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(84, 54, 20),
-      new THREE.MeshStandardMaterial({ color: 0x1a1410, metalness: 0.7, roughness: 0.3, envMapIntensity: 1.2 }));
-    housing.position.set(0, hs + 9, FACE_Z - 10);
-    housing.castShadow = true;
-    slot.add(housing);
-    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(84.6, 54.6, 20.6)),
-      new THREE.LineBasicMaterial({ color: 0xffe2a8 }));
-    frame.position.copy(housing.position);
-    slot.add(frame);
-    const bezel = new THREE.Mesh(new THREE.BoxGeometry(12, 36, 2), steel);          // スリットの金属の枠
-    bezel.position.set(0, hs, FACE_Z - 0.4);
-    slot.add(bezel);
-    const slotHole = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 31), new THREE.MeshBasicMaterial({ color: 0x02040f }));   // コインは縦に入るので、スリットも縦長
-    slotHole.position.set(0, hs, FACE_Z + 0.62);
-    slot.add(slotHole);
-    const coinLabel = new THREE.Mesh(new THREE.PlaneGeometry(58, 10.5),
-      new THREE.MeshBasicMaterial({ map: labelTexture('COIN', 'rgba(255,230,140,.95)'), transparent: true, depthWrite: false }));
-    coinLabel.position.set(0, hs + 27.5, FACE_Z + 0.2);
-    const marquee = new THREE.Mesh(new THREE.BoxGeometry(76, 2.2, 1), neonCyan);       // 上の縁の、光る帯
-    marquee.position.set(0, hs + 34, FACE_Z + 0.3);
-    slot.add(marquee);
-    slot.add(coinLabel);
-    const lamps = [];
-    for (const sx of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        const l = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 8), new THREE.MeshBasicMaterial({ color: 0x5a4e40 }));
-        l.position.set(sx * (17 + i * 8), hs + 2, FACE_Z + 0.4);
-        slot.add(l);
-        lamps.push(l);
-      }
-    }
-    // シュート：金属の底と、透明なアクリルの側板
+    scene.add(slot);
     const cdz = PB.z - PA.z, cdh = PA.h - PB.h, alpha = Math.atan2(cdh, cdz), clen = Math.hypot(cdz, cdh);
     const cnz = Math.sin(alpha), cny = Math.cos(alpha);
-    const ct0 = tf, ct1 = 1.08, ctm = (ct0 + ct1) / 2, cl = (ct1 - ct0) * clen;
+    const ct1 = 1.08, ctm = (tf + ct1) / 2, cl = (ct1 - tf) * clen;
     const cmz = PA.z + cdz * ctm, cmh = PA.h - cdh * ctm;
-    const acrylic = new THREE.MeshStandardMaterial({ color: 0xffe9c8, metalness: 0.1, roughness: 0.1, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.2 });
-    const chuteFloor = new THREE.Mesh(new THREE.BoxGeometry(7, 1.4, cl), steel);
-    chuteFloor.position.set(0, cmh - (R + 0.7) * cny, cmz - (R + 0.7) * cnz);
-    chuteFloor.rotation.x = alpha;
-    chuteFloor.castShadow = true;
-    slot.add(chuteFloor);
-    for (const sx of [-1, 1]) {
-      const rl = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2 * R + 2, cl), acrylic);
-      rl.position.set(sx * 3.9, cmh, cmz);
-      rl.rotation.x = alpha;
-      slot.add(rl);
+    {
+      const p = bin(), m = bin();
+      p.add(slab(62, 62, 18, 9, 2.4), COL.red, 0, hs + 7, FACE_Z - 9.4);                    // 赤い鋳物の箱
+      m.add(slab(19, 42, 3, 6, 1), COL.steel, 0, hs, FACE_Z - 0.6);                          // スリットの金具
+      m.add(slab(50, 8, 14, 2), COL.dark, 0, hs + 41, FACE_Z - 9);                           // 台車
+      for (const sx of [-1, 1]) {
+        m.add(cyl(5, 5, 18), COL.steel, sx * 17, hs + 49.5, FACE_Z - 4, Math.PI / 2);          // 車輪
+        screw(m, sx * 25, hs - 17, FACE_Z); screw(m, sx * 25, hs + 14, FACE_Z);
+        p.add(cyl(4.6, 2.4, 18), COL.black, sx * 20, hs - 2, FACE_Z, Math.PI / 2);              // ランプの台座
+      }
+      m.add(box(7.4, 1.4, cl), COL.steel, 0, cmh - (R + 0.7) * cny, cmz - (R + 0.7) * cnz, alpha);  // シュートの底
+      p.mesh(plasticMat, slot); m.mesh(metalMat, slot);
     }
-    // 投入ユニットを吊るす、横のレール
+    const namePlate = new THREE.Mesh(new THREE.PlaneGeometry(44, 12), flat(plateTex()));
+    namePlate.position.set(0, hs + 29, FACE_Z + 0.2);
+    const slotHole = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 31), new THREE.MeshBasicMaterial());   // コインは縦に入るので、スリットも縦長
+    slotHole.position.set(0, hs, FACE_Z + 1.1);
+    slot.add(namePlate, slotHole);
+    const lampMat = new THREE.MeshBasicMaterial();
+    const acrylic = new THREE.MeshStandardMaterial({ color: lin(0xfff0d8), roughness: 0.08, transparent: true, opacity: 0.22, depthWrite: false });
     for (const sx of [-1, 1]) {
-      const hg = new THREE.Mesh(new THREE.BoxGeometry(7, 10, 9), steel);
-      hg.position.set(sx * 26, hs + 41, FACE_Z - 10);
-      slot.add(hg);
+      const l = new THREE.Mesh(new THREE.SphereGeometry(3.3, 12, 8), lampMat);
+      l.position.set(sx * 20, hs - 2, FACE_Z + 0.8);
+      const rl = new THREE.Mesh(box(0.8, 2 * R + 2, cl), acrylic);             // シュートの側面
+      rl.position.set(sx * 4.1, cmh, cmz); rl.rotation.x = alpha;
+      slot.add(l, rl);
+      metal.add(slab(10, 26, 16, 2), COL.dark, sx * (W / 2 + 26), hs + 47, FACE_Z - 12);
     }
-    const track = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, W + 16, 12), steel);
-    track.rotation.z = Math.PI / 2;
-    track.position.set(0, hs + 44, FACE_Z - 10);
-    scene.add(track);
-    scene.add(slot);
+    metal.add(box(W + 60, 3, 9), COL.dark, 0, hs + 45.5, FACE_Z - 9);          // レール
     const guideGeo = new THREE.BufferGeometry();
     const guidePos = new Float32Array(6);
     guideGeo.setAttribute('position', new THREE.BufferAttribute(guidePos, 3));
-    const guide = new THREE.Line(guideGeo, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 3, gapSize: 3, transparent: true, opacity: 0.6 }));
-    scene.add(guide);
+    const guide = new THREE.Line(guideGeo, new THREE.LineDashedMaterial({ color: lin(0xfff0cc), dashSize: 3, gapSize: 3, transparent: true, opacity: 0.55 }));
+    guide.frustumCulled = false; scene.add(guide);
+    metal.mesh(metalMat, scene); plastic.mesh(plasticMat, scene);
+    upperM.mesh(metalMat, scene).castShadow = false; upperP.mesh(plasticMat, scene).castShadow = false;
 
-    /* ───── コイン（種類ごとに1つのメッシュで、まとめて描く） ───── */
-    const CAP = 720;
+    /* ───── メダル（種類ごとに1つのメッシュで、まとめて描く） ───── */
+    const CAP = 720, TH = 5;
     const K = {};
+    const medal = medalGeo(R, TH, small ? 22 : 28);
+    // 1枚ずつ、くすみ方が少しちがう
+    const TONES = [0xffffff, 0xf4efe8, 0xe6dccd, 0xfffaf0, 0xe0d4c2, 0xf0e8dc, 0xffffff, 0xd6c8b2].map(lin);
     for (const v of [1, 3, 10]) {
-      const p = PAL[v];
-      const faceMat = new THREE.MeshStandardMaterial({ map: coinFaceTexture(v), metalness: 0.5, roughness: 0.4, envMapIntensity: 0.9 });
-      const sideMat = new THREE.MeshStandardMaterial({ color: p.edge, metalness: 0.6, roughness: 0.45, envMapIntensity: 0.8 });
-      const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(R, R, p.th, 30, 1), [sideMat, faceMat, faceMat], CAP);
-      mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0;
+      const [map, bumpMap] = medalTex(v);
+      const mat = new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.5, metalness: v === 10 ? 0.45 : 0.8, roughness: 0.32, envMapIntensity: 1 });
+      const mesh = new THREE.InstancedMesh(medal, mat, CAP);
+      mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.setColorAt(0, TONES[0]); mesh.count = 0;
       scene.add(mesh);
-      K[v] = { mesh, th: p.th, n: 0 };
+      K[v] = { mesh, th: TH, n: 0 };
+      if (v === 10) continue;
+      const rnd = seeded(90 + v), n = v === 1 ? 26 : 5, im = new THREE.InstancedMesh(medal, mat, n);      // カップの中のメダル
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * TAU, r = Math.sqrt(rnd()) * 9;
+        dummy.position.set(CUP.x + Math.cos(a) * r, 50 + (i / n) * 9 + (9 - r) * 0.5, CUP.z + Math.sin(a) * r);
+        dummy.rotation.set((rnd() - 0.5) * 1.3, rnd() * 6, (rnd() - 0.5) * 1.3); dummy.scale.setScalar(0.94); dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, TONES[i % 8]);
+      }
+      im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add(im);
     }
-    const dummy = new THREE.Object3D();
 
     // 傾けて置く（重なって乗り上げたコイン用）。tilt は水平の向き (dx, dz) へ θ だけ持ち上げる
     const qYaw = new THREE.Quaternion(), qTilt = new THREE.Quaternion(), upY = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3();
-    function putTilt(v, x, y, z, ry, dx, dz, theta) {
+    function putTilt(v, x, y, z, ry, dx, dz, theta, tone = 0) {
       const k = K[v === 10 ? 10 : v === 3 ? 3 : 1];
       if (k.n >= CAP) return;
       qYaw.setFromAxisAngle(upY, ry);
@@ -446,16 +704,18 @@ const Pusher3D = (() => {
       dummy.quaternion.copy(qTilt).multiply(qYaw);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
+      k.mesh.setColorAt(k.n, TONES[tone]);
       k.mesh.setMatrixAt(k.n++, dummy.matrix);
     }
 
-    function put(v, x, y, z, ry, scale = 1, tx = 0, tz = 0) {
+    function put(v, x, y, z, ry, scale = 1, tx = 0, tz = 0, tone = 0) {
       const k = K[v === 10 ? 10 : v === 3 ? 3 : 1];
       if (k.n >= CAP) return;
       dummy.position.set(x, y + k.th / 2, z);
       dummy.rotation.set(tx, ry, tz);
       dummy.scale.set(scale, 1, scale);
       dummy.updateMatrix();
+      k.mesh.setColorAt(k.n, TONES[tone]);
       k.mesh.setMatrixAt(k.n++, dummy.matrix);
     }
 
@@ -476,10 +736,13 @@ const Pusher3D = (() => {
     }
 
     let parallax = 0, parallaxTarget = 0;
-    const white = new THREE.Color(0xffffff);
-    const cyan = new THREE.Color(0.5, 2.4, 2.6);
-    const green = new THREE.Color(0.8, 2.6, 1.4);
-    const feverPink = new THREE.Color(2.6, 0.6, 1.6);
+    const LIT = {
+      idle: lin(0xffd27a).multiplyScalar(1.6), stroke: lin(0x6dffa0).multiplyScalar(1.8), fever: lin(0xffe0a0).multiplyScalar(2.2),
+      hole: lin(0xffedb8).multiplyScalar(1.6), holeOff: lin(0x050302), lamp: lin(0xffb636).multiplyScalar(2.4), lampOff: lin(0x7a4a12),
+      beacon: lin(0xffc09a).multiplyScalar(3), beaconOff: lin(0x7a3020),
+      rim: lin(0xffdca0), rimFever: lin(0xff5a34), rimLucky: lin(0x7dffbe),
+    };
+    let party = 0;                    // フィーバーの照明の効き具合（0〜1）
     let jpLucky = null;
 
     function render(s) {
@@ -511,51 +774,54 @@ const Pusher3D = (() => {
       camera.lookAt(cur.look[0] + parallax * 10 * cur.sway + rx * 2.4, cur.look[1] + ry * 2.2, cur.look[2]);      // 視線そのものを揺らす（位置だけだと、ほとんど動いて見えない）
       camera.updateMatrixWorld();
 
-      // デッキ
-      const f = s.front;
-      deck.scale.z = f;
-      deck.position.set(0, ZD / 2, f / 2);
-      deckNeon.position.set(0, 3, f + 1.4);
-      deckPink.position.set(0, ZD * 0.62, f + 1.2);
-      const neon = s.feverT > 0 ? feverPink.clone().multiplyScalar(0.8 + 0.2 * Math.sin(t * 10)) : s.power.stroke > 0 ? green : cyan;
-      deckNeonMat.color.copy(neon);
-      const speed = s.feverT > 0 ? 12 : 3;
-      bulbs.forEach((b, i) => {
-        const on = (i + Math.floor(t * speed)) % 3 === 0;
-        b.material.color.set(on ? (s.feverT > 0 ? 0xff8a5a : 0xfff1a0) : 0x5a4e40);
-        if (on) b.material.color.multiplyScalar(2);
-      });
+      // 動く板
+      const fever = s.feverT > 0, lucky = s.power.lucky > 0, stroke = s.power.stroke > 0;
+      deck.position.z = s.front;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 10);                   // 1秒に約1.6回（まぶしくない速さ）
+      faceMat.emissiveIntensity = fever ? 1.3 + 0.5 * pulse : 0.3;
+      const lens = fever ? LIT.fever : stroke ? LIT.stroke : LIT.idle, ls = Math.floor(t * (fever ? 7 : stroke ? 5 : 1.5));
+      for (let i = 0; i < 10; i++) lenses.setColorAt(i, ((i % 5) + 5 - (ls % 5)) % 5 < (fever ? 3 : 1) ? lens : BULB.off);
+      lenses.instanceColor.needsUpdate = true;
+
+      // 看板と電球：ふだんは、ゆっくり流れるだけ。フィーバーで、速く明るく
+      const step = Math.floor(t * (fever ? 8 : 2.5));
+      for (let i = 0; i < spots.length; i++) {
+        const q = (i + step) % 3;
+        bulbs.setColorAt(i, q === 2 || (q === 1 && !fever) ? BULB.off : fever ? BULB.fever : BULB.on);
+      }
+      bulbs.instanceColor.needsUpdate = true;
+      sign.emissiveIntensity = fever ? 1.5 + 0.3 * pulse : 0.5;
+      glass.emissiveIntensity = fever ? 1.3 : 0.42;
+      domeMat.emissiveIntensity = fever ? 1.5 : 0.05;
+      mirrorMat.color.copy(fever ? LIT.beacon : LIT.beaconOff);
+      if (fever) mirrors.forEach((m, i) => { m.rotation.y = t * 7 + i * 1.7; });
 
       // 投入口
       slot.position.x = s.dropX - W / 2;
-      const lit = s.slotGlow > 0;
-      frame.material.color.set(lit ? 0xffffff : 0xffe2a8);
-      slotHole.material.color.set(lit ? 0xfff7c2 : 0x02040f);
-      lamps.forEach((l, i) => {
-        const on = lit || (i + Math.floor(t * 5)) % 3 === 0;
-        l.material.color.set(on ? (lit ? 0xffffff : 0xffd65a) : 0x5a4e40);
-        if (on) l.material.color.multiplyScalar(2);
-      });
+      const on = s.slotGlow > 0;
+      slotHole.material.color.copy(on ? LIT.hole : LIT.holeOff);
+      lampMat.color.copy(on ? LIT.lamp : LIT.lampOff);
       guidePos.set([slot.position.x, PB.h - R, PB.z, slot.position.x, ZD + 3, R + 8]);
       guideGeo.attributes.position.needsUpdate = true;
       guide.computeLineDistances();
 
       // ジャックポットポケット
-      const lucky = s.power.lucky > 0;
-      const glow = 0.55 + 0.25 * Math.sin(t * 4) + (s.feverT > 0 || lucky ? 0.25 : 0);
-      jp.scale.x = s.jpX1 - s.jpX0;
+      const jw = s.jpX1 - s.jpX0;
       jp.position.x = (s.jpX0 + s.jpX1) / 2 - W / 2;
-      jpMat.color.set(lucky ? 0x3dffaa : 0xffd65a);
-      jpMat.opacity = Math.min(1, glow);
-      jpLabel.position.x = jp.position.x;
-      if (jpLucky !== lucky) { jpLucky = lucky; jpLabel.material.map = lucky ? jpTexLucky : jpTexNormal; jpLabel.material.needsUpdate = true; jpLabel.scale.x = lucky ? 1.5 : 1; }
+      jpPlate.scale.x = jpLip.scale.x = jw;
+      for (const m of jpSides) m.position.x = m.userData.s * (jw / 2 + 1.5);
+      if (jpLucky !== lucky) { jpLucky = lucky; jpMat.map = jpMat.emissiveMap = jpTex[lucky ? 1 : 0]; }
+      jpMat.emissiveIntensity = lucky || fever ? 0.85 + 0.3 * Math.sin(t * 6) : 0.22;
+      lipMat.emissiveIntensity = lucky ? 0.35 + 0.2 * Math.sin(t * 6) : 0;
 
-      // 照明
-      const fever = s.feverT > 0;
-      hemi.color.set(fever ? 0xffb890 : 0xffe6c0);
-      rimFront.color.set(fever ? 0xff7a4a : lucky ? 0x5dffb0 : 0xffe2a8);
-      rimFront.intensity = 1.1 + (fever ? 0.5 * Math.sin(t * 10) : 0) + s.flash * 3;
-      ambient.intensity = 0.28 + s.flash * 1.4;
+      // 照明：フィーバーでは、上の明かりを落として、回転灯の赤い光を盤面に回す
+      party += ((fever ? 1 : 0) - party) * 0.07;
+      sun.intensity = 1.7 - 1.0 * party;
+      rimFront.position.set(Math.sin(t * 5) * 150 * party, 60 + 60 * party, H + 50 - (150 - Math.cos(t * 5) * 120) * party);
+      rimFront.color.copy(fever ? LIT.rimFever : lucky ? LIT.rimLucky : LIT.rim);
+      rimFront.intensity = 0.7 + 7 * party + s.flash * 2;
+      rimBack.color.copy(fever ? LIT.rimFever : LIT.rim);
+      ambient.intensity = 0.25 + s.flash * 1.1;
 
       // コイン
       for (const v of [1, 3, 10]) K[v].n = 0;
@@ -571,11 +837,11 @@ const Pusher3D = (() => {
       }
       for (const c of s.coins) {
         const k = c.v === 10 ? 10 : c.v === 3 ? 3 : 1;
-        const px = c.x - W / 2;
+        const px = c.x - W / 2, tone = Math.floor(c.ry * 97) % 8;
         const yaw = c.sp !== undefined ? c.sp : c.ry;
         if (c.fall) {
           const p = Math.min(1, c.fall / 0.45);
-          put(k, px, -p * 34 + 0.2, c.y, yaw, 1 - p * 0.4, c.tx, c.tz);
+          put(k, px, -p * 34 + 0.2, c.y, yaw, 1 - p * 0.4, c.tx, c.tz, tone);
           continue;
         }
         const base = c.deck ? ZD + 0.3 : (c.z || 0) + 0.3;
@@ -597,11 +863,11 @@ const Pusher3D = (() => {
           }
           if (sup && supD < 2 * R) {
             const theta = Math.min(0.26, (supD / (2 * R)) * 0.34);
-            putTilt(k, px, base + hz, c.y, yaw, sup.x - px || 0.001, sup.z - c.y, theta);
+            putTilt(k, px, base + hz, c.y, yaw, sup.x - px || 0.001, sup.z - c.y, theta, tone);
             continue;
           }
         }
-        put(k, px, base + hz + (c.ry % 1) * 0.5, c.y, yaw, 1, c.tx, c.tz);
+        put(k, px, base + hz + (c.ry % 1) * 0.5, c.y, yaw, 1, c.tx, c.tz, tone);
       }
       // 投入されたコイン：スリットから縁を下にして出て、シュートを転がり、端から倒れながら台へ落ちる
       const T = s.inTime || 0.5, ta = T * 0.6, HALF = Math.PI / 2;
@@ -625,6 +891,7 @@ const Pusher3D = (() => {
       for (const v of [1, 3, 10]) {
         K[v].mesh.count = K[v].n;
         K[v].mesh.instanceMatrix.needsUpdate = true;
+        K[v].mesh.instanceColor.needsUpdate = true;
       }
 
       renderer.render(scene, camera);
