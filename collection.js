@@ -114,20 +114,28 @@ const Collection = (() => {
     s.tickets -= useTickets;
 
     const results = [];
-    let hasR = false;
+    let hasR = false, back = 0;
     for (let i = 0; i < n; i++) {
       const last = n >= 10 && i === n - 1 && !hasR;
       const c = rollChar(last ? 'R' : 'N');
       if (c.r !== 'N') hasR = true;
       const isNew = !s.owned[c.id];
       s.owned[c.id] = Math.min(MAX_N, (s.owned[c.id] || 0) + 1);
-      if (!isNew) Wallet.add(RARITY[c.r].dupe, 'gift');
+      if (!isNew) back += RARITY[c.r].dupe;
       results.push({ c, isNew });
     }
     s.pulls += n;
-    checkSets();
     save();
-    showResults(results);
+    if (Gacha3D.ok) {                                    // 機械を回して、開け終わってから、図鑑に載せる
+      $('#zkReveal').replaceChildren();
+      setMsg(n > 1 ? '画面を押すと早送り' : '');
+      Gacha3D.play(results.map((x) => ({ id: x.c.id, r: x.c.r })), (i) => {
+        const { c, isNew } = results[i];
+        Sfx.gachaReveal([c.r]);
+        if (n === 1) setMsg(`${c.name}　${c.r}${isNew ? '　初' : ''}`, isNew ? 'win' : '');
+      }, () => { checkSets(); save(); showResults(results, true); render(); });
+    } else { checkSets(); save(); showResults(results); }
+    if (back) Wallet.add(back, 'gift');
     render();
     try { Progress.event('gachaPull', n); Progress.addXp(n); } catch { /* 進行状況が使えなくても遊べる */ }
   }
@@ -147,14 +155,44 @@ const Collection = (() => {
     m.className = 'msg ' + cls;
   }
 
+  /* ───── フィギュアの写真。1枚ずつ、少しずつ撮る ───── */
+  const photos = {};
+  let shooting = false;
+  function shoot() {
+    if (shooting || !Stage.usable) return;
+    const next = CHARS.map((c) => (s.owned[c.id] ? c.id : c.id + '?')).find((k) => !photos[k]);
+    if (!next) return;
+    shooting = true;
+    setTimeout(() => {
+      const locked = next.endsWith('?'), c = byId[locked ? next.slice(0, -1) : next], cv = document.createElement('canvas');
+      photos[next] = Figures.portrait(c.id, c.r, cv, locked) ? cv : 'none';
+      shooting = false;
+      $$(`[data-photo="${next}"]`).forEach((t) => t.replaceWith(photo(c, locked)));
+      if ($('#game-zukan').classList.contains('active')) shoot();
+    }, 30);
+  }
+  function photo(c, locked) {
+    const key = c.id + (locked ? '?' : ''), src = photos[key];
+    if (src && src !== 'none') {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 200;
+      cv.className = 'zk-photo';
+      cv.getContext('2d').drawImage(src, 0, 0);
+      return cv;
+    }
+    const e = h('span', 'zk-e', locked ? '？' : c.m);
+    if (src !== 'none') e.dataset.photo = key;
+    return e;
+  }
+
   function tile(c, opts = {}) {
     const t = h('div', `zk-tile r-${c.r.toLowerCase()}`);
     if (opts.locked) t.classList.add('lock');
-    t.append(h('span', 'zk-e', opts.locked ? '？' : c.m), h('b', 'zk-n', opts.locked ? '？？？' : c.name), h('small', 'zk-r', c.r + (c.season ? '・限定' : '')));
+    t.append(photo(c, opts.locked), h('b', 'zk-n', opts.locked ? '？？？' : c.name), h('small', 'zk-r', c.r + (c.season ? '・限定' : '')));
     return t;
   }
 
-  function showResults(list) {
+  function showResults(list, quiet = false) {
     const box = $('#zkReveal');
     box.replaceChildren(...list.map(({ c, isNew }, i) => {
       const t = tile(c);
@@ -165,7 +203,7 @@ const Collection = (() => {
       return t;
     }));
     const top = list.reduce((a, x) => (ORDER.indexOf(x.c.r) > ORDER.indexOf(a) ? x.c.r : a), 'N');
-    Sfx.gachaReveal(list.map((x) => x.c.r));
+    if (!quiet) Sfx.gachaReveal(list.map((x) => x.c.r));
     if (top === 'UR' || top === 'SR') Haptics.buzz([40, 30, 40, 30, 90]);
     else if (top === 'R') Haptics.buzz(30);
     const fresh = list.filter((x) => x.isNew).length;
@@ -184,9 +222,21 @@ const Collection = (() => {
     $('#zkPull1').disabled = !(s.tickets >= 1 || Wallet.get() >= p1.coins);
     $('#zkPull10').disabled = Wallet.get() < p10.coins;
 
+    if (Gacha3D.busy) { $('#zkPull1').disabled = $('#zkPull10').disabled = true; return; }
+    if ($('#game-zukan').classList.contains('active')) setTimeout(shoot, 0);      // 3Dの準備は、図鑑を開くまで始めない
+
     grid.replaceChildren(...CHARS.map((c) => {
       const own = s.owned[c.id] || 0;
       const t = tile(c, { locked: !own });
+      if (own) {                                         // 持っている人形は、押すと、台の前に置いて眺められる
+        t.classList.add('own');
+        t.addEventListener('click', () => {
+          if (!Gacha3D.ok || Gacha3D.busy) return;
+          Gacha3D.view(c.id, c.r);
+          setMsg(`${c.name}　${c.note}`);
+          $('#zkBox').scrollIntoView({ block: 'center', behavior: 'smooth' });
+        });
+      }
       if (own > 1) t.append(h('i', 'zk-cnt', `×${own}`));
       if (!own && c.season) t.append(h('i', 'zk-lim', c.season === sid ? 'イベント中！' : '期間限定'));
       return t;
@@ -223,7 +273,8 @@ const Collection = (() => {
   $('#zkPull10').addEventListener('click', () => pull(10));
   Wallet.onChange(() => { if ($('#game-zukan').classList.contains('active')) render(); });
 
-  registerGame('zukan', { show() { dailyFree(); render(); }, hide() {} });
+  Gacha3D.init(CHARS.length, () => { if (!$('#zkPull1').disabled) pull(1); });
+  registerGame('zukan', { show() { Gacha3D.show(); dailyFree(); render(); }, hide() { Gacha3D.hide(); } });
   window.addEventListener('pagehide', save);
   render();
 

@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・氷山クルーン・ボール抽選・ペンギンダービー・コイントス・コインキャッチが遊べるコインゲームサイト。図鑑・ミッション・期間限定イベントも。">
-<script src="guard.js?v=20261220e"></script>
-<link rel="stylesheet" href="style.css?v=20261222p">
+<script src="guard.js?v=20261222p"></script>
+<link rel="stylesheet" href="style.css?v=20261223b">
 </head>
 <body>
 
@@ -57,14 +57,14 @@
   <section class="game" id="game-toss">
     <p class="lead">表か裏かを当てる。当たれば賭けたコインが2倍。連勝するとボーナス。</p>
 
-    <div class="stage">
+    <div class="canvas-box toss-box" id="tossBox"><div class="stage">
       <div class="coin-wrap" id="coinWrap">
         <div class="coin3d" id="coin3d">
           <div class="face front"><span>表</span></div>
           <div class="face back"><span>裏</span></div>
         </div>
       </div>
-    </div>
+    </div></div>
 
     <div class="streak">連勝 <b id="streak">0</b><span id="streakBonus" class="bonus"></span></div>
 
@@ -87,17 +87,17 @@
 
   <!-- ───── コインキャッチ ───── -->
   <section class="game" id="game-catch">
-    <p class="lead">30秒間、落ちてくるコインをカゴで受ける。爆弾は減点。得点がそのままコインになります。</p>
+    <p class="lead">30秒間、落ちてくるメダルをカップで受ける。残り5秒は大放出。得点がそのままコインになります。</p>
     <div class="hud">
       <div>スコア <b id="catchScore">0</b></div>
       <div>のこり <b id="catchTime">30</b>秒</div>
       <div>ベスト <b id="catchBest">0</b></div>
     </div>
-    <div class="canvas-box">
-      <canvas id="catchCv"></canvas>
+    <div class="canvas-box catch-box" id="catchBox">
+      <canvas id="catchCv" class="over"></canvas>
       <div class="overlay" id="catchOverlay">
-        <h2 id="catchTitle">コインキャッチ</h2>
-        <p id="catchResult">マウス / 指でカゴを動かそう（← → キーも使えます）<br>コイン +1　銀 +3　金 +10　爆弾 −5</p>
+        <h2 id="catchTitle">メダル補給</h2>
+        <p id="catchResult">カップを左右に動かす（指・マウス・← →）<br>金 +1　銀 +3　赤 +10　爆弾 −5<br>10枚つづけて受けると +3</p>
         <button class="primary" id="catchStart">スタート</button>
       </div>
     </div>
@@ -256,6 +256,7 @@
   <!-- ───── ボール抽選（ビンゴ） ───── -->
   <section class="game" id="game-bingo">
     <p class="lead">1〜30のボールから14個が出ます。カードの数字がそろったラインの数で配当が決まります。<b>金ボール</b>が当たりラインに入ると、配当が2倍。</p>
+    <div class="canvas-box" id="bnBox"></div>
     <div class="bn-top">
       <div class="bn-now"><span class="bn-lab">いま出た</span><b id="bnNow" class="bn-now-ball">–</b></div>
       <div class="bn-info">
@@ -312,9 +313,8 @@
       <button class="chip" data-hrview="wide" aria-pressed="false">俯瞰</button>
       <button class="chip" data-hrview="lane" aria-pressed="false">レーン</button>
     </div>
-    <div class="canvas-box hr-box">
-      <canvas id="hrGl" aria-hidden="true" hidden></canvas>
-      <canvas id="hrCv" aria-label="レースのコース"></canvas>
+    <div class="canvas-box hr-box" id="hrBox">
+      <canvas id="hrCv" class="over" aria-label="レースのコース"></canvas>
     </div>
     <div class="hr-list" id="hrList" role="group" aria-label="出走表（賭けるペンギンを選ぶ）"></div>
     <div class="row" role="group" aria-label="賭け式">
@@ -357,12 +357,13 @@
   <section class="game" id="game-zukan">
     <p class="lead">氷山の海のなかまを集めよう。ガチャは、コインか<b>ガチャ券</b>で引けます。券は、毎日1枚の無料分と、ブリザードラッシュ・スロットの7揃い・共通ジャックポットでもらえます。</p>
     <div class="zk-top"><span>ガチャ券 <b id="zkTickets">0</b></span></div>
+    <div class="canvas-box" id="zkBox"></div>
     <div class="zk-reveal" id="zkReveal" aria-live="polite"></div>
     <div class="row">
       <button class="primary" id="zkPull1">1回引く<small id="zkCost1"></small></button>
       <button class="primary" id="zkPull10">10回引く<small id="zkCost10"></small></button>
     </div>
-    <p id="zkMsg" class="msg" aria-live="polite">どんな仲間が来るかな？（10回目は、R以上が1つ以上確定）</p>
+    <p id="zkMsg" class="msg" aria-live="polite">ハンドルか、下のボタンで1回。10回まとめて引くと、R以上が1つ以上確定。</p>
     <p class="zk-prog" id="zkProg"></p>
     <div class="zk-grid" id="zkGrid" aria-label="図鑑"></div>
     <details class="howto">
@@ -379,10 +380,10 @@
   <!-- ───── ペンギンスロット ───── -->
   <section class="game" id="game-slot">
     <p class="lead">リール3本・中段1ライン。レバーを叩いて、停止ボタンでリールを止めます。</p>
-    <div class="canvas-box sl-box"><canvas id="slCv" aria-label="リール"></canvas></div>
+    <div class="canvas-box sl-box" id="slBox"><canvas id="slCv" aria-label="リール"></canvas></div>
     <div class="sl-panel">
       <div class="sl-lamp" id="slLamp">目押し</div>
-      <div class="sl-role" id="slRole">–</div>
+      <div class="sl-role" id="slRole"></div>
     </div>
     <div class="row sl-stops" role="group" aria-label="停止ボタン">
       <button class="sl-stop" data-i="0">停止　左</button>
@@ -411,7 +412,8 @@
         <li>レバーで、役が決まります（内部抽選）。そのあと、停止ボタンで、左・中・右の順に（スペースキーでも）止めます。中段に、同じ絵柄が3つそろうと、配当です。</li>
         <li>配当（ベットに対する倍率）：リプレイ ×1（ベットが戻る）／ 貝 ×2 ／ 魚 ×5 ／ ペンギン ×12 ／ 氷山 ×30 ／ BAR ×100 ／ 7 ×300。</li>
         <li>役の確率：ハズレ 69.8% ／ リプレイ 14% ／ 貝 12% ／ 魚 2.8% ／ ペンギン 0.9% ／ 氷山 0.4% ／ BAR 0.08% ／ 7 0.02%。</li>
-        <li>貝とリプレイは、どこで止めても、そろいます（最大4コマ引き込み）。<b>魚・ペンギン・氷山・BAR・7</b>は目押し：狙う絵柄が、中段の上2コマ以内にあるうちに止めます。取りこぼすと、配当なし。当たった回は、リールがゆっくり回り、目押しランプが点きます。</li>
+        <li>貝とリプレイは、どこで止めても、そろいます（最大4コマ引き込み）。<b>魚・ペンギン・氷山・BAR・7</b>は目押し：狙う絵柄が、中段の上2コマ以内にあるうちに止めます。取りこぼすと、配当なし。</li>
+        <li><b>氷山ランプ</b>が光れば、目押しの役が当たっています。色で役が分かります：白 魚 ／ 黄 ペンギン ／ 緑 氷山 ／ 赤 BAR ／ 虹 7。光るのは、レバーの直後・窓が暗くなったあと・1本目を止めたあと、のどれか。当たった回は、リールがゆっくり回ります。</li>
         <li>ハズレの回は、絵柄が、偶然そろわないよう、止まる位置が数コマずれます。</li>
         <li>オートは、目押しを、ミスせずに行います。還元率は、目押しが完璧なとき、約89%です。</li>
       </ul>
@@ -421,7 +423,7 @@
   <!-- ───── チンチロ ───── -->
   <section class="game" id="game-dice">
     <p class="lead">丼に、サイコロ3つ。親が先に振り、そのあと、子（自分）が、最大3回まで振ります。役の強い方が勝ち。</p>
-    <div class="canvas-box dc-box"><canvas id="dcCv" aria-label="丼とサイコロ"></canvas></div>
+    <div class="canvas-box dc-box" id="dcBox"><canvas id="dcCv" aria-label="丼とサイコロ"></canvas></div>
     <div class="dc-rows">
       <div><span>親</span><b id="dcDealer">–</b></div>
       <div><span>子</span><b id="dcPlayer">–</b><small>振り <b id="dcTries">–</b></small></div>
@@ -549,30 +551,39 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script src="main.js?v=20261222w"></script>
-<script src="season.js?v=20261222p"></script>
-<script src="progress.js?v=20261222p"></script>
-<script src="sharedjp.js?v=20261222p"></script>
-<script src="ranking.js?v=20261222p"></script>
-<script src="toss.js?v=20261222p"></script>
-<script src="catch.js?v=20261222p"></script>
+<script src="main.js?v=20261223b"></script>
+<script src="season.js?v=20261223b"></script>
+<script src="progress.js?v=20261223b"></script>
+<script src="sharedjp.js?v=20261223b"></script>
+<script src="ranking.js?v=20261223b"></script>
 <script src="three.min.js?v=20261222p"></script>
-<script src="pusher3d.js?v=20261223a"></script>
-<script src="pusher.js?v=20261223a"></script>
-<script src="doubleup.js?v=20261222p"></script>
-<script src="jpchallenge.js?v=20261222p"></script>
-<script src="hyozan-core.js?v=20261222p"></script>
-<script src="hyozan-phys.js?v=20261222p"></script>
-<script src="hyozan3d.js?v=20261223a"></script>
-<script src="hyozan-sfx.js?v=20261222p"></script>
-<script src="hyozan.js?v=20261222p"></script>
-<script src="bingo.js?v=20261222p"></script>
-<script src="horse3d.js?v=20261222p"></script>
-<script src="horse.js?v=20261222p"></script>
-<script src="slot.js?v=20261222p"></script>
-<script src="dice.js?v=20261222v"></script>
-<script src="collection.js?v=20261222p"></script>
-<script src="wheel.js?v=20261222p"></script>
-<script src="boot.js?v=20261222p"></script>
+<script src="pusher3d.js?v=20261223b"></script>
+<script src="stage3d.js?v=20261223b"></script>
+<script src="figures3d.js?v=20261223b"></script>
+<script src="slot3d.js?v=20261223b"></script>
+<script src="dice3d.js?v=20261223b"></script>
+<script src="toss3d.js?v=20261223b"></script>
+<script src="catch3d.js?v=20261223b"></script>
+<script src="bingo3d.js?v=20261223b"></script>
+<script src="gacha3d.js?v=20261223b"></script>
+<script src="horse3d.js?v=20261223b"></script>
+<script src="toss.js?v=20261223b"></script>
+<script src="catch.js?v=20261223b"></script>
+<script src="pusher.js?v=20261223b"></script>
+<script src="doubleup.js?v=20261223b"></script>
+<script src="jpchallenge.js?v=20261223b"></script>
+<script src="hyozan-core.js?v=20261223b"></script>
+<script src="hyozan-phys.js?v=20261223b"></script>
+<script src="hyozan3d.js?v=20261223b"></script>
+<script src="hyozan-sfx.js?v=20261223b"></script>
+<script src="hyozan.js?v=20261223b"></script>
+<script src="bingo.js?v=20261223b"></script>
+<script src="horse.js?v=20261223b"></script>
+<script src="slot.js?v=20261223b"></script>
+<script src="dice.js?v=20261223b"></script>
+<script src="collection.js?v=20261223b"></script>
+<script src="wheel.js?v=20261223b"></script>
+<script src="decor.js?v=20261223b"></script>
+<script src="boot.js?v=20261223b"></script>
 </body>
 </html>

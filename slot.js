@@ -53,7 +53,7 @@
   let raf = 0, last = 0;
   let glow = null;                                     // 当たりの強調 { until }
   let autoT = 0;
-  const stats = { ins: 0, won: 0, best: 0 };
+  const stats = { ins: 0, won: 0, best: 0, games: 0 };
   const reels = [0, 1, 2].map((i) => ({ y: Math.floor(Math.random() * N), v: 0, mode: 'idle', y0: 0, f: 0, t: 0, dur: 0 }));
 
   const fmt = (n) => Math.floor(n).toLocaleString('ja-JP');
@@ -64,68 +64,17 @@
     el.msg.className = 'msg ' + cls;
   }
 
-  /* ───── 絵柄（図形と文字で描く） ───── */
+  // 絵柄は、3Dの筐体と同じもの
   function drawSym(id, cx, cy, s) {
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.lineJoin = 'round';
-    if (id === 'seven') {
-      ctx.font = `900 ${s * 1.3}px "Arial Black", Impact, "Hiragino Sans", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = s * 0.2; ctx.strokeStyle = '#fff'; ctx.strokeText('7', 0, 2);
-      ctx.lineWidth = s * 0.08; ctx.strokeStyle = '#4a0a10'; ctx.strokeText('7', 0, 2);
-      ctx.fillStyle = '#d3202a'; ctx.fillText('7', 0, 2);
-    } else if (id === 'bar') {
-      ctx.fillStyle = '#15120f';
-      ctx.fillRect(-s * 0.56, -s * 0.28, s * 1.12, s * 0.56);
-      ctx.lineWidth = 2; ctx.strokeStyle = '#f4ecda';
-      ctx.strokeRect(-s * 0.56, -s * 0.28, s * 1.12, s * 0.56);
-      ctx.fillStyle = '#f4ecda';
-      ctx.font = `900 ${s * 0.42}px "Arial Black", Impact, sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('BAR', 0, 1);
-    } else if (id === 'berg') {
-      ctx.fillStyle = '#2b6fa8';                                           // 水面の下
-      ctx.beginPath(); ctx.moveTo(-s * 0.55, s * 0.18); ctx.lineTo(s * 0.55, s * 0.18); ctx.lineTo(s * 0.34, s * 0.5); ctx.lineTo(-s * 0.3, s * 0.5); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#d6f0fa';                                           // 水面の上
-      ctx.beginPath();
-      ctx.moveTo(-s * 0.5, s * 0.2); ctx.lineTo(-s * 0.28, -s * 0.08); ctx.lineTo(-s * 0.1, s * 0.06); ctx.lineTo(s * 0.08, -s * 0.5);
-      ctx.lineTo(s * 0.3, -s * 0.02); ctx.lineTo(s * 0.5, s * 0.2); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#8fc6e0';
-      ctx.beginPath(); ctx.moveTo(s * 0.08, -s * 0.5); ctx.lineTo(s * 0.3, -s * 0.02); ctx.lineTo(s * 0.5, s * 0.2); ctx.lineTo(s * 0.12, s * 0.2); ctx.closePath(); ctx.fill();
-    } else if (id === 'peng') {
-      drawPenguin(ctx, 0, 0, s * 1.05);
-    } else if (id === 'fish') {
-      ctx.fillStyle = '#f08a2c';
-      ctx.beginPath(); ctx.ellipse(s * 0.06, 0, s * 0.4, s * 0.23, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(-s * 0.3, 0); ctx.lineTo(-s * 0.56, -s * 0.2); ctx.lineTo(-s * 0.56, s * 0.2); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#c4601a';
-      ctx.fillRect(s * 0.0, -s * 0.2, s * 0.08, s * 0.4);
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * 0.3, -s * 0.05, s * 0.05, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(s * 0.31, -s * 0.05, s * 0.025, 0, Math.PI * 2); ctx.fill();
-    } else if (id === 'shell') {
-      const r = s * 0.52;
-      for (let k = 0; k < 7; k++) {
-        const a0 = Math.PI + (k * Math.PI) / 7, a1 = Math.PI + ((k + 1) * Math.PI) / 7;
-        ctx.fillStyle = k % 2 ? '#e07890' : '#f2a0b0';
-        ctx.beginPath(); ctx.moveTo(0, s * 0.3); ctx.arc(0, s * 0.3, r, a0, a1); ctx.closePath(); ctx.fill();
-      }
-      ctx.fillStyle = '#b44b66'; ctx.fillRect(-s * 0.14, s * 0.3, s * 0.28, s * 0.16);
-    } else if (id === 're') {
-      ctx.fillStyle = '#1d5fa8';
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.44, 0, Math.PI * 2); ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
-      ctx.fillStyle = '#fff';
-      ctx.font = `900 ${s * 0.4}px "Arial Black", Impact, sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('RE', 0, 1);
-    }
+    Slot3D.sym(ctx, id, s * 0.92);
     ctx.restore();
   }
 
-  /* ───── 描画 ───── */
+  /* ───── 描画（3Dの筐体が使えないときだけ、ここで描く） ───── */
   function draw() {
+    if (Slot3D.ok) return;
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#15120f';
     ctx.fillRect(0, 0, W, H);
@@ -198,6 +147,8 @@
     const f = pickStop(i, Math.ceil(r.y));
     r.mode = 'stop';
     r.y0 = r.y; r.f = f; r.t = 0;
+    Slot3D.press(i);
+    if (role.late && reels.filter((q) => q.mode !== 'spin').length === 1) { role = { ...role, late: false }; tell(); }
     r.dur = instant ? 0 : Math.max(0.1, (f - r.y) / (r.v * 0.75) + 0.05);
     refreshButtons();
   }
@@ -210,7 +161,7 @@
     const done = reels.filter((x) => x.mode === 'done').length;
     if (done === 2) {                                   // 2本そろって、レア絵柄：リーチ目
       const c = reels.filter((x) => x.mode === 'done').map((x) => symAt(reels.indexOf(x), x.f));
-      if (c[0] === c[1] && ['peng', 'berg', 'bar', 'seven'].includes(c[0]) && reels.some((x) => x.mode === 'spin')) { Sfx.reach(); say('リーチ目'); }
+      if (c[0] === c[1] && ['peng', 'berg', 'bar', 'seven'].includes(c[0]) && reels.some((x) => x.mode === 'spin')) { Sfx.reach(); Slot3D.near(true); say('リーチ目'); }
     }
     if (done === 3) finish();
     refreshButtons();
@@ -223,12 +174,20 @@
     return ROLES[0];
   }
 
+  // 告知：氷山ランプの色が、当たっている役を示す
+  function tell() {
+    Slot3D.lamp(role.sym);
+    el.lamp.classList.add('on');
+    Sfx.lamp();
+    say(`目押し　${role.label}を狙う`);
+  }
+
   function start() {
     if (phase !== 'idle' && phase !== 'pay') return;
     if (Wallet.get() < bet) { say('コインが足りません', 'lose'); setAuto(false); return; }
     if (!Wallet.spend(bet, 'slot')) return;
     SharedJP.bet(bet, 'slot');
-    stats.ins += bet;
+    stats.ins += bet; stats.games++;
     renderStats();
     role = drawRole();
     phase = 'spin';
@@ -236,12 +195,18 @@
     started = clock;
     const slow = !!role.sym && !role.easy;
     reels.forEach((r) => { r.mode = 'spin'; r.v = (slow ? SLOW : FAST) * rnd(0.97, 1.03); });
-    el.lamp.classList.toggle('on', slow);
-    el.role.textContent = '–';
+    el.lamp.classList.remove('on');
+    el.role.textContent = '';
+    Slot3D.lever();
     Sfx.lever();
     Sfx.reelSpin(true);
-    if (slow) setTimeout(() => Sfx.lamp(), 160);
-    say(slow ? '目押し　狙う絵柄を、中段の上2コマで止める' : '停止ボタンで、リールを止める');
+    say('停止ボタンで、リールを止める');
+    if (slow) {                                         // 告知の出方は3通り。BAR・7 は、必ず窓が暗くなる
+      const big = role.id === 'bar' || role.id === 'seven', x = Math.random();
+      if (big || x < 0.3) { Slot3D.dark(big ? 0.9 : 0.5); setTimeout(() => { if (phase === 'spin') tell(); }, big ? 900 : 500); }
+      else if (x < 0.45) role = { ...role, late: true };
+      else setTimeout(() => { if (phase === 'spin') tell(); }, 140);
+    }
     try { Progress.event('slotPlay'); Progress.addXp(1); } catch { /* 進行状況が使えなくても遊べる */ }
     refreshButtons();
   }
@@ -255,6 +220,7 @@
     phase = 'pay';
     el.lamp.classList.remove('on');
     if (aligned) {
+      Slot3D.win(c[0], pay, mult);
       el.role.textContent = `${LABEL[c[0]]}　×${mult}`;
       glow = { until: clock + 1.6 };
       stats.won += pay;
@@ -277,6 +243,7 @@
       } catch { /* 同上 */ }
       if (net > 0) Ranking.hit('slot', net, bet);
     } else {
+      Slot3D.end();
       el.role.textContent = role.sym && !role.easy ? '取りこぼし' : 'ハズレ';
       Sfx.lose();
       say(role.sym && !role.easy ? `${LABEL[role.sym]}を取りこぼし` : 'ハズレ', 'lose');
@@ -366,12 +333,13 @@
   window.addEventListener('pagehide', settleNow);
 
   if (!BETS.includes(bet)) bet = 10;
+  Slot3D.init({ reels, strips: STRIPS, games: () => stats.games }, { lever: start, stop: (i) => { if (!auto) stopReel(i); } });
   renderStats();
   refreshButtons();
   draw();
 
   registerGame('slot', {
-    show() { last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); refreshButtons(); },
-    hide() { settleNow(); setAuto(false); Sfx.reelSpin(false); cancelAnimationFrame(raf); },
+    show() { Slot3D.show(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); refreshButtons(); },
+    hide() { settleNow(); setAuto(false); Sfx.reelSpin(false); cancelAnimationFrame(raf); Slot3D.hide(); },
   });
 })();

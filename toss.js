@@ -55,9 +55,9 @@
     refresh();
     say('投げた');
     Progress.addXp(2);
-    Sfx.flip();
-
     const result = Math.random() < 0.5 ? 'front' : 'back';
+    const wait = Toss3D.ok ? Toss3D.flip(result === 'back', streak) * 1000 + 60 : 1350;
+    Sfx.flip(!Toss3D.ok);
     angle += 1080;
     const faceNow = (angle / 180) % 2 === 0 ? 'front' : 'back';
     if (faceNow !== result) angle += 180;
@@ -69,6 +69,7 @@
 
     setTimeout(() => {
       const win = result === pick;
+      Toss3D.settle(result === 'back');
       const label = result === 'front' ? '表' : '裏';
       if (win) {
         const bonus = Math.round(s * 0.1 * Math.min(streak, MAX_STREAK_BONUS));
@@ -87,11 +88,12 @@
         Sfx.lose();
         say(`${label}　ハズレ　−${s.toLocaleString('ja-JP')}`, 'lose');
       }
+      Toss3D.result(win, streak);
       history.push({ result, win });
       renderHistory();
       busy = false;
       refresh();
-    }, 1350);
+    }, wait);
   }
 
   $$('.seg[data-pick]').forEach((b) => b.addEventListener('click', () => {
@@ -111,5 +113,6 @@
   Wallet.onChange(refresh);
   refresh();
 
-  registerGame('toss', { show: refresh, hide() {} });
+  Toss3D.init();
+  registerGame('toss', { show() { Toss3D.show(); refresh(); }, hide() { Toss3D.hide(); } });
 })();

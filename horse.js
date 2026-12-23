@@ -29,12 +29,15 @@
   };
 
   // コース映像（horse3d.js）。lane＝これまでのレーン表示
-  const glCv = $('#hrGl'), box = cv.parentElement, viewBar = $('#hrViews');
+  const viewBar = $('#hrViews');
   const VIEWS = ['tv', 'mine', 'wide', 'lane'];
   let view = store.get('coinpark.hrview', 'tv');
   if (!VIEWS.includes(view)) view = 'tv';
   let lastT = 0, glInited = false;
   const video = () => view !== 'lane' && HorseCourse.ok;
+  const DISP = '"Arial Black", Impact, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif';
+  let board = null;                                   // 直前のレースの、着順掲示板
+  let photo = null;                                   // 判定写真 { cv, t, gap }
 
   let bet = 10, kind = 'win', pick = 3;               // kind: win = 単勝 / place = 複勝
   let race = null;                                     // 今のレース（賭ける前から用意する）
@@ -120,7 +123,7 @@
       const no = h('span', 'hr-no c' + (r.no - 1), String(r.no));
       b.append(no, h('b', 'hr-name', r.name), h('span', 'hr-form', `調子${formMark(r.form)}`), h('span', 'hr-pop', `${rank.get(r.no)}番人気`),
         h('span', 'hr-odds', `単${r.oddsWin.toFixed(1)}`), h('span', 'hr-odds', `複${r.oddsPlace.toFixed(1)}`));
-      b.addEventListener('click', () => { if (!run) { pick = r.no; renderList(); refresh(); draw(0); } });
+      b.addEventListener('click', () => { if (!run) { pick = r.no; board = null; renderList(); refresh(); draw(0); } });
       return b;
     }));
   }
@@ -159,10 +162,18 @@
   function drawVideo(t) {
     const p = race.runners.map((_, i) => (run ? posAt(run, i, t) : 0));
     const lead = Math.max(...p);
-    HorseCourse.render({ t, p, fin: run ? run.finish : null, running: !!run && t >= 0, over: !!run && t > run.finish[run.order[0]] + 0.2, pick: pick - 1 });
+    const over = !!run && t > run.finish[run.order[3]] + 0.5;
+    if (run || !board) HorseCourse.render({ t, p, fin: run ? run.finish : null, order: run ? run.order : null, running: !!run && t >= 0, over, pick: pick - 1 });
     ctx.clearRect(0, 0, W, H);
+    if (!run && board) { drawBoard(); return; }
+    // 1着と2着の差が小さければ、1着が線に触れた瞬間を撮る
+    if (run && !photo && t >= run.finish[run.order[0]]) {
+      const gap = run.finish[run.order[1]] - run.finish[run.order[0]], pc = document.createElement('canvas');
+      photo = { cv: gap < 0.24 && HorseCourse.photo(pc) ? pc : null, t, gap };
+      if (photo.cv) Sfx.tick();
+    }
     const outline = (text, x, y) => { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,20,40,.85)'; ctx.strokeText(text, x, y); ctx.fillText(text, x, y); };
-    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.font = `900 13px ${DISP}`;
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#f4ecda';
     ctx.textAlign = 'left';
@@ -184,6 +195,8 @@
       ctx.fillText(String(i + 1), x, y + 1);
     });
 
+    if (photo && photo.cv && t - photo.t < 2.4) drawPhoto(t - photo.t);
+
     // 応援の火花：賭けたペンギンの頭の上
     if (run && run.sparks.length) {
       const sp = HorseCourse.screenPos(run.pick - 1);
@@ -195,6 +208,47 @@
       }
       ctx.globalAlpha = 1;
     }
+  }
+
+  // 判定写真：白いふちの印画紙。1着の鼻先に、赤い線
+  function drawPhoto(s) {
+    const k = Math.min(1, s / 0.22), e = 1 - Math.pow(1 - k, 3), w = 190, h = 119, a = s > 2.1 ? (2.4 - s) / 0.3 : 1;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.translate(W - 112, 88 - (1 - e) * 130);
+    ctx.rotate(0.035);
+    ctx.fillStyle = 'rgba(8,14,22,.45)'; ctx.fillRect(-w / 2 - 4, -h / 2 - 2, w + 16, h + 36);
+    ctx.fillStyle = '#f3efe4'; ctx.fillRect(-w / 2 - 7, -h / 2 - 7, w + 14, h + 36);
+    ctx.drawImage(photo.cv, -w / 2, -h / 2, w, h);
+    ctx.fillStyle = '#c4291a'; ctx.fillRect(-0.8, -h / 2, 1.6, h);
+    ctx.fillStyle = '#231a14'; ctx.font = `900 13px ${DISP}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('写真判定', -w / 2, h / 2 + 15);
+    ctx.textAlign = 'right';
+    ctx.fillText(photo.gap < 0.15 ? 'ハナ差' : photo.gap < 0.19 ? 'アタマ差' : 'クビ差', w / 2, h / 2 + 15);
+    ctx.restore();
+  }
+
+  // 着順掲示板：電球の数字。いちばん下に、当たった式別と倍率
+  function drawBoard() {
+    const b = board, x0 = 10, y0 = 10, w = 128, rh = 25, h = rh * 5 + 58;
+    ctx.save();
+    ctx.fillStyle = '#0d1512'; ctx.fillRect(x0, y0, w, h);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#b9b3a2'; ctx.strokeRect(x0, y0, w, h);
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 11px ${DISP}`; ctx.textAlign = 'left'; ctx.fillStyle = '#e9e2cd';
+    ctx.fillText(`${b.no}R`, x0 + 9, y0 + 14);
+    ctx.fillStyle = '#c4291a'; ctx.fillRect(x0 + w - 48, y0 + 5, 40, 18); ctx.fillStyle = '#fff2dc'; ctx.textAlign = 'center'; ctx.fillText('確定', x0 + w - 28, y0 + 15);
+    b.rows.forEach((r, k) => {
+      const y = y0 + 40 + k * rh;
+      ctx.fillStyle = '#e9e2cd'; ctx.font = `900 13px ${DISP}`; ctx.textAlign = 'center'; ctx.fillText(String(k + 1), x0 + 15, y);
+      ctx.fillStyle = COLORS[r.no - 1]; ctx.beginPath(); ctx.arc(x0 + 38, y, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#15120f'; ctx.font = `900 11px ${DISP}`; ctx.fillText(String(r.no), x0 + 38, y + 1);
+      ctx.fillStyle = r.no === b.pick ? '#ffd46a' : '#e9e2cd'; ctx.font = `700 11px ${DISP}`; ctx.textAlign = 'left'; ctx.fillText(r.name, x0 + 53, y + 1, w - 60);
+    });
+    ctx.fillStyle = '#ffb03a'; ctx.font = `900 12px ${DISP}`; ctx.textAlign = 'left';
+    ctx.fillText(`単 ${b.win.toFixed(1)}`, x0 + 10, y0 + h - 13);
+    ctx.textAlign = 'right'; ctx.fillText(`複 ${b.place.toFixed(1)}`, x0 + w - 10, y0 + h - 13);
+    ctx.restore();
   }
 
   function drawLane(t) {
@@ -295,6 +349,7 @@
       if (k > 0) t += rand(0.12, 0.55);
       finish[idx] = t;
     });
+    board = null; photo = null;
     run = {
       t0: performance.now() + LEAD * 1000, order, finish, bet, kind, pick,
       amp: finish.map(() => rand(0.04, 0.1)), k: finish.map(() => 2 + Math.floor(Math.random() * 3)), ph: finish.map(() => rand(0, 6.28)),
@@ -322,7 +377,7 @@
     const t = (now - run.t0) / 1000;
     draw(t);
     commentary(t);
-    if (t >= run.finish[run.order[7]] + 0.5) { settle(); return; }
+    if (t >= run.finish[run.order[7]] + (photo && photo.cv ? 1.4 : 0.9)) { settle(); return; }
     raf = requestAnimationFrame(frame);
   }
 
@@ -363,6 +418,7 @@
     }
 
     draw(r.finish[r.order[7]] + 1);
+    board = { no: raceNo, pick: r.pick, win: winner.oddsWin, place: winner.oddsPlace, rows: r.order.slice(0, 5).map((i) => ({ no: race.runners[i].no, name: race.runners[i].name })) };
     history.push({ raceNo, winner: winner.no, name: winner.name, hit });
     if (hit) stats.hits++;
     stats.won += pay;
@@ -391,6 +447,7 @@
     race = newRace();                                  // 次のレースの出走表（画面のコースは、ゴールの様子のまま残す）
     renderList();
     refresh();
+    if (video()) drawVideo(0);
   }
 
   // タブを離れる・ページを閉じるときは、レースを、すぐ終わらせて、配当を確定させる
@@ -416,15 +473,15 @@
   function applyView() {
     if (view !== 'lane' && !HorseCourse.ok) view = 'lane';
     const vid = video();
-    box.classList.toggle('vid', vid);
-    glCv.hidden = !vid;
     if (vid) HorseCourse.setMode(view);
+    else { HorseCourse.hide(); $('#hrBox').classList.remove('gl'); }
     $$('.chip[data-hrview]').forEach((b) => { const on = b.dataset.hrview === view; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     draw(lastT);
   }
   $$('.chip[data-hrview]').forEach((b) => b.addEventListener('click', () => {
     view = b.dataset.hrview;
     store.set('coinpark.hrview', view);
+    if (view !== 'lane') HorseCourse.show();
     applyView();
   }));
   Wallet.onChange(() => { if (race) refresh(); });
@@ -438,10 +495,11 @@
 
   registerGame('horse', {
     show() {
-      if (!glInited) { glInited = true; viewBar.hidden = !HorseCourse.init(glCv, COLORS); }   // 3D は、このタブを開くまで用意しない
+      if (!glInited) { glInited = true; viewBar.hidden = !HorseCourse.init(COLORS); }          // 3D は、このタブを開くまで用意しない
+      if (view !== 'lane') HorseCourse.show();
       applyView();
       refresh();
     },
-    hide() { settleNow(); },
+    hide() { settleNow(); HorseCourse.hide(); },
   });
 })();

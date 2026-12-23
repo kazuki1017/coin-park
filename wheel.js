@@ -29,39 +29,50 @@
   let needPusher = false;
   let opener = null;
 
+  const { INK, FONT, wood, letters } = Pusher3D.kit;
+  const PAINT = [INK.red, INK.cream, INK.teal, INK.gold];
+
   function drawWheel() {
     const c = SIZE / 2;
     ctx.clearRect(0, 0, SIZE, SIZE);
+    ctx.save(); ctx.beginPath(); ctx.arc(c, c, c, 0, Math.PI * 2); ctx.clip(); wood(ctx, SIZE, SIZE, 19, '#5a351e'); ctx.restore();
     PRIZES.forEach((p, i) => {
       const a0 = (-90 + i * SEG) * Math.PI / 180;
       const a1 = (-90 + (i + 1) * SEG) * Math.PI / 180;
       ctx.beginPath();
       ctx.moveTo(c, c);
-      ctx.arc(c, c, c - 4, a0, a1);
+      ctx.arc(c, c, c - 15, a0, a1);
       ctx.closePath();
-      ctx.fillStyle = p.color;
+      ctx.globalAlpha = 0.93;                              // 板の木目が、塗料の下に、うすく見える
+      ctx.fillStyle = PAINT[i % 4];
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.35)';
-      ctx.lineWidth = 2;
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = INK.brown;
+      ctx.lineWidth = 3;
       ctx.stroke();
 
       ctx.save();
       ctx.translate(c, c);
       ctx.rotate((a0 + a1) / 2);
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#fff';
-      ctx.font = `800 ${p.label.length > 4 ? 15 : 20}px system-ui, sans-serif`;
-      ctx.fillText(p.label, c - 20, 0);
+      const dark = i % 4 === 0 || i % 4 === 2;
+      letters(ctx, p.label, c - 62, 0, p.label.length > 4 ? 17 : 24, dark ? INK.cream : INK.red, dark ? INK.brown : INK.cream, dark ? null : INK.brown);
       ctx.restore();
     });
+    for (let i = 0; i < PRIZES.length * 3; i++) {           // 針が当たる、真ちゅうの釘
+      const a = (i / (PRIZES.length * 3)) * Math.PI * 2 - Math.PI / 2, x = c + Math.cos(a) * (c - 8), y = c + Math.sin(a) * (c - 8);
+      ctx.fillStyle = 'rgba(20,10,4,.6)'; ctx.beginPath(); ctx.arc(x + 1, y + 1.5, 4.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#d2a24c'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fbe6b0'; ctx.beginPath(); ctx.arc(x - 1.2, y - 1.2, 1.4, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.beginPath();
     ctx.arc(c, c, 22, 0, Math.PI * 2);
-    ctx.fillStyle = '#f5c242';
+    ctx.fillStyle = '#b98836';
     ctx.fill();
-    ctx.strokeStyle = '#b9811c';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = INK.brown;
+    ctx.lineWidth = 3;
     ctx.stroke();
+    ctx.fillStyle = '#edcb80'; ctx.beginPath(); ctx.arc(c - 2, c - 2, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = INK.brown; ctx.fillRect(c - 9, c - 1.6, 18, 3.2);
   }
 
   function roll() {

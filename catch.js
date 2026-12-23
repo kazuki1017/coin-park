@@ -27,6 +27,10 @@
   let popups = [];
   let score = 0, left = DURATION, spawnT = 0, shake = 0;
   let basketX = W / 2;
+  let combo = 0;
+  const RUSH = 5;                                      // 残り5秒は、落ちてくる量がふえる
+  const COMBO_STEP = 10, COMBO_BONUS = 3;              // 10枚つづけて受けるごとに、+3
+  const rush = () => state === 'playing' && left <= RUSH;
   let best = Number(store.get('coinpark.catchBest', 0)) || 0;
   let raf = 0, last = 0;
   const keys = {};
@@ -51,7 +55,7 @@
 
   function start() {
     items = []; popups = [];
-    score = 0; left = DURATION; spawnT = 0.3; shake = 0;
+    score = 0; left = DURATION; spawnT = 0.3; shake = 0; combo = 0;
     basketX = W / 2;
     state = 'playing';
     overlay.hidden = true;
@@ -77,21 +81,23 @@
     if (score > 0) Sfx.win();
   }
 
-  function addPopup(x, y, text, color) { popups.push({ x, y, text, color, t: 0 }); }
+  function addPopup(x, y, text, color, life = 0.8) { popups.push({ x: Math.max(70, Math.min(W - 70, x)), y, text, color, t: 0, life }); }
 
   function update(dt) {
     shake = Math.max(0, shake - dt);
     popups.forEach((p) => { p.t += dt; });
-    popups = popups.filter((p) => p.t < 0.8);
+    popups = popups.filter((p) => p.t < p.life);
     if (state !== 'playing') return;
 
+    const before = left;
     left -= dt;
+    if (before > RUSH && left <= RUSH) { Sfx.power(); addPopup(W / 2, 200, '残り5秒　大放出', '#f0b93a', 1.6); }
     if (left <= 0) { left = 0; timeEl.textContent = '0'; end(); return; }
     timeEl.textContent = Math.ceil(left);
 
     const prog = 1 - left / DURATION;
     spawnT -= dt;
-    if (spawnT <= 0) { spawn(prog); spawnT = 0.55 - 0.28 * prog + Math.random() * 0.15; }
+    if (spawnT <= 0) { spawn(prog); spawnT = (0.55 - 0.28 * prog + Math.random() * 0.15) * (rush() ? 0.42 : 1); }
 
     const dir = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
     if (dir) basketX += dir * 420 * dt;
@@ -105,18 +111,24 @@
         if (it.k === 'bomb') {
           const loss = Math.min(5, score);
           score -= loss;
+          combo = 0;
+          Catch3D.boom(it.x);
           shake = 0.3;
           Sfx.bomb();
           Haptics.buzz([60, 30, 60]);
           addPopup(it.x, BASKET_Y - 10, '−5', '#ff5a6e');
         } else {
           score += it.k;
+          combo++;
+          Catch3D.caught(it.x, it.k);
+          if (combo % COMBO_STEP === 0) { score += COMBO_BONUS; Sfx.combo(combo / COMBO_STEP * 2); addPopup(it.x, BASKET_Y - 46, `${combo}枚連続　+${COMBO_BONUS}`, '#f4ecda', 1.2); }
           Sfx.coin();
           addPopup(it.x, BASKET_Y - 10, `+${it.k}`, '#f5c242');
         }
         scoreEl.textContent = score;
       }
     }
+    for (const it of items) if (!it.caught && it.k !== 'bomb' && it.y - it.r >= H) combo = 0;
     items = items.filter((it) => !it.caught && it.y - it.r < H);
   }
 
@@ -151,8 +163,21 @@
 
   function draw() {
     ctx.save();
-    // 画面の振動は、なし
+    if (Catch3D.ok) ctx.clearRect(0, 0, W, H);          // 3Dの舞台の上に、数字だけを重ねる
+    else drawFlat();
+    ctx.font = '900 20px "Arial Black", Impact, "Hiragino Sans", "Yu Gothic UI", sans-serif';
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#2b1a10';
+    for (const p of popups) {
+      ctx.globalAlpha = Math.min(1, (1 - p.t / p.life) * 2);
+      const y = p.y - 50 * (1 - Math.pow(1 - p.t / p.life, 3));
+      ctx.strokeText(p.text, p.x, y);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x, y);
+    }
+    ctx.restore();
+  }
 
+  function drawFlat() {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, '#1b1640');
     bg.addColorStop(1, '#0e0b1a');
@@ -168,16 +193,6 @@
     }
 
     drawBasket();
-
-    ctx.font = '800 18px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    for (const p of popups) {
-      ctx.globalAlpha = 1 - p.t / 0.8;
-      ctx.fillStyle = p.color;
-      ctx.fillText(p.text, p.x, p.y - p.t * 50);
-    }
-    ctx.globalAlpha = 1;
-    ctx.restore();
   }
 
   function frame(t) {
@@ -204,8 +219,11 @@
 
   startBtn.addEventListener('click', start);
 
+  Catch3D.init({ items: () => items, x: () => basketX, score: () => score, left: () => (state === 'idle' ? DURATION : left), rush });
+
   registerGame('catch', {
     show() {
+      Catch3D.show();
       last = performance.now();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(frame);
@@ -213,6 +231,7 @@
     hide() {
       end();
       cancelAnimationFrame(raf);
+      Catch3D.hide();
     },
   });
 })();

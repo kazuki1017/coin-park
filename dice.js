@@ -110,6 +110,7 @@
   }
 
   function draw() {
+    if (Dice3D.ok) return;
     drawBowl();
     if (anim) {
       anim.dice.forEach((d) => drawDie(d.x, d.y, SZ, d.face, d.rot));
@@ -120,6 +121,12 @@
 
   /* ───── 振る（アニメーション） ───── */
   function rollAnim(values, dur, done) {
+    if (Dice3D.ok) {                                     // 3Dの座敷：物理計算で転がす
+      const a = anim = { values, done };
+      const sec = Dice3D.roll(values, phase === 'dealer' ? 'dealer' : 'player', () => { if (anim === a) finishAnim(); });
+      a.guard = setTimeout(() => { if (anim === a) { Dice3D.cancel(); finishAnim(); } }, sec * 1000 + 900);
+      return;
+    }
     anim = {
       t: 0, dur, values, done, settled: false, faceT: 0,
       dice: values.map((v, i) => ({ x: CX + rnd(-50, 50), y: CY + rnd(-20, 20), vx: rnd(-330, 330), vy: rnd(-150, 150), rot: rnd(0, 6.28), vr: rnd(-16, 16), face: die(), fx: CX + SLOT_X[i], fy: CY + 6 + (i === 1 ? -3 : 2) })),
@@ -216,6 +223,7 @@
     renderStats();
     dealerRes = null; playerRes = null; tries = 0;
     phase = 'dealer';
+    Dice3D.stake(bet);
     say('親の番');
     try { Progress.event('dicePlay'); Progress.addXp(2); } catch { /* 進行状況が使えなくても遊べる */ }
     refresh();
@@ -230,6 +238,7 @@
       renderRows();
       if (!r.final && n < 3) { say(`親　目なし　${n}回目`); timer = setTimeout(() => dealerRoll(n + 1), 650); return; }
       phase = 'await';
+      Dice3D.look('idle');
       say(`親　${dealerRes.name}　子の番`);
       refresh();
     });
@@ -270,6 +279,7 @@
       else { Sfx.line(); }
       try { Progress.event('diceWin'); Progress.event('won', net); Progress.addXp(4 + p.mult * 2); } catch { /* 同上 */ }
       Ranking.hit('dice', net, bet);
+      Dice3D.win(m);
     } else {
       const lossMult = p.key === 'hifumi' ? Math.max(2, d.mult) : d.mult;
       const extra = Math.min((lossMult - 1) * bet, Wallet.get());
@@ -281,6 +291,7 @@
       text = `${tie ? '引き分けは親の勝ち' : `親　${d.name}`}　−${fmt(-net)}`;
       cls = 'lose';
       Sfx.lose();
+      Dice3D.lose();
     }
     say(text, cls);
     renderStats();
@@ -319,12 +330,13 @@
   window.addEventListener('pagehide', settleNow);
 
   if (!BETS.includes(bet)) bet = 10;
+  Dice3D.init();
   renderStats();
   refresh();
   draw();
 
   registerGame('dice', {
-    show() { draw(); refresh(); },
-    hide() { settleNow(); cancelAnimationFrame(raf); },
+    show() { Dice3D.show(); draw(); refresh(); },
+    hide() { settleNow(); cancelAnimationFrame(raf); Dice3D.hide(); },
   });
 })();

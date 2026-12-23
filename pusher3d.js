@@ -911,5 +911,8 @@ const Pusher3D = (() => {
     };
   }
 
-  return { create };
+  // ほかの台（stage3d.js）でも、同じ素材を使う
+  const kit = { TAU, FONT, INK, lin, seeded, paint, steel, rub, letters, wood, sweep, medalTex, medalGeo, MEDAL };
+
+  return { create, kit };
 })();

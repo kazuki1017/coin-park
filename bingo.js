@@ -74,9 +74,22 @@
       nums.forEach((n, i) => {
         const cell = h('div', 'bn-cell', n ? String(n) : '？');
         cell.dataset.i = String(i);
-        if (n === goldNo) cell.classList.add('gold');
+        if (n && n === goldNo) cell.classList.add('gold');
         card.append(cell);
       });
+      // そろったラインに引く、赤ペンの線
+      const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 300 300');
+      svg.setAttribute('class', 'bn-pen');
+      LINES.forEach((l) => {
+        const p = document.createElementNS(NS, 'path'), j = () => (Math.random() - 0.5) * 14;
+        const at = (i) => [(i % 3) * 100 + 50 + j(), Math.floor(i / 3) * 100 + 50 + j()];
+        const [x0, y0] = at(l[0]), [x1, y1] = at(l[2]), dx = (x1 - x0) * 0.16, dy = (y1 - y0) * 0.16;
+        p.setAttribute('d', `M${x0 - dx} ${y0 - dy} Q${(x0 + x1) / 2 + j()} ${(y0 + y1) / 2 + j()} ${x1 + dx} ${y1 + dy}`);
+        p.setAttribute('pathLength', '1');
+        svg.append(p);
+      });
+      card.append(svg);
       card.append(h('div', 'bn-tag', `カード${ci + 1}`));
       return card;
     }));
@@ -99,6 +112,7 @@
       const { hit, done, reach } = lineState(card, r.drawnSet);
       const cells = el.cards.children[ci].querySelectorAll('.bn-cell');
       const inLine = new Set(done.flat());
+      el.cards.children[ci].querySelectorAll('.bn-pen path').forEach((p, k) => p.classList.toggle('on', done.includes(LINES[k])));
       cells.forEach((cell, i) => {
         cell.classList.toggle('hit', hit[i]);
         cell.classList.toggle('line', inLine.has(i));
@@ -125,6 +139,7 @@
     round = { cards, order, goldNo, i: 0, drawnSet: new Set(), bet, reached: false, lastLines: 0 };
 
     buildCards(cards, goldNo);
+    Bingo3D.begin(goldNo);
     el.balls.replaceChildren();
     el.now.textContent = '–';
     el.now.className = 'bn-now-ball';
@@ -140,7 +155,7 @@
 
   function schedule(first = false) {
     clearTimeout(timer);
-    timer = setTimeout(step, first ? 700 : (fast ? STEP_FAST_MS : STEP_MS));
+    timer = setTimeout(step, first ? 700 : Bingo3D.ok ? (fast ? 40 : 190) : (fast ? STEP_FAST_MS : STEP_MS));
   }
 
   function step() {
@@ -148,6 +163,17 @@
     if (!r) return;
     const n = r.order[r.i++];
     r.drawnSet.add(n);
+    if (!Bingo3D.ok) { land(n); return; }
+    // ボールが受け台に着いてから、カードに印をつける。リーチの間は、ゆっくり送る
+    const sec = fast ? 0.2 : r.reachNow && r.i > DRAWS - 5 ? 0.95 : 0.55;
+    if (sec > 0.9) Bingo3D.near();
+    Bingo3D.draw(r.i - 1, n, sec);
+    timer = setTimeout(() => land(n), sec * 1000);
+  }
+
+  function land(n) {
+    const r = round;
+    if (!r) return;
 
     const b = h('span', 'bn-ball c' + Math.floor((n - 1) / 10), String(n));
     if (n === r.goldNo) b.classList.add('gold');
@@ -159,10 +185,11 @@
     const onCard = r.cards.some((c) => c.includes(n));
     const { reachNow, lines } = paint(r);
     if (n === r.goldNo && onCard) { Sfx.gold(); say(`金ボール ${n}`, 'win'); }
-    else if (lines > r.lastLines) { Sfx.line(); Haptics.buzz(25); say(`${lines}ライン`, 'win'); }
+    else if (lines > r.lastLines) { Sfx.line(); Bingo3D.line(); Haptics.buzz(25); say(`${lines}ライン`, 'win'); }
     else if (reachNow && !r.reached) { Sfx.reach(); say('リーチ'); }
     else if (onCard) { Sfx.mark(); }
     else { Sfx.ball(); }
+    r.reachNow = reachNow;
     if (reachNow) r.reached = true;
     r.lastLines = Math.max(r.lastLines, lines);
 
@@ -183,6 +210,7 @@
       pay += Math.floor(r.bet * (PAY[done.length] || 0) * (goldLine ? 2 : 1));
       best = Math.max(best, done.length);
     });
+    Bingo3D.end(best, gold);
     // 金ボールが、カードに無い／当たりラインに入らなかったときは、×2 にならない
 
     round = null;
@@ -214,6 +242,7 @@
     if (!round) return;
     const r = round;
     while (r.i < DRAWS) { r.drawnSet.add(r.order[r.i++]); }
+    Bingo3D.rush(r.order);
     paint(r);
     finish();
   }
@@ -241,5 +270,6 @@
   refresh();
   showBlank();
 
-  registerGame('bingo', { show: refresh, hide() { settleNow(); setAuto(false); } });
+  Bingo3D.init();
+  registerGame('bingo', { show() { Bingo3D.show(); refresh(); }, hide() { settleNow(); setAuto(false); Bingo3D.hide(); } });
 })();

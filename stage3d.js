@@ -1,0 +1,359 @@
+'use strict';
+
+/*
+ * 3Dの台の共通部分（Three.js）。スロット・チンチロ・ボール抽選・コイントス・コインキャッチ・ガチャが使う。
+ * 描画の装置（WebGLRenderer）は1つだけ作り、開いているゲームの枠へ、canvas ごと差し込む。
+ * ブラウザが同時に持てる WebGL の数には限りがあるため、台ごとには作らない。
+ * WebGL が使えないときは Stage.ok が false になり、各ゲームは、これまでの2D表示のまま動く。
+ */
+const Stage = (() => {
+  const K = Pusher3D.kit;
+  const { TAU, INK, lin, seeded, paint, medalTex } = K;
+  const medalGeo = (r, th, n = 20) => K.medalGeo(14, (th * 14) / r, n).scale(r / 14, r / 14, r / 14);   // もとの形は、半径14で作ってある
+  const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+  const small = window.matchMedia ? matchMedia('(max-width: 600px)').matches : false;
+
+  let R = null, tried = false, dead = false, canvas = null;
+  let cur = null, raf = 0, last = 0;
+  const envs = {};
+
+  function renderer() {
+    if (tried) return R;
+    tried = true;
+    if (!window.THREE) return null;
+    try {
+      canvas = document.createElement('canvas');
+      canvas.className = 'stage3d';
+      canvas.setAttribute('aria-hidden', 'true');
+      R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+      R.outputEncoding = THREE.sRGBEncoding;
+      R.toneMapping = THREE.ACESFilmicToneMapping;
+      R.shadowMap.enabled = true;
+      R.shadowMap.type = THREE.PCFSoftShadowMap;
+      canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; if (cur && cur.host) cur.host.classList.remove('gl'); });
+    } catch { R = null; }
+    return R;
+  }
+
+  /* ───── 映り込み（金属やガラスに映る部屋） ───── */
+  const ROOMS = {
+    // 蛍光灯の並ぶ、ゲームコーナーの天井
+    hall: { wall: 0x4a3524, lamps: [[26, 2.2, 0, 13, -9, 11, 0xfff2da], [22, 2.2, 0, 14, 7, 7, 0xffffff], [3, 14, -18, 5, 6, 3, 0xffe2b0], [3, 14, 18, 5, -4, 3, 0xffe2b0], [24, 7, 0, 3, -19, 1.6, 0xd8512c]] },
+    // 裸電球の、和室
+    zashiki: { wall: 0x2a1a0e, lamps: [[5, 5, 0, 14, 0, 16, 0xffc476], [14, 9, -19, 4, 0, 0.9, 0xc98d4a], [14, 9, 19, 4, -5, 0.6, 0x8a5a30]] },
+    // 夕方の、雪原
+    snow: { wall: 0x31507c, lamps: [[40, 10, 0, 2, -19, 1.5, 0xffb27a], [40, 34, 0, 14.8, 0, 0.9, 0x5d86bd], [40, 34, 0, -14.8, 0, 1.0, 0xbfd6ee], [6, 3, -12, 12, 8, 14, 0xffffff], [6, 3, 12, 12, 8, 14, 0xffffff]] },
+  };
+  function env(name) {
+    if (envs[name]) return envs[name];
+    const r = ROOMS[name], es = new THREE.Scene();
+    es.add(new THREE.Mesh(new THREE.BoxGeometry(40, 30, 40), new THREE.MeshBasicMaterial({ color: lin(r.wall), side: THREE.BackSide })));
+    for (const [w, h, x, y, z, k, c] of r.lamps) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: lin(c).multiplyScalar(k), side: THREE.DoubleSide }));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m);
+    }
+    const pm = new THREE.PMREMGenerator(R);
+    envs[name] = pm.fromScene(es, 0.02).texture;
+    pm.dispose();
+    return envs[name];
+  }
+
+  /* ───── 形の部品 ───── */
+  let dummy = null;
+  const D = () => dummy || (dummy = new THREE.Object3D());
+  // 色つきの頂点で、1つの形にまとめる（描画の回数を減らす）
+  function bin() {
+    const P = [], N = [], C = [];
+    const api = {
+      add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) {
+        const g = geo.index ? geo.toNonIndexed() : geo.clone(), d = D();
+        d.position.set(x, y, z); d.rotation.set(rx, ry, rz);
+        if (Array.isArray(s)) d.scale.set(...s); else d.scale.setScalar(s);
+        d.updateMatrix(); g.applyMatrix4(d.matrix);
+        const p = g.attributes.position, n = g.attributes.normal, own = g.attributes.color, c = color.isColor ? color : lin(color);
+        for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); if (own) C.push(own.getX(i), own.getY(i), own.getZ(i)); else C.push(c.r, c.g, c.b); }
+        return api;
+      },
+      geo() {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+        return g;
+      },
+      mesh(mat, parent) {
+        const m = new THREE.Mesh(api.geo(), mat);
+        m.castShadow = m.receiveShadow = true;
+        if (parent) parent.add(m);
+        return m;
+      },
+    };
+    return api;
+  }
+  // 角の丸い板（中心が原点、厚みは z）
+  function slab(w, h, d, r = 3, bev = 1) {
+    const s = new THREE.Shape(), a = w / 2 - bev, b = h / 2 - bev, q = Math.max(0.01, Math.min(r, a, b)), Q = Math.PI / 2;
+    s.moveTo(-a + q, -b); s.lineTo(a - q, -b); s.absarc(a - q, -b + q, q, -Q, 0); s.lineTo(a, b - q); s.absarc(a - q, b - q, q, 0, Q);
+    s.lineTo(-a + q, b); s.absarc(-a + q, b - q, q, Q, Q * 2); s.lineTo(-a, -b + q); s.absarc(-a + q, -b + q, q, Q * 2, Q * 3);
+    const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.01, d - bev * 2), bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 5 });
+    g.translate(0, 0, -Math.max(0.01, d - bev * 2) / 2);
+    return g;
+  }
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const cyl = (r, l, n = 20, r2 = r) => new THREE.CylinderGeometry(r, r2, l, n);
+  const ball = (r, a = 24, b = 16) => new THREE.SphereGeometry(r, a, b);
+  const lathe = (pts, n = 40) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), n);
+  const tube = (pts, r, seg = 40, n = 10) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), seg, r, n);
+
+  /* ───── 材質 ───── */
+  const std = (o) => new THREE.MeshStandardMaterial(o);
+  const mat = {
+    metal: (o = {}) => std({ vertexColors: true, metalness: 0.9, roughness: 0.28, envMapIntensity: 1, ...o }),
+    plastic: (o = {}) => std({ vertexColors: true, metalness: 0, roughness: 0.36, envMapIntensity: 0.6, ...o }),
+    matte: (o = {}) => std({ vertexColors: true, metalness: 0, roughness: 0.85, envMapIntensity: 0.3, ...o }),
+    print: (map, o = {}) => std({ map, metalness: 0, roughness: 0.5, envMapIntensity: 0.4, ...o }),
+    // 裏から光る印刷（絵が、そのまま光る）
+    lit: (map, k, o = {}) => std({ map, emissiveMap: map, emissive: new THREE.Color(0xffffff), emissiveIntensity: k, metalness: 0, roughness: 0.25, envMapIntensity: 0.35, ...o }),
+    glass: (o = {}) => std({ color: 0xffffff, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.12, envMapIntensity: 1.6, depthWrite: false, ...o }),
+  };
+  function plane(w, h, m, parent, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+    p.position.set(x, y, z); p.rotation.set(rx, ry, rz);
+    p.receiveShadow = true;
+    if (parent) parent.add(p);
+    return p;
+  }
+
+  // 主な光（影つき）
+  function sun(scene, o) {
+    const l = new THREE.DirectionalLight(lin(o.color || 0xfff4e2), o.k || 1.6);
+    l.position.set(...o.pos);
+    l.target.position.set(...(o.at || [0, 0, 0]));
+    l.castShadow = true;
+    const m = small ? 1024 : 2048, r = o.r;
+    l.shadow.mapSize.set(m, m);
+    Object.assign(l.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: o.near || 1, far: o.far || 1000 });
+    l.shadow.bias = -0.0005; l.shadow.normalBias = o.nb || 0.03 * r / 10;
+    scene.add(l, l.target);
+    return l;
+  }
+  function lamp(scene, color, k, dist, x, y, z, decay = 1.6) {
+    const l = new THREE.PointLight(lin(color), k, dist, decay);
+    l.position.set(x, y, z); scene.add(l);
+    return l;
+  }
+
+  /* ───── 電球の列。mode: idle 点灯 / chase 流れる / fever 色が変わる / off ───── */
+  const BULB = {};
+  function bulbs(parent, spots, r) {
+    if (!BULB.on) Object.assign(BULB, { on: lin(0xffdc96).multiplyScalar(2.2), off: lin(0x6b4a26), hot: [0xff5a38, 0xffd25a, 0x8fe0ff, 0xfff4d8].map((c) => lin(c).multiplyScalar(2.2)) });
+    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), spots.length), d = D();
+    spots.forEach(([x, y, z], i) => { d.position.set(x, y, z); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, BULB.on); });
+    parent.add(m);
+    let step = -1, md = '';
+    return {
+      mode: 'idle',
+      tick(t) {                                       // 1か所の点滅は、1秒に2回まで
+        const k = Math.floor(t * (this.mode === 'fever' ? 6 : this.mode === 'chase' ? 5 : 1.2));
+        if (k === step && md === this.mode) return;
+        step = k; md = this.mode;
+        for (let i = 0; i < spots.length; i++) {
+          let c = BULB.on;
+          if (md === 'off') c = BULB.off;
+          else if (md === 'chase') c = (i + k) % 4 < 2 ? BULB.on : BULB.off;
+          else if (md === 'fever') c = BULB.hot[(((i >> 1) + (k >> 1)) % 4 + 4) % 4];
+          else c = (i + k) % 3 ? BULB.on : BULB.off;
+          m.setColorAt(i, c);
+        }
+        m.instanceColor.needsUpdate = true;
+      },
+    };
+  }
+  // 四角の枠に沿って、等間隔に並べる
+  function frameSpots(w, h, z, gap, y0 = 0) {
+    const out = [], nx = Math.round(w / gap), ny = Math.round(h / gap);
+    for (let i = 0; i <= nx; i++) out.push([-w / 2 + (w * i) / nx, y0 + h / 2, z]);
+    for (let i = 1; i < ny; i++) out.push([w / 2, y0 + h / 2 - (h * i) / ny, z]);
+    for (let i = nx; i >= 0; i--) out.push([-w / 2 + (w * i) / nx, y0 - h / 2, z]);
+    for (let i = ny - 1; i > 0; i--) out.push([-w / 2, y0 + h / 2 - (h * i) / ny, z]);
+    return out;
+  }
+
+  /* ───── メダル ───── */
+  const medalMats = {};
+  function medalMat(v = 1) {
+    if (!medalMats[v]) { const [map, bumpMap] = medalTex(v); medalMats[v] = std({ map, bumpMap, bumpScale: 0.02, metalness: 0.92, roughness: 0.3, envMapIntensity: 1.05 }); }
+    return medalMats[v];
+  }
+
+  /* ───── 噴き出すメダル・紙吹雪。床に当たると、はねて、とまる ───── */
+  function shower(parent, geo, material, max, o) {
+    const mesh = new THREE.InstancedMesh(geo, material, max), P = [], d = D(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    mesh.castShadow = !o.flutter; mesh.frustumCulled = false;
+    for (let i = 0; i < max; i++) mesh.setMatrixAt(i, zero);
+    parent.add(mesh);
+    const paper = [INK.red, INK.gold, INK.cream, '#4d8f86', '#e59a86'].map((c) => new THREE.Color(c).convertSRGBToLinear());
+    let head = 0, busy = false;
+    return {
+      get busy() { return busy; },
+      // from: [x,y,z] / spread: 出る所の広さ / up, out: 速さ / every: 1枚ごとの間隔（秒）
+      emit(n, from, { spread = [1, 0, 1], up = 10, out = 4, every = 0.03, life = 4, dir = [0, 0, 0] } = {}) {
+        if (calm) n = Math.ceil(n * 0.3);
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * TAU, sp = Math.random() * out;
+          P[head] = { wait: i * every, life: life + Math.random(), x: from[0] + (Math.random() - 0.5) * spread[0], y: from[1] + (Math.random() - 0.5) * spread[1], z: from[2] + (Math.random() - 0.5) * spread[2],
+            vx: Math.cos(a) * sp + dir[0], vy: up * (0.7 + Math.random() * 0.5), vz: Math.sin(a) * sp + dir[2], rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6, wx: (Math.random() - 0.5) * 16, wz: (Math.random() - 0.5) * 16, t: 0, rest: 0, ph: Math.random() * 6 };
+          if (o.flutter) mesh.setColorAt(head, paper[i % paper.length]);
+          head = (head + 1) % max;
+        }
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        busy = true;
+      },
+      tick(dt) {
+        if (!busy) return;
+        busy = false;
+        for (let i = 0; i < max; i++) {
+          const p = P[i];
+          if (!p) continue;
+          busy = true;
+          if (p.wait > 0) { p.wait -= dt; mesh.setMatrixAt(i, zero); continue; }
+          p.t += dt;
+          if (p.t > p.life) { P[i] = null; mesh.setMatrixAt(i, zero); continue; }
+          if (!p.rest) {
+            if (o.flutter) {                          // 紙：ひらひら、ゆっくり落ちる
+              p.vy += (-o.g * 0.35 - p.vy) * Math.min(1, dt * 2.2);
+              p.vx *= Math.exp(-dt * 1.4); p.vz *= Math.exp(-dt * 1.4);
+              p.x += (p.vx + Math.sin(p.t * 5 + p.ph) * o.g * 0.09) * dt;
+            } else { p.vy -= o.g * dt; p.x += p.vx * dt; }
+            p.y += p.vy * dt; p.z += p.vz * dt;
+            p.rx += p.wx * dt; p.rz += p.wz * dt;
+            const fl = typeof o.floor === 'function' ? o.floor(p.x, p.z) : o.floor;
+            if (p.y < fl) {
+              p.y = fl;
+              if (!o.flutter && Math.abs(p.vy) > o.g * 0.14) { p.vy = -p.vy * 0.36; p.vx *= 0.6; p.vz *= 0.6; p.wx *= 0.5; p.wz *= 0.5; } else { p.rest = 1; p.rx = Math.round(p.rx / Math.PI) * Math.PI; p.rz = 0; }
+            }
+          }
+          const left = p.life - p.t;
+          d.position.set(p.x, p.y, p.z); d.rotation.set(p.rx, p.ry, p.rz); d.scale.setScalar(left < 0.35 ? left / 0.35 : 1);
+          d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      },
+    };
+  }
+  const medalShower = (parent, r, max, floor, g) => shower(parent, medalGeo(r, r * 0.2, 18), medalMat(1), max, { floor, g });
+  const paperShower = (parent, s, max, floor, g) => shower(parent, new THREE.PlaneGeometry(s, s * 0.7), std({ side: THREE.DoubleSide, roughness: 0.9, metalness: 0 }), max, { floor, g, flutter: true });
+
+  /* ───── 台の登録と、描画のくり返し ───── */
+  function size(st) {
+    const w = st.host.clientWidth || st.o.w, h = (w * st.o.h) / st.o.w;
+    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2));
+    R.setSize(w, h, false);
+    canvas.style.aspectRatio = `${st.o.w} / ${st.o.h}`;
+  }
+  function paintOnce(st, dt) {
+    const n = Math.max(1, Math.ceil(dt / 0.034));       // 描画が遅い端末でも、動きは実時間どおり（細かく刻んで計算）
+    for (let i = 0; i < n; i++) { st.t += dt / n; st.view.update(dt / n, st.t); }
+    R.toneMappingExposure = st.view.exposure || 0.9;
+    R.render(st.view.scene, st.view.camera);
+  }
+  function loop(now) {
+    if (!cur) return;
+    raf = requestAnimationFrame(loop);
+    const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
+    last = now;
+    if (!dead) paintOnce(cur, dt);
+  }
+
+  // o: { host: 枠, w, h: 縦横の比, build(): { scene, camera, update(dt, t), exposure } }
+  function define(o) {
+    const st = { o, host: null, view: null, t: 0, failed: false };
+    return {
+      get ok() { return !!st.view && !dead; },
+      get view() { return st.view; },
+      show() {
+        if (dead || st.failed || !renderer()) return false;
+        st.host = $(o.host);
+        if (!st.view) {
+          try { st.view = o.build(); } catch (e) { st.failed = true; console.error(e); return false; }
+        }
+        st.host.prepend(canvas);
+        st.host.classList.add('gl');
+        cur = st;
+        size(st);
+        cancelAnimationFrame(raf);
+        last = performance.now();
+        paintOnce(st, 0);
+        raf = requestAnimationFrame(loop);
+        return true;
+      },
+      hide() { if (cur === st) { cur = null; cancelAnimationFrame(raf); } },
+      // 画面の位置（0〜1）から、当たった物を調べる
+      hit(e, objs) {
+        if (!st.view || cur !== st) return null;
+        const r = canvas.getBoundingClientRect();
+        const v = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        const c = new THREE.Raycaster();
+        c.setFromCamera(v, st.view.camera);
+        return c.intersectObjects(objs, true)[0] || null;
+      },
+    };
+  }
+  window.addEventListener('resize', () => { if (cur && !dead) size(cur); });
+
+  // 1枚の絵として描いて、2D の canvas に写す（図鑑のフィギュアなど）
+  function snapshot(scene, camera, target, w, h, exposure = 1) {
+    if (dead || !renderer()) return false;
+    const old = new THREE.Vector2(); R.getSize(old);
+    const pr = R.getPixelRatio();
+    R.setPixelRatio(1); R.setSize(w, h, false);
+    R.setClearColor(0x000000, 0); R.toneMappingExposure = exposure;
+    const bg = scene.background; scene.background = null;
+    R.render(scene, camera);
+    target.width = w; target.height = h;
+    target.getContext('2d').drawImage(canvas, 0, 0, w, h);
+    scene.background = bg;
+    R.setPixelRatio(pr); R.setSize(old.x, old.y, false);
+    if (cur) paintOnce(cur, 0);                           // 開いている台の絵を、すぐ戻す
+    return true;
+  }
+
+  /* ───── 7セグの表示。消えている線も、うすく見える ───── */
+  const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g', ' ': '' };
+  function seg(x, str, px, py, w, h, on, off) {
+    const t = w * 0.17, g = t * 0.22, m = h / 2, sk = -h * 0.09;
+    const bar = (hz, ax, ay, len) => { x.beginPath(); if (hz) { x.moveTo(ax + g, ay); x.lineTo(ax + g + t / 2, ay - t / 2); x.lineTo(ax + len - g - t / 2, ay - t / 2); x.lineTo(ax + len - g, ay); x.lineTo(ax + len - g - t / 2, ay + t / 2); x.lineTo(ax + g + t / 2, ay + t / 2); } else { x.moveTo(ax, ay + g); x.lineTo(ax + t / 2, ay + g + t / 2); x.lineTo(ax + t / 2, ay + len - g - t / 2); x.lineTo(ax, ay + len - g); x.lineTo(ax - t / 2, ay + len - g - t / 2); x.lineTo(ax - t / 2, ay + g + t / 2); } x.closePath(); x.fill(); };
+    const P = { a: [1, 0, 0, w], b: [0, w, 0, m], c: [0, w, m, m], d: [1, 0, h, w], e: [0, 0, m, m], f: [0, 0, 0, m], g: [1, 0, m, w] };
+    [...String(str)].forEach((c, i) => {
+      x.save(); x.translate(px + i * w * 1.55, py); x.transform(1, 0, sk / h, 1, 0, 0);
+      for (const k of 'abcdefg') { x.fillStyle = (SEG[c] || '').includes(k) ? on : off; bar(...P[k]); }
+      x.restore();
+    });
+  }
+  // 描き直せる絵（数字の表示など）
+  function screen(w, h, draw) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+    let key = null;
+    return { tex, set(...a) { const k = a.join('|'); if (k === key) return; key = k; x.clearRect(0, 0, w, h); draw(x, w, h, ...a); tex.needsUpdate = true; } };
+  }
+
+  const ease = { out: (k) => 1 - Math.pow(1 - k, 3), inOut: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2), back: (k) => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2) };
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+  return {
+    ...K, calm, small, define, env, bin, slab, box, cyl, ball, lathe, tube, mat, plane, sun, lamp, bulbs, frameSpots,
+    medalGeo, medalMat, medalShower, paperShower, snapshot, seg, screen, ease, clamp01,
+    get usable() { return !dead && !!renderer(); },
+    // 確認用：開いている台を sec 秒ぶん進める。1コマの平均の描画時間（ミリ秒）を返す
+    advance(sec) {
+      if (!cur) return 0;
+      const n = Math.max(1, Math.round(sec * 60)), t0 = performance.now(), px = new Uint8Array(4), gl = R.getContext();
+      for (let i = 0; i < n; i++) paintOnce(cur, 1 / 60);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      last = performance.now();
+      return (last - t0) / n;
+    },
+  };
+})();

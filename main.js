@@ -350,6 +350,12 @@ const Sfx = (() => {
     fmBell(1318.5 * jit(0.01), 0.07, 1.1, 0.06, 0.35);
   }
 
+  // 福引の、当たり鐘：カランカラン
+  function handbell(sec = 1) {
+    if (!ac()) return;
+    for (let t = 0, i = 0; t < sec; t += 0.115 * jit(0.12), i++) fmBell((i % 2 ? 1760 : 1568) * jit(0.006), 0.05 * (1 - 0.45 * (t / sec)), 0.75, t, 0.25);
+  }
+
   /* ── スロット：レバー・リールの回転・停止 ── */
   function lever() {                                                     // レバーを叩く：ガチャッ
     if (!ac()) return;
@@ -392,6 +398,14 @@ const Sfx = (() => {
       at += gap;
       k++;
     }
+  }
+  // 物理計算の衝突1回分。v: 強さ（0〜1）
+  function dieHit(v) {
+    if (!ac()) return;
+    const t = ctx.currentTime;
+    burst(t, 'bandpass', rnd(1700, 3300), 0.012 + 0.05 * v, 0.016);
+    ring(t, rnd(2400, 4300), 0.008 + 0.03 * v, 0.06);
+    if (v > 0.4) ring(t, 760 * rnd(0.98, 1.03), 0.016 * v, 0.28);
   }
   function diceSettle() {                                                // 止まる直前の、細かい数回
     if (!ac()) return;
@@ -511,7 +525,7 @@ const Sfx = (() => {
       amb.bp.frequency.setTargetAtTime(900 + scrape * 1400, t, 0.1);
     },
     coin() { if (!sample(pick(['money-drop1', 'money-drop2', 'money1']), 0.3, { cents: 120 })) clink(0.5, rnd(1.1, 1.3), 0, true); },
-    flip() {                                                  // 投げる：ピン → 回転のうなり → 着地のコロコロ
+    flip(land = true) {                                       // 投げる：ピン → 回転のうなり → 着地のコロコロ（3Dの台では、着地は映像に合わせて別に鳴らす）
       if (!ac()) return;
       clink(0.55, 1.5, 0, true);
       const t = ctx.currentTime + 0.1;
@@ -525,6 +539,7 @@ const Sfx = (() => {
       lfo.connect(lg).connect(o.frequency);
       o.connect(g).connect(master);
       o.start(t); lfo.start(t); o.stop(t + 1.1); lfo.stop(t + 1.1);
+      if (!land) return;
       thud(0.45, 1.2, 1.25);
       coins(4, 1.28, 0.06, 0.4);
     },
@@ -596,7 +611,7 @@ const Sfx = (() => {
     tumble, mark, line, reach, gold,
     ball() { pip(0.035); },
     fanfare, gate, hoof, crowd,
-    lever, reelSpin, reelStop, lamp, dice, diceSettle,
+    handbell, lever, reelSpin, reelStop, lamp, dice, dieHit, diceSettle,
     get level() { return lvl; },
     setLevel(n) {
       lvl = Math.min(2, Math.max(0, Math.floor(n)));

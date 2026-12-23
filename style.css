@@ -671,3 +671,155 @@ body.season-winter::before {
 
 .prefs { max-width: 720px; margin: 10px auto 0; padding: 0 16px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: .8rem; }
 .prefs .chip { min-width: 0; padding: 4px 14px; }
+
+/* ───── 3Dの台：stage3d.js の canvas が、開いているゲームの枠に入る。入っている間は、2D表示を隠す ───── */
+.stage3d { display: block; width: 100%; height: auto; border-radius: 0; background: #120c09; touch-action: pan-y; }
+.canvas-box.gl > canvas:not(.stage3d):not(.over) { display: none; }
+.canvas-box.gl { max-width: 480px; }
+.canvas-box.gl > .stage { display: none; }
+.canvas-box.gl > .over { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: transparent; }
+.catch-box.gl { max-width: min(400px, calc((100vh - 200px) * .75)); }
+.catch-box .stage3d { touch-action: none; }
+.canvas-box:not(.gl) > .stage3d { display: none; }
+.hr-box.gl { max-width: 560px; }
+
+/* ═════ 2026-12-23：画面まわりを、メダルコーナーの床・化粧板・看板・操作台の部品にそろえる（絵は decor.js） ═════ */
+html { background: #241418; }
+body { background: #241418 var(--carpet) 50% 0 / 420px; position: relative; z-index: 0; }
+/* 雪は、台の手前ではなく、床の上（うしろ）に降らせる */
+body.season-winter::before { z-index: -1; opacity: .4; }
+
+.top, .pjp, .tabs, main, .bulbs { max-width: 760px; }
+.top { margin-top: 0; padding: 14px 18px 10px; background: #3b2417 var(--panel) 0 0 / 900px; box-shadow: 0 1px 0 rgba(255,235,200,.12) inset, 0 -4px 0 #1b0f09 inset; }
+.wallet { border: 0; border-radius: 4px; background: #120a06; box-shadow: inset 0 2px 5px #000, 0 1px 0 rgba(255,235,200,.22); }
+.wallet .count { color: #ffb03a; font-size: 1.25rem; }
+.ghost { border-radius: 4px; border: 1px solid #1b0f09; background: #57402c; color: #f3e8cf; box-shadow: 0 2px 0 #1b0f09, inset 0 1px 0 rgba(255,235,200,.25); }
+.ghost:hover { background: #6b5038; color: #fff; }
+.ghost:active { transform: translateY(2px); box-shadow: none; }
+.bulbs { margin-top: 0; padding: 4px 16px; height: 18px; background: #1b0f09; }
+.pjp { margin-top: 0; border: 0; padding: 7px 16px 9px; background: #120a06; box-shadow: inset 0 3px 8px #000; }
+.pjp b { color: #ff5a34; font-size: 1.7rem; letter-spacing: .06em; }
+.pjp-l { color: #efe0bd; }
+.season { max-width: 760px; margin: 0 auto; border: 0; background: #27477e; color: #e6eef6; padding: 5px 16px; }
+
+/* ゲーム選択：光る看板。消えている看板は、暗い */
+.tabs { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; margin: 0 auto; padding: 8px; background: #1b0f09; }
+.tab, .tab:nth-child(n+5) { grid-column: span 3; flex: none; min-width: 0; border: 0; border-radius: 3px; padding: 9px 2px; font-size: .84rem; font-weight: 800; color: #d9c9a8; background-color: #3a2a1d; }
+.tab:nth-child(n+9) { grid-column: span 4; padding: 9px 4px; }
+.tab.sign { aspect-ratio: 360 / 104; padding: 0; color: transparent; background-size: 100% 100%; filter: brightness(.5) saturate(.85); transition: filter .5s; box-shadow: 0 0 0 1px #000; }
+.tab.sign:hover { filter: brightness(.78); transition-duration: .08s; }
+.tab.active { background-color: #efe0bd; color: #2b1a10; box-shadow: none; }
+.tab.sign.active { color: transparent; filter: none; transition-duration: .08s; box-shadow: 0 0 0 2px #ffdc96, 0 0 14px rgba(255,190,90,.45); }
+@media (max-width: 480px) { .tabs { gap: 4px; padding: 6px; } .tab:nth-child(n+9) { font-size: .78rem; } }
+
+main { padding: 0; }
+.game { border: 0; border-radius: 0; background: #3b2417 var(--panel) 50% 0 / 900px; padding: 14px 16px 22px; box-shadow: inset 0 5px 0 #1b0f09; }
+.lead { color: #d8c5a0; font-size: .86rem; margin-bottom: 12px; }
+.canvas-box.gl { box-shadow: 0 0 0 3px #1b0f09, 0 0 0 5px #8d8778, 0 0 0 7px #1b0f09, 0 10px 22px rgba(0,0,0,.5); }
+.sl-box, .dc-box { border: 0; box-shadow: none; }
+.canvas-box.gl { margin-bottom: 18px; }
+
+/* 操作台のボタン：押すと沈む、樹脂の部品 */
+.primary { border: 0; border-radius: 9px; color: #fff6e4; background: linear-gradient(#e2492b, #c0321a); box-shadow: 0 5px 0 #74190b, 0 8px 12px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,214,190,.55), inset 0 -3px 5px rgba(90,14,0,.35); text-shadow: 0 1px 0 #7a1c0c; transition: transform .05s, box-shadow .05s; }
+.primary:hover:not(:disabled) { background: linear-gradient(#ee5636, #cb3a20); }
+.primary:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 0 0 #74190b, 0 1px 3px rgba(0,0,0,.5), inset 0 3px 8px rgba(80,10,0,.6); }
+.primary:disabled { opacity: 1; background: #7a5145; color: #c9ac9c; text-shadow: none; box-shadow: 0 2px 0 #3d221a; transform: translateY(3px); }
+.primary.small { box-shadow: 0 4px 0 #74190b, inset 0 2px 0 rgba(255,214,190,.5); }
+.seg, .chip { border: 0; border-radius: 5px; background: #57402c; color: #efe0bd; box-shadow: 0 3px 0 #1b0f09, inset 0 1px 0 rgba(255,235,200,.28); transition: transform .05s; }
+.seg:active:not(:disabled), .chip:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 2px 5px rgba(0,0,0,.5); }
+.seg.active, .chip.active, .seg.toggle[aria-pressed="true"] { background: #f4c04a; color: #2b1a10; box-shadow: 0 3px 0 #7c5318, inset 0 1px 0 #ffe9ae; }     /* 裏のランプが、ついている */
+.seg:disabled, .chip:disabled { opacity: .55; }
+.sl-stop { border: 0; border-radius: 50%; min-width: 0; width: 74px; height: 74px; padding: 0; font-size: .8rem; letter-spacing: 0; background: radial-gradient(circle at 38% 28%, #ff8a6a, #d3331c 46%, #9c1c0c); box-shadow: 0 0 0 5px #a8a294, 0 0 0 7px #1b0f09, 0 6px 8px 5px rgba(0,0,0,.4); }
+.sl-stops { gap: 26px; margin: 16px 0; }
+.sl-stop:active:not(:disabled) { transform: scale(.95); box-shadow: 0 0 0 5px #a8a294, 0 0 0 7px #1b0f09, inset 0 3px 9px rgba(70,8,0,.7); }
+.sl-stop:disabled { opacity: 1; background: #5b2a22; color: #a98a7c; box-shadow: 0 0 0 5px #857f72, 0 0 0 7px #1b0f09; }
+
+/* 電光表示：お知らせと、収支 */
+.msg { display: table; min-width: min(100%, 320px); max-width: 520px; margin: 14px auto 0; padding: 7px 18px; background: #120a06; color: #ffb03a; border-radius: 3px; box-shadow: inset 0 2px 6px #000, 0 1px 0 rgba(255,235,200,.2); letter-spacing: .03em; }
+.msg:empty { visibility: hidden; }
+.msg.win { color: #7fe08a; }
+.msg.lose { color: #ff7a5c; }
+.stats { color: #d8c5a0; }
+.stats b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; color: #fff1d0; }
+.howto summary { color: #efe0bd; }
+.rec, .mission, .ach, .rk-row { background: rgba(20,11,6,.55); border: 1px solid rgba(239,224,189,.18); }
+.modal-card { background: #3b2417 var(--panel) 50% 50% / 900px; border: 0; border-radius: 6px; box-shadow: 0 0 0 3px #1b0f09, 0 0 0 5px #8d8778, 0 0 0 7px #1b0f09, 0 20px 50px rgba(0,0,0,.6); }
+.modal-card h2 { color: #efe0bd; font-style: italic; }
+.toast { border: 0; border-radius: 3px; background: #efe0bd; color: #2b1a10; box-shadow: 0 0 0 2px #2b1a10, 0 6px 16px rgba(0,0,0,.45); font-weight: 800; }
+footer { border: 0; color: #cbb893; text-shadow: 0 1px 2px #000; }
+.prefs { color: #e3d3b0; text-shadow: 0 1px 2px #000; margin-top: 16px; }
+
+/* スロット */
+.sl-lamp { display: none; }
+#slBox:not(.gl) ~ .sl-panel .sl-lamp { display: block; }
+.sl-panel { min-height: 24px; }
+.sl-role { min-width: 0; text-align: center; color: #ffd46a; font-size: 1.05rem; }
+
+/* チンチロ：木の札 */
+.dc-rows > div { background: linear-gradient(#d9b98a, #c5a06c); border: 0; border-radius: 3px; color: #2b1a10; box-shadow: 0 2px 0 #1b0f09, inset 0 1px 0 rgba(255,245,220,.6); }
+.dc-rows span, .dc-rows small { color: #6b3a1c; }
+
+/* ボール抽選：紙のカードに、朱のスタンプと、ペンの線 */
+#bnBox.gl ~ .bn-top .bn-now, #bnBox.gl ~ .bn-balls { display: none; }
+#bnBox.gl ~ .bn-top .bn-info { display: flex; gap: 26px; align-items: baseline; }
+.bn-info > div { display: flex; align-items: baseline; gap: 8px; }
+.bn-cards { gap: 14px; margin: 14px 0; }
+.bn-card { position: relative; width: 148px; gap: 0; padding: 30px 9px 5px; border: 0; background: #f4ead0 linear-gradient(#c4331f 0 22px, transparent 22px); color: #2b1a10; box-shadow: 0 1px 0 #fff8e4 inset, 0 4px 10px rgba(0,0,0,.45); }
+.bn-card::before { content: "B I N G O"; position: absolute; left: 0; right: 0; top: 2px; text-align: center; font-weight: 900; font-style: italic; font-size: .8rem; color: #f6e7c2; }
+.bn-card:nth-child(2n) { transform: rotate(.7deg); } .bn-card:nth-child(2n+1) { transform: rotate(-.6deg); }
+.bn-cell, .bn-cell.hit, .bn-cell.line { position: relative; height: 42px; background: transparent; color: #2b1a10; font-size: 1.15rem; font-weight: 900; border: 1px solid #c9b88c; margin: -.5px; }
+.bn-cell.gold { box-shadow: none; background: #f0c860 linear-gradient(120deg, #e0ac38 0 30%, #ffe9a8 42%, #e0ac38 56%); }
+.bn-cell.hit::after { content: ""; position: absolute; inset: 3px 5px; border-radius: 50%; background: radial-gradient(circle at 45% 40%, rgba(208,44,26,.62), rgba(196,36,20,.86) 68%, rgba(196,36,20,.55) 74%, transparent 76%); mix-blend-mode: multiply; animation: bnStamp .2s ease-out 1; }
+.bn-cell.hit:nth-child(3n)::after { transform: rotate(24deg) scale(1.04, .96); } .bn-cell.hit:nth-child(3n+1)::after { transform: rotate(-31deg) scale(.96, 1.04); }
+@keyframes bnStamp { from { transform: scale(1.7); opacity: 0; } }
+.bn-cell.reach { animation: none; box-shadow: none; }
+.bn-cell.reach::before { content: ""; position: absolute; inset: 2px 4px; border: 2.5px solid #27477e; border-radius: 47% 53% 50% 50%; transform: rotate(-12deg); animation: bnReach2 .9s ease-in-out infinite alternate; }
+@keyframes bnReach2 { from { opacity: .35; } to { opacity: 1; } }
+.bn-pen { position: absolute; left: 9px; right: 9px; top: 30px; width: 130px; height: 126px; pointer-events: none; }
+.bn-pen path { fill: none; stroke: #1f3f7a; stroke-width: 13; stroke-linecap: round; opacity: .82; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.bn-pen path.on { stroke-dashoffset: 0; transition: stroke-dashoffset .28s ease-out; }
+.bn-tag { color: #6b4a2a; font-weight: 800; padding-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .bn-cell.reach::before, .bn-cell.hit::after { animation: none; } }
+
+/* 競馬：新聞の出馬表 */
+.hr-list { max-width: 560px; gap: 0; background: #ece2c8; color: #231a14; box-shadow: 0 4px 10px rgba(0,0,0,.4); border-top: 5px solid #231a14; }
+.hr-row { background: transparent; border: 0; border-bottom: 1px solid #b7a981; border-radius: 0; padding: 6px 10px; color: #231a14; }
+.hr-row:disabled { opacity: 1; }
+.hr-list:has(.hr-row:disabled) { filter: brightness(.72); }
+.hr-row.on { background: #f3cf74; box-shadow: none; }
+.hr-row.on .hr-name::before { content: "◎ "; color: #c4291a; }
+.hr-form, .hr-pop { color: #6b5b3e; }
+.hr-odds { color: #a3240f; }
+.hr-no { box-shadow: 0 0 0 1.5px #231a14; }
+.history i { border-radius: 4px; }
+
+/* 図鑑：飾り棚 */
+.zk-tile { background: #20140d; border: 0; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--rc), 0 3px 0 #1b0f09; padding: 6px 4px; }
+.zk-tile.lock { opacity: 1; box-shadow: inset 0 0 0 1px rgba(239,224,189,.2); }
+.zk-tile.lock .zk-n, .zk-tile.lock .zk-r { opacity: .5; }
+.zk-tile.own { cursor: pointer; }
+.zk-tile.own:hover { filter: brightness(1.15); }
+.zk-photo { width: 100%; max-width: 118px; height: auto; border-radius: 3px; touch-action: auto; background: radial-gradient(ellipse at 50% 30%, #7a6a52, #3a2a1e 75%); }
+.zk-tile.r-r .zk-photo { background: radial-gradient(ellipse at 50% 30%, #5c86ab, #1f3550 75%); }
+.zk-tile.r-sr .zk-photo { background: radial-gradient(ellipse at 50% 30%, #d9a94e, #5c3a10 75%); }
+.zk-tile.r-ur .zk-photo { background: radial-gradient(ellipse at 50% 30%, #d88aa6, #4a1f4a 75%); }
+.zk-tile.lock .zk-photo { background: #2c1e14; }
+.zk-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.zk-lim { bottom: auto; top: -6px; }
+
+/* プッシャーの上の表示 */
+.jp-pots .jp-pot { border: 0; border-radius: 3px; background: #120a06; box-shadow: inset 0 2px 6px #000, 0 0 0 2px #8d8778, 0 0 0 3px #1b0f09; padding: 5px 12px 6px; }
+.jp-pots { gap: 10px; }
+.jp-pot b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.35rem !important; }
+.jp-pot.blue b { color: #7db4ff; } .jp-pot.green b { color: #7fe08a; } .jp-pot.red b { color: #ff6a4a; }
+.jp-pot span { color: #d8c5a0 !important; letter-spacing: 0; }
+.reel { border-radius: 3px; background: linear-gradient(#8f8570, #f4ead0 28%, #f4ead0 72%, #8f8570); box-shadow: 0 0 0 2px #8d8778, 0 0 0 3px #1b0f09; }
+.jp-panel { margin-top: 6px; }
+.power { background: #2a1a10; border: 0; border-radius: 5px; box-shadow: 0 3px 0 #1b0f09, inset 0 1px 0 rgba(255,235,200,.16); }
+/* 実績：メダル */
+.ach { padding: 78px 6px 10px; border: 0; background: rgba(20,11,6,.5) var(--medal-off) 50% 10px / 62px no-repeat; }
+.ach.on { background-image: var(--medal); }
+
+.wallet .count { flex: none; }
+.wallet .ghost { white-space: nowrap; }
+@media (max-width: 480px) { .wallet { gap: 6px; padding: 6px 8px; justify-content: space-between; } .wallet .count { font-size: 1.05rem; } .wallet .ghost { padding: 5px 7px; font-size: .72rem; } }
