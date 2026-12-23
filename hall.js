@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * フロアの操作：歩く（キー・画面の矢印・床を押す）、見回す（スワイプ・マウス）、台を選ぶ、案内図。
+ * フロアの操作：歩く（キー・画面のスティック・床を押す）、見回す（スワイプ・マウス）、台を選ぶ、案内図。
  * 3Dが使えないときは、フロアを出さず、これまでの看板のボタンで選ぶ。
  */
 (() => {
@@ -15,7 +15,7 @@
   Hall3D.init({ w: shape()[0], h: shape()[1], enter: (id) => { if (window.App && App.current === 'hall') App.select(id); } });
 
   /* ───── 見回す・押す ─────
-   * 指：矢印のほかは、どこからでもスワイプで見回す（右へなぞると右を向く）。押すと、そこへ歩く。
+   * 指：スティックのほかは、どこからでもスワイプで見回す（右へなぞると右を向く）。押すと、そこへ歩く。
    * マウス：クリックでマウスを預かり、動かすだけで見回す。もう一度クリックで、中央の台や床へ歩く。Esc で返す。
    * マウスを預かれないブラウザでは、ドラッグで見回し、クリックで歩く。 */
   let drag = null, swiped = false, everLocked = false;
@@ -66,9 +66,9 @@
   box.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) drag = null; });
 
   /* ───── キー ───── */
-  const K = Hall3D.key, held = new Set();
+  const K = Hall3D.key, held = new Set(), stick = { id: null, x: 0, y: 0, k: 0 };
   const MAP = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', d: 'r', arrowleft: 'tl', arrowright: 'tr', q: 'tl' };
-  const sync = () => { const h = (k) => (held.has(k) ? 1 : 0); K.f = h('f') - h('b'); K.s = h('r') - h('l'); K.t = h('tl') - h('tr'); };
+  const sync = () => { const h = (k) => (held.has(k) ? 1 : 0); K.f = h('f') - h('b'); K.s = h('r') - h('l'); K.t = h('tl') - h('tr'); K.tilt = 0; if (stick.k) { K.f = -stick.y; K.s = stick.x; K.tilt = stick.k; } };
   const typing = (e) => e.target instanceof Element && e.target.closest('input, textarea, select, .modal');
   window.addEventListener('keydown', (e) => {
     if (!shown || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
@@ -78,22 +78,45 @@
     if ((k === 'e' || k === 'enter') && !e.repeat && !(k === 'enter' && e.target.closest && e.target.closest('button'))) { const s = Hall3D.facing(); if (s) { e.preventDefault(); Hall3D.enter(s.id); } }
   });
   window.addEventListener('keyup', (e) => { K.run = e.shiftKey; const k = MAP[e.key.toLowerCase()]; if (k) { held.delete(k); sync(); } });
-  window.addEventListener('blur', () => { held.clear(); sync(); });
-  $$('#hallPad button').forEach((b) => {                     // 画面の矢印：押しているあいだ動く
-    const k = b.dataset.k, off = () => { held.delete(k); sync(); b.classList.remove('on'); };
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); held.add(k); sync(); b.classList.add('on'); });
-    for (const n of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(n, off);
-    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('blur', () => { held.clear(); drop(); });
+  /* ───── スティック ─────
+   * 倒した向きへ、倒した分だけの速さで歩く。左右は、向きを変えずに横へ歩く（向きは、もう片方の指でなぞって変える）。
+   * 押した所が中心になるので、だいたいの場所に親指を置けばよい。 */
+  const pad = $('#hallPad'), base = pad.firstElementChild, knob = base.firstElementChild, REACH = 40, DEAD = 0.14;
+  const lean = () => {
+    base.style.transform = stick.id === null ? '' : `translate(${stick.ox}px, ${stick.oy}px)`;
+    knob.style.transform = stick.id === null ? '' : `translate(${stick.x * REACH}px, ${stick.y * REACH}px)`;
+  };
+  function drop() { stick.id = null; stick.x = stick.y = stick.k = 0; pad.classList.remove('on'); lean(); sync(); }
+  function tilt(e) {
+    if (e.pointerId !== stick.id) return;
+    let x = (e.clientX - stick.hx - stick.ox) / REACH, y = (e.clientY - stick.hy - stick.oy) / REACH;
+    const L = Math.hypot(x, y);
+    if (L > 1) { x /= L; y /= L; }
+    stick.x = x; stick.y = y; stick.k = Math.max(0, (Math.min(1, L) - DEAD) / (1 - DEAD));      // 中心の近くは、あそび
+    lean(); sync();
+  }
+  pad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (stick.id !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const r = pad.getBoundingClientRect(), cl = (v) => Math.max(-20, Math.min(20, v));
+    stick.id = e.pointerId; stick.hx = r.left + r.width / 2; stick.hy = r.top + r.height / 2;
+    stick.ox = cl(e.clientX - stick.hx); stick.oy = cl(e.clientY - stick.hy);
+    pad.classList.add('on');
+    try { pad.setPointerCapture(e.pointerId); } catch { /* 取れなくても動く */ }
+    tilt(e);
   });
+  pad.addEventListener('pointermove', tilt);
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, (e) => { if (e.pointerId === stick.id) drop(); });
   prompt.addEventListener('click', () => { if (swiped) { swiped = false; return; } if (last) Hall3D.enter(last.id); });
 
   /* ───── 案内図 ───── */
-  const S = 5.1, X = (v) => 66 + v * S, Z = (v) => 53 + v * S;
+  const S = 3.95, X = (v) => 66 + v * S, Z = (v) => 52 + (v - (Hall3D.ROOM.z0 + Hall3D.ROOM.z1) / 2) * S;
   function drawMap() {
     const c = mctx, m = Hall3D.me;
     c.clearRect(0, 0, 132, 104);
     c.fillStyle = 'rgba(18,10,6,.82)'; c.fillRect(0, 0, 132, 104);
-    c.strokeStyle = '#c79a45'; c.lineWidth = 1.5; c.strokeRect(X(-Hall3D.ROOM.x), Z(Hall3D.ROOM.z0), 24 * S, 18.5 * S);
+    c.strokeStyle = '#c79a45'; c.lineWidth = 1.5; c.strokeRect(X(-Hall3D.ROOM.x), Z(Hall3D.ROOM.z0), Hall3D.ROOM.x * 2 * S, (Hall3D.ROOM.z1 - Hall3D.ROOM.z0) * S);
     for (const s of Hall3D.SPOTS) {
       const t = Math.abs(Math.sin(s.ry)) > 0.5, w = (t ? s.d : s.w) * S, d = (t ? s.w : s.d) * S;
       c.fillStyle = last && last.id === s.id ? '#ffd46a' : '#a5442c'; c.fillRect(X(s.x) - w / 2, Z(s.z) - d / 2, w, d);
@@ -138,7 +161,7 @@
       Hall3D.shape(...shape());
       clearInterval(timer); timer = setInterval(tick, 100); tick();
     },
-    hide() { shown = false; unlock(); held.clear(); sync(); drag = null; clearInterval(timer); Hall3D.hide(); },
+    hide() { shown = false; unlock(); held.clear(); drop(); drag = null; clearInterval(timer); Hall3D.hide(); },
     from: (id) => Hall3D.from(id),
   });
 })();

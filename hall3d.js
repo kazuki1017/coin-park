@@ -7,29 +7,42 @@
  */
 const Hall3D = (() => {
   const { INK, FONT, TAU, lin, seeded, paint } = Stage;
-  const ROOM = { x: 12, z0: -9.5, z1: 9 }, EYE = 1.55, R = 0.34;
+  const ROOM = { x: 16, z0: -13, z1: 9 }, WX = ROOM.x * 2, WZ = ROOM.z1 - ROOM.z0, MZ = (ROOM.z0 + ROOM.z1) / 2, EYE = 1.55, R = 0.34;
   // ry: 正面の向き（0 で手前 +z）。w・d: 床をふさぐ大きさ
   const SPOTS = [
     { id: 'pusher', name: 'コインプッシャー', x: 0, z: 1.2, ry: 0, w: 2.8, d: 2.0, h: 2.7 },
-    { id: 'horse', name: 'ペンギンダービー', x: 0, z: -7.6, ry: 0, w: 6.0, d: 3.2, h: 3.6 },
-    { id: 'hyozan', name: '氷山クルーン', x: -7.4, z: -6.6, ry: 0, w: 2.6, d: 2.6, h: 3.4 },
-    { id: 'bingo', name: 'ボール抽選', x: 7.4, z: -6.8, ry: 0, w: 2.6, d: 2.2, h: 3.3 },
-    { id: 'slot', name: 'ペンギンスロット', x: -10.9, z: -1.2, ry: Math.PI / 2, w: 3.2, d: 1.5, h: 2.6 },
-    { id: 'dice', name: 'チンチロ', x: -10.4, z: 4.6, ry: Math.PI / 2, w: 3.0, d: 2.6, h: 2.9 },
-    { id: 'sushi', name: '流氷亭', x: 10.5, z: -1.2, ry: -Math.PI / 2, w: 3.2, d: 2.2, h: 2.9 },
-    { id: 'zukan', name: '図鑑・ガチャ', x: 11.0, z: 4.6, ry: -Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
-    { id: 'toss', name: 'コイントス', x: -4.8, z: -1.6, ry: 0, w: 1.6, d: 1.6, h: 2.7 },
-    { id: 'catch', name: 'メダルキャッチ', x: 4.8, z: -1.6, ry: 0, w: 1.8, d: 1.4, h: 2.7 },
-    { id: 'rank', name: 'ランキング', x: -5.6, z: 8.7, ry: Math.PI, w: 3.4, d: 0.5, h: 2.6 },
-    { id: 'quest', name: 'ミッション受付', x: 5.6, z: 8.0, ry: Math.PI, w: 3.4, d: 1.7, h: 2.6 },
+    { id: 'horse', name: 'ペンギンダービー', x: 0, z: -11.1, ry: 0, w: 6.0, d: 3.2, h: 3.6 },
+    { id: 'hyozan', name: '氷山クルーン', x: -8.0, z: -10.9, ry: 0, w: 2.6, d: 2.6, h: 3.4 },
+    { id: 'bingo', name: 'ボール抽選', x: 7.8, z: -11.2, ry: 0, w: 2.6, d: 2.2, h: 3.3 },
+    { id: 'slot', name: 'ペンギンスロット', x: -14.9, z: -5.4, ry: Math.PI / 2, w: 3.2, d: 1.5, h: 2.6 },
+    { id: 'dice', name: 'チンチロ', x: -14.4, z: 4.9, ry: Math.PI / 2, w: 3.0, d: 2.6, h: 2.9 },
+    { id: 'sushi', name: '流氷亭', x: 14.5, z: -5.4, ry: -Math.PI / 2, w: 3.2, d: 2.2, h: 2.9 },
+    { id: 'zukan', name: '図鑑・ガチャ', x: 15.0, z: 4.9, ry: -Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
+    { id: 'toss', name: 'コイントス', x: -9.9, z: 1.4, ry: 0, w: 1.6, d: 1.6, h: 2.7 },
+    { id: 'catch', name: 'メダルキャッチ', x: 9.9, z: 1.4, ry: 0, w: 1.8, d: 1.4, h: 2.7 },
+    { id: 'seal', name: 'アザラシたたき', x: -5.2, z: 1.5, ry: 0, w: 2.4, d: 2.0, h: 2.8 },
+    { id: 'crane', name: '氷上クレーン', x: 5.2, z: 1.4, ry: 0, w: 2.2, d: 1.8, h: 2.9 },
+    { id: 'roulette', name: 'オーロラルーレット', x: -6.2, z: -4.9, ry: 0, w: 3.4, d: 2.8, h: 2.9 },
+    { id: 'poker', name: 'ペンギンポーカー', x: 0, z: -4.9, ry: 0, w: 3.2, d: 2.4, h: 2.8 },
+    { id: 'hockey', name: 'エアホッケー', x: 6.2, z: -4.9, ry: 0, w: 2.2, d: 3.4, h: 2.8 },
+    { id: 'smart', name: 'スマートボール', x: -13.0, z: -11.4, ry: 0, w: 3.4, d: 2.0, h: 2.8 },
+    { id: 'cave', name: '氷の洞くつ', x: -14.5, z: -0.3, ry: Math.PI / 2, w: 3.2, d: 2.6, h: 3.1 },
+    { id: 'fish', name: '氷穴つり', x: 14.4, z: -0.3, ry: -Math.PI / 2, w: 3.2, d: 2.6, h: 3.0 },
+    // like: 同じゲームの、2台目の島
+    { id: 'slot2', like: 'slot', name: 'ペンギンスロット', x: -10.8, z: -5.2, ry: -Math.PI / 2, w: 3.2, d: 1.5, h: 2.6 },
+    { id: 'zukan2', like: 'zukan', name: '図鑑・ガチャ', x: 10.3, z: -5.2, ry: Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
+    { id: 'rank', name: 'ランキング', x: -6.4, z: 8.7, ry: Math.PI, w: 3.4, d: 0.5, h: 2.6 },
+    { id: 'quest', name: 'ミッション受付', x: 6.4, z: 8.0, ry: Math.PI, w: 3.4, d: 1.7, h: 2.6 },
   ];
+  const PLAY = SPOTS.filter((s) => s.id !== 'rank' && s.id !== 'quest');        // お客が遊びに行く台
   const by = Object.fromEntries(SPOTS.map((s) => [s.id, s]));
   const front = (s, m = 1.6, side = 0) => { const f = [Math.sin(s.ry), Math.cos(s.ry)], k = s.d / 2 + m; return [s.x + f[0] * k + f[1] * side, s.z + f[1] * k - f[0] * side]; };
 
   /* ───── ぶつかる所と、道さがし（0.5m のます目） ───── */
-  const boxes = SPOTS.map((s) => { const turn = Math.abs(Math.sin(s.ry)) > 0.5; return [s.x, s.z, (turn ? s.d : s.w) / 2, (turn ? s.w : s.d) / 2]; });
+  const PROPS = [[13.4, -12.2, 1.9, 0.75], [-10.4, 7.9, 1.0, 0.45], [10.4, 7.9, 1.0, 0.45], [-2.9, 8.5, 0.3, 0.3], [2.9, 8.5, 0.3, 0.3]];       // 自動販売機・ベンチ・植木（中心と、半分の大きさ）
+  const boxes = [...PROPS, ...SPOTS.map((s) => { const turn = Math.abs(Math.sin(s.ry)) > 0.5; return [s.x, s.z, (turn ? s.d : s.w) / 2, (turn ? s.w : s.d) / 2]; })];
   const free = (x, z, r = R) => Math.abs(x) < ROOM.x - r && z > ROOM.z0 + r && z < ROOM.z1 - r && !boxes.some((b) => Math.abs(x - b[0]) < b[2] + r && Math.abs(z - b[1]) < b[3] + r);
-  const G = 0.5, NX = 48, NZ = 37, cx = (i) => -ROOM.x + (i + 0.5) * G, cz = (j) => ROOM.z0 + (j + 0.5) * G;
+  const G = 0.5, NX = WX / G, NZ = WZ / G, cx = (i) => -ROOM.x + (i + 0.5) * G, cz = (j) => ROOM.z0 + (j + 0.5) * G;
   const open = Array.from({ length: NX * NZ }, (_, k) => free(cx(k % NX), cz(Math.floor(k / NX))));
   function near(x, z) {                                    // いちばん近い、立てるます目
     let best = -1, bd = 1e9;
@@ -61,8 +74,8 @@ const Hall3D = (() => {
   }
 
   /* ───── 自分の位置 ───── */
-  const me = { x: 0, z: 7.4, yaw: 0, pitch: -0.05, path: [], goal: null, step: 0, fx: 0, fz: 0 };
-  const key = { f: 0, s: 0, t: 0, run: false };
+  const me = { x: 0, z: 7.4, yaw: 0, pitch: -0.05, path: [], goal: null, step: 0, fx: 0, fz: 0, vx: 0, vz: 0 };
+  const key = { f: 0, s: 0, t: 0, tilt: 0, run: false };
   let stage = null, V = null, zoom = null, back = 0, onEnter = () => {}, def = null;
 
   /* ───── 絵 ───── */
@@ -70,29 +83,29 @@ const Hall3D = (() => {
   const panel = (s, a, b, size = 66) => paint(720, 208, (x, w, h) => { x.fillStyle = a; x.fillRect(0, 0, w, h); x.strokeStyle = INK.gold; x.lineWidth = 8; x.strokeRect(12, 12, w - 24, h - 24); Stage.letters(x, s, w / 2, h * 0.54, size * 1.5, INK.cream, INK.brown, b); });
 
   function build() {
-    const scene = new THREE.Scene(); scene.background = lin(0x120b0a); scene.environment = Stage.env('hall'); scene.fog = new THREE.Fog(lin(0x2a1712), 18, 44);
+    const scene = new THREE.Scene(); scene.background = lin(0x120b0a); scene.environment = Stage.env('hall'); scene.fog = new THREE.Fog(lin(0x2a1712), 20, 52);
     const camera = new THREE.PerspectiveCamera(64, def.w / def.h, 0.05, 60); camera.rotation.order = 'YXZ';
     const { slab, box, cyl, ball, lathe, mat } = Stage, rnd = seeded(41);
     const WD = lin(0x6a4026), DK = lin(0x2b1a10), RD = lin(0xb83018), GD = lin(0xc79a45), CR = lin(0xe9dfc6), TL = lin(0x1f5c58), ST = lin(0xc2bfb8), BL = lin(0x27476b);
     const plasM = mat.plastic(), metM = mat.metal(), glass = mat.glass({ side: THREE.DoubleSide, opacity: 0.13 }), ticks = [];
 
     scene.add(new THREE.HemisphereLight(lin(0xffeed6), lin(0x7a4a34), 1.0));
-    Stage.sun(scene, { pos: [3, 16, 5], at: [0, 0, 0], r: 14, far: 40, k: 1.0, color: 0xfff0d8, nb: 0.03 });
-    [[0xffb468, 0, 2.9, 3.4], [0x79c8ff, -7, 3.0, -4.2], [0xff8a5a, 7, 3.0, -4.4], [0xffcf90, 0, 3.1, -4.6]].forEach(([c, x, y, z]) => Stage.lamp(scene, c, 0.8, 8, x, y - 0.5, z + 0.9));
+    Stage.sun(scene, { pos: [3, 16, 5], at: [0, 0, 0], r: 19, far: 46, k: 1.0, color: 0xfff0d8, nb: 0.03 });
+    [[0xffb468, 0, 2.9, 3.4], [0x79c8ff, -8, 3.0, -8.4], [0xff8a5a, 8, 3.0, -8.6], [0xffcf90, 0, 3.1, -8.4]].forEach(([c, x, y, z]) => Stage.lamp(scene, c, 0.8, 8, x, y - 0.5, z + 0.9));
 
     /* 部屋 */
-    const floorT = paint(560, 560, Decor.carpet); floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(9, 7);
-    Stage.plane(ROOM.x * 2, 18.5, mat.print(floorT, { roughness: 0.95 }), scene, 0, 0, -0.25, -Math.PI / 2);
+    const floorT = paint(560, 560, Decor.carpet); floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(12, 8);
+    Stage.plane(WX, WZ, mat.print(floorT, { roughness: 0.95 }), scene, 0, 0, MZ, -Math.PI / 2);
     const wallT = paint(1024, 512, (x, w, h) => {
       x.fillStyle = '#5a2b22'; x.fillRect(0, 0, w, h);
       [INK.cream, INK.red, INK.gold, '#2f7f86'].forEach((c, i) => { x.fillStyle = c; x.fillRect(0, h * 0.34 + i * 19, w, 15); });
       x.save(); x.beginPath(); x.rect(0, h * 0.66, w, h); x.clip(); x.translate(0, h * 0.66); Stage.wood(x, w, h * 0.34, 23, '#4a2a17'); x.restore(); x.fillStyle = '#c79a45'; x.fillRect(0, h * 0.655, w, 6);
-    }); wallT.wrapS = THREE.RepeatWrapping; wallT.repeat.set(4, 1);
+    }); wallT.wrapS = THREE.RepeatWrapping; wallT.repeat.set(5, 1);
     const wm = mat.print(wallT, { roughness: 0.85 });
-    Stage.plane(24, 4, wm, scene, 0, 2, ROOM.z0); Stage.plane(24, 4, wm, scene, 0, 2, ROOM.z1, 0, Math.PI);
-    Stage.plane(18.5, 4, wm, scene, -ROOM.x, 2, -0.25, 0, Math.PI / 2); Stage.plane(18.5, 4, wm, scene, ROOM.x, 2, -0.25, 0, -Math.PI / 2);
-    Stage.plane(24, 18.5, new THREE.MeshBasicMaterial({ map: paint(512, 512, (x, w, h) => { x.fillStyle = '#4a352a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#33231b'; x.lineWidth = 3; for (let i = 0; i <= 12; i++) { x.beginPath(); x.moveTo((i * w) / 12, 0); x.lineTo((i * w) / 12, h); x.moveTo(0, (i * h) / 12); x.lineTo(w, (i * h) / 12); x.stroke(); } }) }), scene, 0, 4, -0.25, Math.PI / 2);
-    const tubes = Stage.bin(); for (const x of [-7.5, -2.5, 2.5, 7.5]) for (const z of [-6, -1, 4]) tubes.add(box(0.3, 0.06, 2.4), 0xffffff, x, 3.95, z);
+    Stage.plane(WX, 4, wm, scene, 0, 2, ROOM.z0); Stage.plane(WX, 4, wm, scene, 0, 2, ROOM.z1, 0, Math.PI);
+    Stage.plane(WZ, 4, wm, scene, -ROOM.x, 2, MZ, 0, Math.PI / 2); Stage.plane(WZ, 4, wm, scene, ROOM.x, 2, MZ, 0, -Math.PI / 2);
+    Stage.plane(WX, WZ, new THREE.MeshBasicMaterial({ map: paint(512, 512, (x, w, h) => { x.fillStyle = '#4a352a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#33231b'; x.lineWidth = 3; for (let i = 0; i <= 12; i++) { x.beginPath(); x.moveTo((i * w) / 12, 0); x.lineTo((i * w) / 12, h); x.moveTo(0, (i * h) / 12); x.lineTo(w, (i * h) / 12); x.stroke(); } }) }), scene, 0, 4, MZ, Math.PI / 2);
+    const tubes = Stage.bin(); for (const x of [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5]) for (const z of [-9.5, -4.5, 0, 4.5]) tubes.add(box(0.3, 0.06, 2.4), 0xffffff, x, 3.95, z);
     const tm = new THREE.Mesh(tubes.geo(), new THREE.MeshBasicMaterial({ color: lin(0xfff0d2).multiplyScalar(1.5), toneMapped: false })); scene.add(tm);
     // 入口のガラス戸と、マット
     Stage.plane(3.2, 2.7, mat.lit(paint(512, 432, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1b2f55'); g.addColorStop(1, '#5a4a6a'); x.fillStyle = g; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.8})`; x.beginPath(); x.arc(rnd() * w, rnd() * h, 1 + rnd() * 2.4, 0, TAU); x.fill(); } x.fillStyle = '#c9c4ba'; for (const a of [0, w / 2 - 7, w - 14]) x.fillRect(a, 0, 14, h); x.fillRect(0, 0, w, 14); }), 0.7), scene, 0, 1.36, ROOM.z1 - 0.02, 0, Math.PI);
@@ -109,10 +122,10 @@ const Hall3D = (() => {
       x.save(); x.translate(w / 2, h * 0.42); Slot3D.sym(x, id, 240); x.restore(); x.fillStyle = INK.brown; x.fillRect(0, h * 0.72, w, h);
       Stage.letters(x, s1, w / 2, h * 0.81, 48, INK.cream, null, INK.red); x.font = `900 27px ${FONT}`; x.fillStyle = INK.gold; x.fillText(s2, w / 2, h * 0.92); x.strokeStyle = INK.cream; x.lineWidth = 12; x.strokeRect(6, 6, w - 12, h - 12);
     });
-    [['#1f5c58', '#2f7f86', 'peng', '足もと注意', 'ペンギンが通ります', -11.97, -4.4, 1], ['#8f2415', '#b5321a', 'seven', '7がそろう日', 'スロットは左のかべ', -11.97, 1.8, 1], ['#27476b', '#35608c', 'berg', '氷山クルーン', 'つめたくて、あつい', 11.97, -4.4, -1], ['#7d5a22', '#96702f', 'fish', '本日の入荷', '流氷亭でどうぞ', 11.97, 1.8, -1]]
+    [['#1f5c58', '#2f7f86', 'peng', '足もと注意', 'ペンギンが通ります', -15.97, -2.75, 1], ['#8f2415', '#b5321a', 'seven', '7がそろう日', 'スロットは左のかべ', -15.97, 2.3, 1], ['#27476b', '#35608c', 'berg', '氷山クルーン', 'つめたくて、あつい', 15.97, -2.75, -1], ['#7d5a22', '#96702f', 'fish', '本日の入荷', '流氷亭でどうぞ', 15.97, 2.3, -1]]
       .forEach(([a, b, id, s1, s2, x, z, s]) => Stage.plane(1.05, 1.46, mat.print(poster(a, b, id, s1, s2), { roughness: 0.4 }), scene, x, 1.95, z, 0, s * Math.PI / 2));
-    [[-3.9, 'peng', '#8f2415', '#a93420', '拾ったメダルは', '受付へ'], [3.9, 'shell', '#1f5c58', '#2a706a', '図鑑 20種', 'ガチャは右のかべ']].forEach(([x, id, a, b, s1, s2]) => Stage.plane(1.05, 1.46, mat.print(poster(a, b, id, s1, s2), { roughness: 0.4 }), scene, x, 1.95, ROOM.z0 + 0.03));
-    { const L = []; for (let x = -11.6; x <= 11.7; x += 0.55) L.push([x, 3.72, ROOM.z0 + 0.1], [x, 3.72, ROOM.z1 - 0.1]); for (let z = -9; z <= 8.6; z += 0.55) L.push([-11.9, 3.72, z], [11.9, 3.72, z]); const bb = Stage.bulbs(scene, L, 0.05); ticks.push((t) => bb.tick(t)); }
+    [[-4.6, 'peng', '#8f2415', '#a93420', '拾ったメダルは', '受付へ'], [4.6, 'shell', '#1f5c58', '#2a706a', '図鑑 20種', 'ガチャは右のかべ']].forEach(([x, id, a, b, s1, s2]) => Stage.plane(1.05, 1.46, mat.print(poster(a, b, id, s1, s2), { roughness: 0.4 }), scene, x, 1.95, ROOM.z0 + 0.03));
+    { const L = []; for (let x = -15.6; x <= 15.7; x += 0.6) L.push([x, 3.72, ROOM.z0 + 0.1], [x, 3.72, ROOM.z1 - 0.1]); for (let z = -12.6; z <= 8.6; z += 0.6) L.push([-15.9, 3.72, z], [15.9, 3.72, z]); const bb = Stage.bulbs(scene, L, 0.05); ticks.push((t) => bb.tick(t)); }
 
     /* 台：g の正面が +z */
     const stool = (b, m, x, z) => { m.add(cyl(0.035, 0.5, 10), ST, x, 0.26, z); m.add(cyl(0.2, 0.03, 20), ST, x, 0.02, z); b.add(cyl(0.2, 0.09, 22), RD, x, 0.54, z); };
@@ -193,6 +206,56 @@ const Hall3D = (() => {
         const pane = new THREE.Mesh(box(1.52, 1.3, 0.02), glass); pane.position.set(0, 1.45, 0.56); g.add(pane); const cup = new THREE.Mesh(cyl(0.2, 0.24, 26, 0.15), new THREE.MeshStandardMaterial({ color: RD, roughness: 0.4 })); cup.castShadow = true; g.add(cup);
         const put = hop(Stage.medalGeo(0.07, 0.015, 16), Stage.medalMat(1), Array.from({ length: 9 }, (_, i) => [(i % 3) - 1, rnd()]), g); ticks.push((t) => { cup.position.set(Math.sin(t * 0.9) * 0.45, 0.95, 0); put((d, v, i) => { const k = (t * 0.55 + v[1] + i * 0.11) % 1; d.position.set(v[0] * 0.45, 1.95 - k * k * 1.05, 0); d.rotation.set(t * 5 + i, i, 0); }); }); m.add(slab(0.5, 0.06, 0.2, 0.03, 0.02), ST, 0, 0.84, 0.55, 0.3);
       },
+      seal(g, b, m) {
+        b.add(slab(2.3, 0.9, 1.9, 0.1, 0.05), TL, 0, 0.45, 0); b.add(slab(2.36, 1.96, 0.14, 0.1, 0.04), RD, 0, 0.95, 0, Math.PI / 2); b.add(box(2.1, 0.03, 1.7), lin(0xe6eff0), 0, 1.03, 0);
+        const at = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [j * 0.62, i * 0.5])); for (const [x, z] of at) { b.add(cyl(0.21, 0.02, 26), lin(0x123247), x, 1.045, z); for (let i = 0; i < 6; i++) b.add(new THREE.DodecahedronGeometry(0.045, 0), CR, x + Math.cos(i * 1.05) * 0.24, 1.05, z + Math.sin(i * 1.05) * 0.24, rnd() * 3, rnd() * 3, 0); }
+        const list = at.map(([x, z], i) => { const k = new THREE.Group(), q = Stage.bin(), C = lin(i % 4 === 1 ? 0xe0a93a : 0xaab3b8), K = lin(0x15100d); q.add(lathe([[0.001, 0], [0.17, 0], [0.17, 0.14], [0.13, 0.27], [0.001, 0.33]], 24), C); for (const s of [-1, 1]) { q.add(ball(0.055, 12, 8), CR, s * 0.045, 0.19, 0.13); q.add(ball(0.02, 8, 6), K, s * 0.07, 0.25, 0.125); } q.add(ball(0.025, 8, 6), K, 0, 0.22, 0.175); q.mesh(plasM, k); k.position.set(x, 1, z); g.add(k); return k; });
+        ticks.push((t) => list.forEach((k, i) => { const w = Math.sin(t * 1.5 + i * 2.7), y = w > 0.35 ? Math.min(1, (w - 0.35) * 3) : 0; k.position.y = 0.7 + y * 0.35; k.visible = y > 0.02; }));
+        for (const s of [-1, 1]) { b.add(cyl(0.05, 1.8, 10), DK, s * 1.0, 1.8, -0.85); b.add(cyl(0.09, 0.24, 18), RD, s * 0.7 + 0.3, 1.13, 0.86, 0, 0, Math.PI / 2); b.add(cyl(0.02, 0.5, 8), WD, s * 0.7 + 0.3, 1.13, 1.05, 1.3); } head(g, b, 'seal', 2.1, 2.55, -0.65); lit(g, sign('seal'), 1.7, 0.49, 0, 0.5, 0.96, 0.4);
+      },
+      crane(g, b, m) {
+        b.add(slab(2.1, 0.85, 1.7, 0.08, 0.04), TL, 0, 0.42, 0); b.add(slab(2.14, 1.74, 0.1, 0.08, 0.03), CR, 0, 0.87, 0, Math.PI / 2); for (const s of [-1, 1]) for (const z of [-0.78, 0.78]) b.add(slab(0.09, 1.45, 0.09, 0.02, 0.01), RD, s * 0.98, 1.62, z); b.add(slab(2.14, 1.74, 0.16, 0.08, 0.03), RD, 0, 2.38, 0, Math.PI / 2); b.add(box(1.96, 0.08, 1.56), lin(0xe9f3f4), 0, 0.95, 0); b.add(box(0.5, 0.22, 0.46), GD, -0.68, 1.02, 0.5);
+        ['crab', 'seal', 'snowman', 'otter', 'sardine', 'octo', 'polar'].forEach((id, i) => { const f = Figures.make(id).root; f.scale.setScalar(0.17); f.position.set(-0.6 + (i % 4) * 0.42 + (i > 3 ? 0.2 : 0), 0.99, i > 3 ? 0.42 : -0.35); f.rotation.y = (i % 3) * 0.5 - 0.5; g.add(f); });
+        const pane = new THREE.Mesh(box(1.94, 1.4, 1.54), glass); pane.position.set(0, 1.63, 0); g.add(pane); const arm = new THREE.Group(), q = Stage.bin(); q.add(cyl(0.13, 0.12, 18), GD, 0, 0, 0); q.add(cyl(0.015, 0.7, 6), DK, 0, 0.4, 0); for (let i = 0; i < 3; i++) q.add(Stage.tube([[0.04, 0, 0], [0.16, -0.1, 0], [0.1, -0.3, 0]], 0.018, 12, 6), ST, 0, -0.02, 0, 0, (i / 3) * TAU, 0); q.mesh(plasM, arm); g.add(arm); ticks.push((t) => arm.position.set(Math.sin(t * 0.6) * 0.6, 1.72 - Math.max(0, Math.sin(t * 0.9)) * 0.22, Math.cos(t * 0.43) * 0.35));
+        head(g, b, 'crane', 1.9, 2.72, 0.6); lit(g, sign('crane'), 1.5, 0.43, 0, 0.42, 0.86, 0.4); for (const s of [-1, 1]) b.add(cyl(0.07, 0.05, 16), s < 0 ? RD : GD, s * 0.16 + 0.6, 0.9, 0.84, 0.5);
+      },
+      roulette(g, b, m) {
+        b.add(cyl(1.55, 0.12, 48), WD, 0, 0.84, 0, 0, 0, 0, [1.08, 1, 0.9]); b.add(cyl(1.42, 0.13, 48), lin(0x1b3a5c), 0, 0.845, 0, 0, 0, 0, [1.08, 1, 0.9]); b.add(cyl(0.34, 0.8, 24, 0.6), DK, 0, 0.4, 0);
+        b.add(lathe([[0.66, 0], [0.8, 0.12], [0.92, 0.2], [0.98, 0.18], [0.96, 0]], 60), WD, 0, 0.91, 0); m.add(new THREE.TorusGeometry(0.93, 0.018, 8, 60), GD, 0, 1.11, 0, Math.PI / 2);
+        const T = paint(512, 512, (x, w) => { x.translate(w / 2, w / 2); for (let i = 0; i < 25; i++) { x.fillStyle = i ? ['#2a63a6', '#2f8a5f', '#7a4fa3'][i % 3] : INK.gold; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, w / 2, (i / 25) * TAU, ((i + 1) / 25) * TAU); x.fill(); } x.fillStyle = '#5a3218'; x.beginPath(); x.arc(0, 0, w * 0.27, 0, TAU); x.fill(); }), d = Stage.plane(1.4, 1.4, new THREE.MeshStandardMaterial({ map: T, roughness: 0.3 }), g, 0, 0.93, 0, -Math.PI / 2); d.geometry = new THREE.CircleGeometry(0.72, 48);
+        const bl = new THREE.Mesh(ball(0.035, 12, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 })); g.add(bl); m.add(lathe([[0.12, 0], [0.05, 0.1], [0.04, 0.24], [0.07, 0.27], [0.001, 0.32]], 20), GD, 0, 0.94, 0); ticks.push((t) => { d.rotation.z = t * 0.6; const a = -t * 1.9; bl.position.set(Math.cos(a) * 0.78, 1.06, Math.sin(a) * 0.78); });
+        for (const s of [-1, 1]) { b.add(cyl(0.045, 2.6, 10), DK, s * 1.15, 1.3, -1.25); stool(b, m, s * 0.75, 1.62); } head(g, b, 'roulette', 2.4, 2.6, -1.1);
+      },
+      poker(g, b, m) {
+        b.add(slab(3.1, 1.9, 0.14, 0.7, 0.04), WD, 0, 0.84, 0.15, Math.PI / 2); b.add(slab(2.86, 1.66, 0.15, 0.6, 0.02), lin(0x7a2436), 0, 0.848, 0.15, Math.PI / 2); b.add(slab(1.8, 0.78, 0.7, 0.1, 0.04), DK, 0, 0.4, 0.1);
+        const c = ['fish', 'shell', 'berg', 'peng', 'seven'].map((id) => paint(150, 210, (x, w, h) => { x.fillStyle = '#f7f0dd'; x.fillRect(0, 0, w, h); x.strokeStyle = '#b8402a'; x.lineWidth = 5; x.strokeRect(6, 6, w - 12, h - 12); x.translate(w / 2, h / 2); Slot3D.sym(x, id, 92); })); c.forEach((q, i) => Stage.plane(0.36, 0.5, mat.print(q, { roughness: 0.4 }), g, (i - 2) * 0.44, 0.935, 0.5, -Math.PI / 2)); b.add(box(0.34, 0.1, 0.48), BL, -1.0, 0.97, -0.2, 0, 0.2, 0); for (let i = 0; i < 12; i++) m.add(cyl(0.07, 0.02, 16), GD, 0.95 + (i % 3) * 0.17, 0.94 + Math.floor(i / 3) * 0.021, -0.15);
+        const p = Figures.penguin({ body: 0x1c2740, color: 0xb8402a }); p.root.scale.setScalar(0.5); p.root.position.set(0, 0.2, -0.95); g.add(p.root); ticks.push((t, dt) => p.pose(t % 8 < 1.3 ? 'throw' : 'watch', t, dt)); for (const s of [-1, 1]) { b.add(cyl(0.045, 2.5, 10), DK, s * 1.2, 1.25, -1.1); stool(b, m, s * 0.7, 1.45); } head(g, b, 'poker', 2.3, 2.5, -0.95);
+      },
+      hockey(g, b, m) {
+        b.add(slab(2.0, 3.3, 0.3, 0.2, 0.05), BL, 0, 0.72, 0, Math.PI / 2); for (const s of [-1, 1]) { b.add(slab(0.17, 3.3, 0.16, 0.06, 0.03), RD, s * 0.93, 0.92, 0, Math.PI / 2); b.add(slab(0.3, 0.6, 0.5, 0.05, 0.03), DK, s * 0.65, 0.3, 1.1); b.add(slab(0.3, 0.6, 0.5, 0.05, 0.03), DK, s * 0.65, 0.3, -1.1); for (const z of [-1, 1]) b.add(slab(0.6, 0.17, 0.16, 0.06, 0.03), RD, s * 0.62, 0.92, z * 1.57, Math.PI / 2); }
+        Stage.plane(1.7, 3.0, mat.print(paint(340, 600, (x, w, h) => { x.fillStyle = '#e9f1f1'; x.fillRect(0, 0, w, h); x.lineWidth = 7; x.strokeStyle = '#c4391f'; x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke(); x.strokeStyle = '#27476b'; for (const [y, r] of [[h / 2, 55], [0, 90], [h, 90]]) { x.beginPath(); x.arc(w / 2, y, r, 0, TAU); x.stroke(); } }), { roughness: 0.15 }), g, 0, 0.885, 0, -Math.PI / 2);
+        const mk = (r, h, c) => { const q = new THREE.Mesh(cyl(r, h, 28), new THREE.MeshStandardMaterial({ color: lin(c), roughness: 0.35 })); q.castShadow = true; g.add(q); return q; }, pk = mk(0.1, 0.05, 0xf0b93a), a = mk(0.15, 0.12, 0xcf3f22), c = mk(0.15, 0.12, 0x2f7f86); ticks.push((t) => { const z = Math.asin(Math.sin(t * 2.2)) / 1.571, x = Math.asin(Math.sin(t * 1.7 + 1)) * 0.4; pk.position.set(x, 0.92, z * 1.05); a.position.set(x * Math.max(0, z), 0.96, 1.25); c.position.set(x * Math.max(0, -z), 0.96, -1.25); });
+        for (const s of [-1, 1]) b.add(cyl(0.045, 2.6, 10), DK, s * 1.02, 1.3, 0); b.add(cyl(0.04, 2.1, 10), DK, 0, 2.55, 0, 0, 0, Math.PI / 2); head(g, b, 'hockey', 1.9, 2.4, 0.06); const bk = lit(g, sign('hockey'), 1.9, 0.55, 0, 2.4, -0.16, 0.8); bk.rotation.y = Math.PI;
+        const p = Figures.penguin({ body: 0x22304e, color: 0x2f7f86, band: 'hachimaki' }); p.root.scale.setScalar(0.4); p.root.position.set(0, 0, -1.98); g.add(p.root); ticks.push((t, dt) => p.pose('watch', t, dt));
+      },
+      smart(g, b, m) {
+        const T = paint(400, 560, (x, w, h) => { Stage.wood(x, w, h, 9, '#a5713c'); x.fillStyle = '#cf3f22'; x.beginPath(); x.arc(w / 2, 200, 190, Math.PI, 0); x.fill(); x.fillStyle = INK.gold; x.beginPath(); x.arc(w / 2, 200, 130, Math.PI, 0); x.fill(); x.fillStyle = '#1f5c58'; x.fillRect(20, 210, 310, 320); for (let i = 0; i < 9; i++) { x.fillStyle = [INK.red, INK.gold, INK.cream][i % 3]; x.beginPath(); x.arc(75 + (i % 3) * 100, 265 + Math.floor(i / 3) * 100, 36, 0, TAU); x.fill(); x.fillStyle = '#0c0806'; x.beginPath(); x.arc(75 + (i % 3) * 100, 265 + Math.floor(i / 3) * 100, 20, 0, TAU); x.fill(); } });
+        const L = []; for (const i of [-1, 0, 1]) { const x = i * 1.1; b.add(slab(1.0, 0.72, 1.5, 0.05, 0.03), WD, x, 0.38, 0.1); b.add(slab(1.0, 1.56, 0.12, 0.05, 0.03), RD, x, 0.86, 0.1, Math.PI / 2 + 0.16); Stage.plane(0.86, 1.4, mat.print(T, { roughness: 0.4 }), g, x, 0.935, 0.1, -Math.PI / 2 + 0.16); m.add(cyl(0.02, 0.2, 8), ST, x + 0.38, 0.8, 0.95, Math.PI / 2); b.add(ball(0.045, 12, 8), DK, x + 0.38, 0.8, 1.06); stool(b, m, x, 1.35); for (let k = 0; k < 4; k++) L.push([x, k, rnd()]); }
+        const put = hop(ball(0.04, 14, 10), new THREE.MeshPhysicalMaterial({ color: lin(0x2f6fa8), roughness: 0.1, clearcoat: 1 }), L, g); ticks.push((t) => put((d, v) => { const k = (t * 0.22 + v[2] + v[1] * 0.25) % 1; d.position.set(v[0] + Math.sin(k * 17 + v[1]) * 0.26 * (1 - k * 0.4), 1.09 - k * 0.2, -0.55 + k * 1.25); }));
+        b.add(slab(3.4, 0.1, 0.3, 0.03, 0.02), DK, 0, 2.1, -0.8); for (const s of [-1, 1]) b.add(cyl(0.05, 2.7, 10), DK, s * 1.5, 1.35, -0.85); head(g, b, 'smart', 2.4, 2.45, -0.65);
+      },
+      cave(g, b, m) {
+        const D = Stage.bin(), I = Stage.bin(); for (let i = 0; i < 26; i++) { const a = (i / 25) * Math.PI, r = 1.32 + rnd() * 0.16; D.add(new THREE.DodecahedronGeometry(0.34 + rnd() * 0.14, 0), i % 2 ? 0x2a5870 : 0x3b7288, Math.cos(a) * r, 0.25 + Math.sin(a) * 1.75, 0.35 - (i % 3) * 0.6, rnd() * 3, rnd() * 3, 0); } for (let i = 0; i < 11; i++) I.add(new THREE.ConeGeometry(0.07 + rnd() * 0.06, 0.35 + rnd() * 0.4, 6), i % 2 ? 0xd9f0f4 : 0x86c8da, -1 + i * 0.2, 1.72 - Math.abs(i - 5) * 0.09, 0.5 - rnd() * 0.4, Math.PI, 0, 0);
+        D.mesh(mat.matte({ roughness: 0.7 }), g); b.add(box(2.9, 0.12, 2.4), lin(0x0f3850), 0, 0.06, 0); b.add(box(2.6, 2.1, 0.1), lin(0x071826), 0, 1.05, -1.1); for (let r = 0; r < 4; r++) for (let c = -1; c < 2; c++) I.add(cyl(0.25 - r * 0.025, 0.08, 8), 0xe6f4f6, c * (0.62 - r * 0.07), 0.16 + r * 0.05, 0.85 - r * 0.52); I.mesh(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.15, clearcoat: 1, emissive: lin(0x2a7fa0), emissiveIntensity: 0.3 }), g);
+        for (const s of [-1, 1]) { b.add(cyl(0.03, 1.1, 8), WD, s * 1.12, 0.6, 0.95); const f = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 8), new THREE.MeshBasicMaterial({ color: lin(0xffb04a).multiplyScalar(1.8), toneMapped: false })); f.position.set(s * 1.12, 1.26, 0.95); g.add(f); ticks.push((t) => { f.scale.y = 1 + Math.sin(t * 12 + s) * 0.18; }); } b.add(slab(0.5, 0.28, 0.3, 0.03, 0.02), GD, 0, 0.5, -0.85); m.add(slab(0.54, 0.05, 0.34, 0.02, 0.01), ST, 0, 0.62, -0.85);
+        const p = Figures.penguin({ body: 0x22304e, color: 0xe8a92b }); p.root.scale.setScalar(0.3); g.add(p.root); p.root.rotation.y = Math.PI; ticks.push((t, dt) => { const q = (t * 0.7) % 4, r = Math.floor(q), k = Math.min(1, (q - r) * 2.4), c = [0, 1, -1, 0, 0][r], n = [1, -1, 0, 0][r]; p.root.position.set((c + (n - c) * k) * 0.5, 0.2 + r * 0.05 + Math.sin(k * Math.PI) * 0.22, 0.85 - (r + k) * 0.5 + 0.5); p.pose('idle', t, dt); }); head(g, b, 'cave', 2.3, 2.75, 0.75);
+      },
+      fish(g, b, m) {
+        const I = Stage.bin(); I.add(cyl(1.5, 0.3, 36), 0xe6f0f2, 0, 0.15, 0, 0, 0, 0, [1, 1, 0.82]); for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; I.add(new THREE.DodecahedronGeometry(0.09 + rnd() * 0.05, 0), i % 2 ? 0xffffff : 0xa9d3de, -0.35 + Math.cos(a) * 0.5, 0.33, 0.35 + Math.sin(a) * 0.45, rnd() * 3, 0, 0); } for (let i = 0; i < 6; i++) I.add(new THREE.ConeGeometry(0.16 + rnd() * 0.12, 0.6 + rnd() * 0.8, 6), i % 2 ? 0xdcedf0 : 0x8fc3d2, -1.2 + i * 0.45, 0.65, -0.95, 0, rnd() * 3, 0); I.mesh(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.25, clearcoat: 1, emissive: lin(0x2a7fa0), emissiveIntensity: 0.15 }), g);
+        b.add(cyl(0.44, 0.02, 32), lin(0x0c3247), -0.35, 0.305, 0.35, 0, 0, 0, [1, 1, 0.9]); b.add(slab(0.5, 0.34, 0.45, 0.04, 0.02), WD, 0.85, 0.47, 0.1); b.add(cyl(0.17, 0.28, 18, 0.13), TL, 1.05, 0.44, 0.75); b.add(new THREE.ConeGeometry(0.55, 0.95, 5), RD, -1.0, 0.75, -0.55); b.add(new THREE.ConeGeometry(0.2, 0.5, 3), DK, -0.8, 0.54, -0.22, 0.15);
+        const p = Figures.penguin({ body: 0x22304e, color: 0xc4391f }); p.root.scale.setScalar(0.38); p.root.position.set(0.85, 0.62, 0.12); p.root.rotation.y = -1; g.add(p.root); ticks.push((t, dt) => p.pose(t % 10 < 1.4 ? 'win' : 'idle', t, dt)); b.add(Stage.tube([[0.55, 1.15, 0.35], [0.1, 1.55, 0.38], [-0.32, 1.6, 0.36]], 0.018, 20, 6), WD); m.add(cyl(0.004, 1.2, 5), ST, -0.33, 1.0, 0.36);
+        const u = new THREE.Mesh(ball(0.055, 14, 10), new THREE.MeshStandardMaterial({ color: lin(0xd23a22), roughness: 0.3 })); g.add(u); ticks.push((t) => u.position.set(-0.33, 0.34 + Math.sin(t * 2.4) * 0.025 - (t % 7 < 0.5 ? 0.1 : 0), 0.36)); for (const s of [-1, 1]) b.add(cyl(0.045, 2.7, 10), DK, s * 1.2, 1.5, -1.0); head(g, b, 'fish', 2.2, 2.62, -0.85);
+      },
       rank(g, b) {
         b.add(slab(3.3, 2.2, 0.16, 0.06, 0.03), DK, 0, 1.6, -0.1);
         const s = Stage.screen(960, 620, (x, w, h, ...rows) => { x.fillStyle = '#0f1a16'; x.fillRect(0, 0, w, h); Stage.letters(x, '一撃ランキング', w / 2, 62, 62, INK.cream, INK.brown, INK.red); x.textBaseline = 'middle'; rows.forEach((r, i) => { const y = 160 + i * 88, [amt, name] = r.split('/'); x.textAlign = 'left'; x.font = `900 42px ${FONT}`; x.fillStyle = i ? '#d8c5a0' : INK.gold; x.fillText(`${i + 1}`, 60, y); x.fillText(name || '―', 130, y); x.textAlign = 'right'; x.fillStyle = '#ffb03a'; x.fillText(amt || '', w - 50, y); }); });
@@ -204,17 +267,24 @@ const Hall3D = (() => {
         const p = Figures.penguin({ body: 0x2f5f5a, color: 0xe8a92b }); p.root.scale.setScalar(0.52); p.root.position.set(0, 0.2, -0.3); g.add(p.root); ticks.push((t, dt) => p.pose(t % 11 < 1.6 ? 'win' : 'idle', t, dt));
       },
     };
+    /* 自動販売機・ベンチ・植木 */
+    {
+      const b = Stage.bin(), can = paint(256, 380, (x, w, h) => { x.fillStyle = '#f3efe2'; x.fillRect(0, 0, w, h); for (let i = 0; i < 18; i++) { const px = 28 + (i % 6) * 40, py = 34 + Math.floor(i / 6) * 96; x.fillStyle = [INK.red, '#2f7f86', INK.gold, '#3f8a5c', '#27476b', '#7a5a92'][(i * 5) % 6]; x.fillRect(px - 13, py, 26, 58); x.fillStyle = '#f7f1df'; x.fillRect(px - 13, py + 20, 26, 12); x.fillStyle = '#2b1a10'; x.fillRect(px - 13, py + 66, 26, 9); } x.fillStyle = INK.brown; x.fillRect(0, 316, w, 64); Stage.letters(x, 'つめた〜い', w / 2, 350, 34, INK.cream, null, '#27476b'); });
+      [[12.5, 0x27476b], [14.3, 0xb83018]].forEach(([x, c]) => { b.add(slab(1.15, 2.1, 0.9, 0.06, 0.03), lin(c), x, 1.08, -12.35); lit(scene, can, 0.95, 1.4, x, 1.3, -11.88, 0.75); b.add(box(0.8, 0.22, 0.06), DK, x, 0.32, -11.9); });
+      for (const s of [-1, 1]) { b.add(slab(1.9, 0.12, 0.55, 0.05, 0.03), TL, s * 10.4, 0.46, 7.9); b.add(slab(1.9, 0.5, 0.1, 0.05, 0.03), TL, s * 10.4, 0.82, 8.2, -0.12); for (const q of [-1, 1]) b.add(box(0.08, 0.42, 0.5), DK, s * 10.4 + q * 0.75, 0.21, 7.9); b.add(cyl(0.26, 0.46, 20, 0.19), RD, s * 2.9, 0.23, 8.5); for (let i = 0; i < 13; i++) { const a = i * 2.4; b.add(ball(0.12, 8, 6), i % 2 ? lin(0x2f6e4c) : lin(0x3f8a5c), s * 2.9 + Math.cos(a) * 0.17, 0.62 + i * 0.055, 8.5 + Math.sin(a) * 0.17, 0.5, a, 0.4, [0.5, 2.1, 0.9]); } }
+      b.mesh(plasM, scene);
+    }
     const hits = SPOTS.map((s) => {
       const g = new THREE.Group(), b = Stage.bin(), m = Stage.bin(); g.position.set(s.x, 0, s.z); g.rotation.y = s.ry; scene.add(g);
-      m.add(box(0.01, 0.01, 0.01), ST); MODEL[s.id](g, b, m); b.mesh(plasM, g); m.mesh(metM, g);
+      m.add(box(0.01, 0.01, 0.01), ST); MODEL[s.like || s.id](g, b, m); b.mesh(plasM, g); m.mesh(metM, g);
       const h = new THREE.Mesh(box(s.w, s.h, s.d), new THREE.MeshBasicMaterial()); h.visible = false; h.position.y = s.h / 2; h.userData.id = s.id; g.add(h); return h;
     });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(24, 18.5), new THREE.MeshBasicMaterial()); ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, -0.25); ground.visible = false; ground.userData.floor = true; scene.add(ground);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(WX, WZ), new THREE.MeshBasicMaterial()); ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, MZ); ground.visible = false; ground.userData.floor = true; scene.add(ground);
     const mark = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 36), new THREE.MeshBasicMaterial({ color: lin(0xffd46a), transparent: true, depthWrite: false })); mark.rotation.x = -Math.PI / 2; mark.position.y = 0.02; scene.add(mark);
 
     /* お客のペンギン：台から台へ歩いて、しばらく遊ぶ */
-    const guests = [[0x22304e, 0xc4391f], [0x3a2f4e, 0xe0a93a], [0x22304e, 0x2f7f86], [0x4a3428, 0x3f8a5c]].slice(0, Stage.small ? 2 : 4).map(([body, color], i) => {
-      const p = Figures.penguin({ body, color }), spots = SPOTS.slice(0, 10), s = spots[(i * 3 + 1) % spots.length], [x, z] = front(s, 0.75, i % 2 ? 0.75 : -0.75);
+    const guests = [[0x22304e, 0xc4391f], [0x3a2f4e, 0xe0a93a], [0x22304e, 0x2f7f86], [0x4a3428, 0x3f8a5c], [0x2f4a5a, 0xe8872e], [0x3a3f4e, 0x7a5a92]].slice(0, Stage.small ? 3 : 6).map(([body, color], i) => {
+      const p = Figures.penguin({ body, color }), s = PLAY[(i * 5 + 1) % PLAY.length], [x, z] = front(s, 0.75, i % 2 ? 0.75 : -0.75);
       p.root.scale.setScalar(0.4 + i * 0.02); scene.add(p.root); return { p, x, z, yaw: s.ry + Math.PI, path: [], wait: 4 + i * 5, s, side: i % 2 ? 0.75 : -0.75, look: 'watch', ph: i };
     });
     function guestTick(n, t, dt) {
@@ -226,7 +296,7 @@ const Hall3D = (() => {
       } else {
         const a = n.s.ry + Math.PI; n.yaw += Math.atan2(Math.sin(a - n.yaw), Math.cos(a - n.yaw)) * Math.min(1, dt * 5); n.p.root.rotation.z = 0; n.wait -= dt; n.p.pose(n.wait < 2 ? n.look : 'watch', t + n.ph, dt);
         if (n.wait < 2 && n.look === 'watch') n.look = Math.random() < 0.5 ? 'win' : 'lose';
-        if (n.wait <= 0) { n.s = SPOTS[Math.floor(Math.random() * 10)]; n.path = route([n.x, n.z], front(n.s, 0.75, n.side)); }
+        if (n.wait <= 0) { n.s = PLAY[Math.floor(Math.random() * PLAY.length)]; n.path = route([n.x, n.z], front(n.s, 0.75, n.side)); }
       }
       n.p.root.position.set(n.x, 0, n.z); n.p.root.rotation.y = n.yaw;
     }
@@ -246,7 +316,7 @@ const Hall3D = (() => {
         if (zoom || back > 0) {                               // 台へ寄る・台から離れる
           const s = by[zoom ? zoom.id : back.id || me.last], k = zoom ? Stage.ease.inOut(Math.min(1, (zoom.t += dt / 0.75))) : Stage.ease.inOut(Math.max(0, (back -= dt / 0.6)));
           if (s) { const c = front(s, 0.22); x += (c[0] - x) * k; z += (c[1] - z) * k; y += (1.42 - y) * k; yaw += Math.atan2(Math.sin(s.ry - yaw), Math.cos(s.ry - yaw)) * k; pitch *= 1 - k; }
-          if (zoom && zoom.t >= 1) { const id = zoom.id; zoom = null; setTimeout(() => onEnter(id), 0); }
+          if (zoom && zoom.t >= 1) { const s2 = by[zoom.id], id = s2.like || s2.id; me.via = s2.id; zoom = null; setTimeout(() => onEnter(id), 0); }
         }
         camera.position.set(x, y, z); camera.rotation.set(pitch, yaw, 0);
       },
@@ -256,14 +326,20 @@ const Hall3D = (() => {
   /* ───── 歩く。壁や台には、すべるように沿う ───── */
   function move(dt) {
     me.moving = false;
-    if (zoom) return;
+    if (zoom) { me.vx = me.vz = 0; return; }
     me.yaw += key.t * 2.0 * dt;
-    let vx = 0, vz = 0, sp = key.run ? 5 : 3.1;
-    if (key.f || key.s) {
-      me.path = []; me.goal = null;
-      const L = Math.hypot(key.f, key.s), s = Math.sin(me.yaw), c = Math.cos(me.yaw);
-      vx = (-s * key.f + c * key.s) / L; vz = (-c * key.f - s * key.s) / L;
-    } else if (me.path.length) {
+    let vx = 0, vz = 0, sp = 1;
+    const go = key.f || key.s;
+    if (go) { me.path = []; me.goal = null; }
+    if (!me.path.length) {                                      // キーとスティック：なめらかに歩き出し、なめらかに止まる
+      const L = Math.hypot(key.f, key.s) || 1, s = Math.sin(me.yaw), c = Math.cos(me.yaw);
+      const top = !go ? 0 : key.tilt ? 4.6 * Math.pow(key.tilt, 1.35) : key.run ? 5 : 3.1;      // スティックは、倒した分だけ速い
+      const q = 1 - Math.exp(-dt * (go ? 11 : 15));
+      me.vx += (((-s * key.f + c * key.s) / L) * top - me.vx) * q; me.vz += (((-c * key.f - s * key.s) / L) * top - me.vz) * q;
+      if (!go && Math.hypot(me.vx, me.vz) < 0.06) { me.vx = me.vz = 0; return; }
+      vx = me.vx; vz = me.vz;
+    } else {
+      me.vx = me.vz = 0;
       const [gx, gz] = me.path[0], dx = gx - me.x, dz = gz - me.z, L = Math.hypot(dx, dz); sp = 3.6;
       if (L <= sp * dt + 0.02) { me.x = gx; me.z = gz; me.path.shift(); if (!me.path.length && me.goal) { const id = me.goal; me.goal = null; enter(id); } return; }
       vx = dx / L; vz = dz / L;
@@ -271,10 +347,10 @@ const Hall3D = (() => {
         const a = Math.atan2(-dx, -dz); me.yaw += Math.atan2(Math.sin(a - me.yaw), Math.cos(a - me.yaw)) * Math.min(1, dt * 5);
         me.pitch += (-0.05 - me.pitch) * Math.min(1, dt * 3);
       }
-    } else return;
+    }
     const nx = me.x + vx * sp * dt, nz = me.z + vz * sp * dt, r = me.path.length ? R - 0.06 : R;
-    if (free(nx, me.z, r)) { me.x = nx; me.moving = true; } if (free(me.x, nz, r)) { me.z = nz; me.moving = true; }
-    if (me.moving) { const o = me.step; me.step += sp * dt * 0.72; if (Math.floor(o * 2) !== Math.floor(me.step * 2)) Sfx.step(); }
+    if (free(nx, me.z, r)) { me.x = nx; me.moving = true; } else me.vx = 0; if (free(me.x, nz, r)) { me.z = nz; me.moving = true; } else me.vz = 0;
+    if (me.moving) { const o = me.step; me.step += Math.hypot(vx, vz) * sp * dt * 0.72; if (Math.floor(o * 2) !== Math.floor(me.step * 2)) Sfx.step(); }
   }
   function enter(id) { if (!zoom && by[id]) { me.path = []; me.goal = null; back = 0; zoom = { id, t: Stage.calm ? 1 : 0 }; } }
   // 目の前の台（近くて、だいたい前を向いているもの）
@@ -299,10 +375,10 @@ const Hall3D = (() => {
     init(o) { def = { host: '#hallBox', w: o.w, h: o.h, build }; onEnter = o.enter; stage = Stage.define(def); },
     shape(w, h) { def.w = w; def.h = h; if (stage.view) { stage.view.camera.aspect = w / h; stage.view.camera.fov = fov(w / h); stage.view.camera.updateProjectionMatrix(); } },
     show() { zoom = null; return stage.show(); },
-    hide() { key.f = key.s = key.t = 0; key.run = false; me.path = []; me.goal = null; stage.hide(); },
+    hide() { key.f = key.s = key.t = key.tilt = me.vx = me.vz = 0; key.run = false; me.path = []; me.goal = null; stage.hide(); },
     get ok() { return !!stage && stage.ok; },
     // 台から戻る：その台の前に立って、台を見ている
-    from(id) { const s = by[id]; if (!s) return; [me.x, me.z] = front(s); me.yaw = s.ry; me.pitch = -0.05; me.last = id; back = Stage.calm ? 0 : 1; },
+    from(id) { const v = by[me.via], s = v && v.like === id ? v : by[id]; if (!s) return; [me.x, me.z] = front(s); me.yaw = s.ry; me.pitch = -0.05; me.last = s.id; back = Stage.calm ? 0 : 1; },
     goTo(id) { const s = by[id]; if (!s || zoom) return; const n = facing(); if (n && n.id === id) { enter(id); return; } me.look = false; me.path = route([me.x, me.z], front(s)); me.goal = id; if (!me.path.length) enter(id); },
     tap(e) {
       const h = stage.hit(e, [...V.hits, V.ground]);

@@ -36,6 +36,7 @@ const Catch3D = (() => {
     camera.position.set(0, 9.4, 47.5); camera.lookAt(0, 7.95, 0);
     scene.add(new THREE.HemisphereLight(lin(0xf0f4e8), lin(0x1a2a24), 0.42));
     Stage.sun(scene, { pos: [-6, 22, 16], at: [0, 6, 0], r: 13, far: 60, k: 1.35, nb: 0.03 });
+    Stage.room(scene, -5, -1.6, 20);
     const { slab, box, cyl, lathe } = Stage;
     Stage.plane(14.4, 19.7, Stage.mat.print(panelTex(), { roughness: 0.55, metalness: 0.15 }), scene, 0, 8, -2.6);
 

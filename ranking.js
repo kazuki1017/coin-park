@@ -14,6 +14,7 @@ const Ranking = (() => {
   const LABEL = {
     pusher: 'コインプッシャー', hyozan: '氷山クルーン', bingo: 'ボール抽選', horse: 'ペンギンダービー',
     slot: 'ペンギンスロット', dice: 'チンチロ', sushi: '流氷亭', toss: 'コイントス', catch: 'コインキャッチ',
+    seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ',
   };
 
   const num = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);

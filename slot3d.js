@@ -171,6 +171,7 @@ const Slot3D = (() => {
     scene.add(new THREE.HemisphereLight(lin(0xfff0da), lin(0x2a1a10), 0.5));
     Stage.sun(scene, { pos: [-7, 15, 17], at: [0, -1, 0], r: 11, far: 50, k: 1.25, nb: 0.03 });
     const mqLight = Stage.lamp(scene, 0xffe0b0, 0.7, 9, 0, 6.4, 4.4);
+    Stage.room(scene, -10, -9, 21);
     const metal = Stage.bin(), plas = Stage.bin(), dark = Stage.bin();
     const C = { steel: lin(0xb9b6b0), black: lin(0x14100d), red: lin(0xb83318), cream: lin(0xd2c094), navy: lin(0x12303f), gold: lin(0xc79a45), wood: lin(0x3c2112) };
     const { slab, box, cyl, ball } = Stage;

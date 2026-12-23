@@ -244,8 +244,59 @@ const Stage = (() => {
   const medalShower = (parent, r, max, floor, g) => shower(parent, medalGeo(r, r * 0.2, 18), medalMat(1), max, { floor, g });
   const paperShower = (parent, s, max, floor, g) => shower(parent, new THREE.PlaneGeometry(s, s * 0.7), std({ side: THREE.DoubleSide, roughness: 0.9, metalness: 0 }), max, { floor, g, flutter: true });
 
+  /* ───── 全画面：3Dは画面いっぱいに描き、もとの枠（比 ar）が、操作パネルをよけた空きに収まるように、カメラを合わせる ─────
+   * docked() が true の間、枠（host）は画面いっぱい。もとの枠の位置は、CSS の --fx --fy --fw --fh で、重ねる絵にも伝える。 */
+  const docked = () => document.body.classList.contains('dock');
+  function frame(host, ar) {
+    const W = window.innerWidth, H = host.clientHeight || window.innerHeight, sec = host.closest('.game'), r = sec ? sec.getBoundingClientRect() : { left: W, top: H }, side = r.left > 1;
+    const x0 = 0, y0 = 56, x1 = side ? r.left : W, y1 = side ? H : r.top;
+    if (sec) sec.style.setProperty('--dh', `${side ? r.bottom : H - r.top}px`);
+    const w = Math.max(60, Math.min(x1 - x0 - 12, (y1 - y0 - 10) * ar)), h = w / ar;
+    const F = { W, H, w, h, x: (x0 + x1 - w) / 2, y: (y0 + y1 - h) / 2 };
+    for (const k of ['x', 'y', 'w', 'h']) host.style.setProperty('--f' + k, `${F[k]}px`);
+    return F;
+  }
+  function aim(cam, F, ar) {
+    if (F) { cam.aspect = F.W / F.H; cam.zoom = F.h / F.H; cam.setViewOffset(F.W, F.H, F.W / 2 - F.x - F.w / 2, F.H / 2 - F.y - F.h / 2, F.W, F.H); }
+    else { cam.aspect = ar; cam.zoom = 1; cam.clearViewOffset(); }
+    cam.updateProjectionMatrix();
+  }
+  // 画面全体の座標（project の結果）を、もとの枠の中の 0〜1 に直す
+  const inFrame = (v, F) => { const x = v.x * 0.5 + 0.5, y = -v.y * 0.5 + 0.5; return F ? { x: (x * F.W - F.x) / F.w, y: (y * F.H - F.y) / F.h } : { x, y }; };
+
+  // 台のうしろの店内（全画面では、枠の外まで見える）。z: 壁の位置 / y: 床の高さ / u: 壁の高さ
+  let roomTex = null;
+  function room(scene, z, y, u, k = 0.32) {
+    if (!roomTex) roomTex = paint(1024, 256, (x, w, h) => {      // 小さめに描いて、うしろを少しぼかす
+      x.fillStyle = '#4a231c'; x.fillRect(0, 0, w, h);
+      [INK.cream, INK.red, INK.gold, '#2f7f86'].forEach((c, i) => { x.fillStyle = c; x.fillRect(0, h * 0.16 + i * 9, w, 7); });
+      const ids = Object.keys(Decor.signs), rnd = seeded(19);
+      for (let i = 0; i < 8; i++) {
+        const px = i * 128 + 10, c = ['#8f2415', '#1f5c58', '#27476b', '#6a4026'][i % 4];
+        x.fillStyle = '#160d09'; x.fillRect(px - 3, 60, 114, 196); x.fillStyle = c; x.fillRect(px, 63, 108, 193);
+        x.save(); x.translate(px + 4, 67); x.scale(100 / 360, 30 / 104); x.beginPath(); x.rect(0, 0, 360, 104); x.clip(); Decor.signs[ids[(i * 5 + 1) % ids.length]](x, 360, 104); x.restore();
+        const g = x.createLinearGradient(0, 104, 0, 176); g.addColorStop(0, '#f0d9a0'); g.addColorStop(1, '#6f8f8c'); x.fillStyle = g; x.fillRect(px + 9, 104, 90, 74);
+        for (let q = 0; q < 26; q++) { x.fillStyle = ['#c79a45', '#b83018', '#2f7f86', '#efe0bd'][q % 4]; x.beginPath(); x.arc(px + 14 + rnd() * 80, 132 + rnd() * 42, 3 + rnd() * 4, 0, TAU); x.fill(); }
+        x.fillStyle = INK.cream; x.fillRect(px, 184, 108, 9);
+      }
+      x.fillStyle = 'rgba(20,9,6,.42)'; x.fillRect(0, 0, w, h);
+    });
+    plane(u * 4, u, mat.lit(roomTex, k, { roughness: 0.9 }), scene, 0, y + u / 2, z).receiveShadow = false;
+    const f = paint(560, 560, Decor.carpet); f.wrapS = f.wrapT = THREE.RepeatWrapping; f.repeat.set(12, 6);
+    plane(u * 4, u * 2, mat.print(f, { roughness: 0.95 }), scene, 0, y, z + u, -Math.PI / 2);
+  }
+
   /* ───── 台の登録と、描画のくり返し ───── */
   function size(st) {
+    const own = st.o.host !== '#hallBox' && docked(), ar = st.o.w / st.o.h;
+    st.F = own ? frame(st.host, ar) : null;
+    if (st.view && st.o.host !== '#hallBox') aim(st.view.camera, st.F, ar);
+    if (own) {
+      const { W, H } = st.F;
+      R.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(3.2e6 / Math.max(1, W * H))));
+      R.setSize(W, H, false); canvas.style.aspectRatio = 'auto';
+      return;
+    }
     st.host.style.setProperty('--ar', st.o.w / st.o.h);            // 枠の幅を決めるのに使うので、測るより先に
     const w = st.host.clientWidth || st.o.w, h = (w * st.o.h) / st.o.w;
     R.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(3.2e6 / Math.max(1, w * h))));   // 全画面でも、描く点は約320万まで
@@ -266,6 +317,24 @@ const Stage = (() => {
     if (!dead) paintOnce(cur, dt);
   }
 
+  /* 台が多いので、GPU に置くのは最近の数台だけ。ほかの台は、絵と形のデータを GPU から外す。
+     元のデータは残っているので、次に描くときに Three.js が自動で送り直す（環境マップは送り直せないので、外さない） */
+  const warm = [], KEEP = small ? 2 : 4;
+  function cool(st) {
+    const tex = (v) => { if (v && v.isTexture && !v.isRenderTargetTexture) v.dispose(); };
+    st.view.scene.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.isInstancedMesh) o.dispose();
+      if (o.material) [].concat(o.material).forEach((m) => Object.values(m).forEach(tex));
+      if (o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; }
+    });
+  }
+  function touch(st) {
+    const i = warm.indexOf(st); if (i >= 0) warm.splice(i, 1);
+    warm.push(st);
+    while (warm.length > KEEP) cool(warm.shift());
+  }
+
   // o: { host: 枠, w, h: 縦横の比, build(): { scene, camera, update(dt, t), exposure } }
   function define(o) {
     const st = { o, host: null, view: null, t: 0, failed: false };
@@ -280,7 +349,7 @@ const Stage = (() => {
         }
         st.host.prepend(canvas);
         st.host.classList.add('gl');
-        cur = st;
+        cur = st; touch(st);
         size(st);
         cancelAnimationFrame(raf);
         last = performance.now();
@@ -301,6 +370,11 @@ const Stage = (() => {
     };
   }
   window.addEventListener('resize', () => { if (cur && !dead) size(cur); });
+  if (window.ResizeObserver) {                          // パネルの高さが変わったら、合わせ直す
+    let key = '';
+    const ro = new ResizeObserver(() => { if (!docked()) return; const g = $('.game.active'), k = g && `${g.clientWidth}x${g.clientHeight}`; if (k && k !== key) { key = k; window.dispatchEvent(new Event('resize')); } });
+    window.addEventListener('load', () => $$('.game').forEach((g) => ro.observe(g)));
+  }
 
   // 1枚の絵として描いて、2D の canvas に写す（図鑑のフィギュアなど）
   function snapshot(scene, camera, target, w, h, exposure = 1) {
@@ -344,12 +418,14 @@ const Stage = (() => {
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
   return {
+    room, docked, frame, aim, inFrame, get F() { return cur && cur.F; },
     ...K, calm, small, define, env, bin, slab, box, cyl, ball, lathe, tube, mat, plane, sun, lamp, bulbs, frameSpots,
     medalGeo, medalMat, medalShower, paperShower, snapshot, seg, screen, ease, clamp01,
     get usable() { return !dead && !!renderer(); },
-    // 確認用：開いている台を sec 秒ぶん進める。1コマの平均の描画時間（ミリ秒）を返す
-    advance(sec) {
+    // 確認用：開いている台を sec 秒ぶん進める。1コマの平均の描画時間（ミリ秒）を返す。draw を false にすると、描かずに時間だけ進める
+    advance(sec, draw = true) {
       if (!cur) return 0;
+      if (!draw) { for (let i = Math.round(sec * 60); i > 0 && cur; i--) { cur.t += 1 / 60; cur.view.update(1 / 60, cur.t); } last = performance.now(); return 0; }
       const n = Math.max(1, Math.round(sec * 60)), t0 = performance.now(), px = new Uint8Array(4), gl = R.getContext();
       for (let i = 0; i < n; i++) paintOnce(cur, 1 / 60);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);

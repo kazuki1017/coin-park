@@ -209,6 +209,17 @@ const Hyozan3D = (() => {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 220);
+    let sized = '', dirty = false;                        // 全画面では、画面いっぱいに描く
+    window.addEventListener('resize', () => { dirty = true; });
+    function fitRes() {
+      const on = Stage.docked(), k = on ? `${canvas.clientWidth}x${canvas.clientHeight}` : '';
+      if (k === sized && !dirty) return;
+      sized = k; dirty = false;
+      const F = on ? Stage.frame(canvas.parentElement, W / H) : null, px = on ? F.W * F.H : W * H;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2, Math.sqrt(3.2e6 / px)));
+      renderer.setSize(on ? F.W : W, on ? F.H : H, false);
+      Stage.aim(camera, F, W / H);
+    }
     scene.add(new THREE.HemisphereLight(lin(0xcfe6ff), lin(0x1a3a5c), 0.35));
     const sun = new THREE.DirectionalLight(lin(0xfff1e0), 1.5);
     sun.position.set(-13, 24, 36);
@@ -424,7 +435,7 @@ const Hyozan3D = (() => {
     for (const [x, z, s] of [[-15, 19, 2.2], [16.5, 17, 2.6], [-23, 6, 3], [24, 2, 3.4], [-28, -14, 4], [29, -18, 4.5], [6, 23, 1.3], [-5, 24.5, 1.0]]) {
       rock.add(crystal(rr, s, s * 0.5), iceShade(rr, SEA - 0.3, SEA + s * 0.4), (o) => { o.position.set(x, SEA - 0.25, z); o.scale.y = 0.55; });
     }
-    const sea = new THREE.Mesh(new THREE.CircleGeometry(64, 48), new THREE.MeshStandardMaterial({ color: lin(0x0d3552), roughness: 0.18, metalness: 0.35, envMapIntensity: 0.8 }));
+    const sea = new THREE.Mesh(new THREE.CircleGeometry(64, 48), new THREE.MeshStandardMaterial({ color: lin(0x0d3552), roughness: 0.55, metalness: 0.2, envMapIntensity: 0.8 }));
     sea.rotation.x = -Math.PI / 2; sea.position.y = SEA; sea.receiveShadow = true; scene.add(sea);
     const sky = new THREE.Mesh(new THREE.CylinderGeometry(64, 64, 74, 48, 1, true, Math.PI / 2, Math.PI), new THREE.MeshBasicMaterial({ map: backdropTex(), side: THREE.BackSide, toneMapped: false }));
     sky.position.y = SEA + 74 / 2 - 14; scene.add(sky);
@@ -703,7 +714,7 @@ const Hyozan3D = (() => {
       const fovT = (a.camMode === 'drama' || a.camMode === 'follow') && a.playing ? 52 : 38;
       if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * (1 - Math.exp(-2 * dt)); camera.updateProjectionMatrix(); }
 
-      renderer.render(scene, camera);
+      fitRes(); renderer.render(scene, camera);
       return pos ? [pos.x, pos.y, pos.z] : null;
     }
 

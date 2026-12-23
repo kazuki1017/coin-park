@@ -21,10 +21,17 @@
       t.setAttribute('aria-selected', String(on));
     });
     $$('.game').forEach((g) => g.classList.toggle('active', g.id === `game-${name}`));
+    dock();
     Games[name].show();
     try { history.replaceState(null, '', `#${name}`); } catch { /* file:// などで失敗しても無視 */ }
   }
 
+  // 全画面で台を開いている間は、台を画面いっぱいに映して、操作は上に重ねる（3Dが使えるときだけ）
+  function dock() {
+    const g = $('.game.active'), on = document.body.classList.contains('full') && current !== 'hall' && !!g && Stage.usable && !!$('.canvas-box, .hy-stage', g);
+    document.body.classList.toggle('dock', on);
+    if (g) g.scrollTop = 0;
+  }
   const listBtn = $('#listBtn');
   function openList(on) { document.body.classList.toggle('list-open', on); listBtn.setAttribute('aria-expanded', String(on)); }
   listBtn.addEventListener('click', () => openList(!document.body.classList.contains('list-open')));
@@ -39,6 +46,7 @@
   const realFull = () => document.fullscreenElement || document.webkitFullscreenElement;
   function setFull(on) {
     document.body.classList.toggle('full', on);
+    dock();
     fullBtn.setAttribute('aria-pressed', String(on));
     fullBtn.setAttribute('aria-label', on ? '全画面を終わる' : '全画面で表示');
     $('#fullLbl').textContent = on ? '元に戻す' : '全画面';

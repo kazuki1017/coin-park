@@ -377,14 +377,20 @@ const Pusher3D = (() => {
     const small = window.matchMedia && matchMedia('(max-width: 600px)').matches;   // スマホは少し軽くする
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2));
     renderer.setSize(SW, SH, false);
-    // 全画面で大きく映すときは、そのぶん細かく描く（ときどき幅を見る）
-    let fitN = 0, fitR = 1;
+    // 全画面では、画面いっぱいに描く（Stage.frame が、もとの枠の位置を決める）
+    let F = null, sized = '';
     const fitRes = () => {
-      if (fitN++ % 30) return;
-      const k = Math.max(1, Math.min(2, (canvas.clientWidth || SW) / SW));
-      if (Math.abs(k - fitR) < 0.05) return;
-      fitR = k; renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * k, small ? 1.5 : 2));
+      const on = Stage.docked(), k = on ? `${canvas.clientWidth}x${canvas.clientHeight}` : '';
+      if (k === sized && !dirty) return;
+      sized = k; dirty = false;
+      const box = canvas.parentElement; F = on ? Stage.frame(box, SW / SH) : null;
+      const px = on ? F.W * F.H : SW * SH;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2, Math.sqrt(3.2e6 / px)));
+      renderer.setSize(on ? F.W : SW, on ? F.H : SH, false);
+      Stage.aim(camera, F, SW / SH);
     };
+    let dirty = false;
+    window.addEventListener('resize', () => { dirty = true; });
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.82;
@@ -731,13 +737,15 @@ const Pusher3D = (() => {
     const tv = new THREE.Vector3();
     function project(x, y, z = 0) {
       tv.set(x - W / 2, z, y).project(camera);
-      return { x: (tv.x * 0.5 + 0.5) * SW, y: (-tv.y * 0.5 + 0.5) * SH, s: 1 };
+      const p = Stage.inFrame(tv, F);
+      return { x: p.x * SW, y: p.y * SH, s: 1 };
     }
 
     const ray = new THREE.Raycaster();
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -ZD);
     const hit = new THREE.Vector3();
     function pick(clientX, clientY, rect) {
+      if (F) rect = canvas.getBoundingClientRect();
       const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1));
       ray.setFromCamera(ndc, camera);
       return ray.ray.intersectPlane(plane, hit) ? hit.x + W / 2 : null;

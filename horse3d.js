@@ -185,6 +185,6 @@ const HorseCourse = (() => {
       x.putImageData(im, 0, 0); return true;
     },
     // ペンギンの頭の上の、画面の座標（応援の火花を出すため）
-    screenPos(i) { if (!A) return { x: W / 2, y: H / 2 }; const v = new THREE.Vector3(A.pens[i].x, 3, laneZ(i)).project(A.camera); return { x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H }; },
+    screenPos(i) { if (!A) return { x: W / 2, y: H / 2 }; const v = new THREE.Vector3(A.pens[i].x, 3, laneZ(i)).project(A.camera), p = Stage.inFrame(v, Stage.F); return { x: p.x * W, y: p.y * H }; },
   };
 })();
