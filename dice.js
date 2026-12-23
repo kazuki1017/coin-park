@@ -185,7 +185,7 @@
   function frame(now) {
     if (!anim) { draw(); return; }
     raf = requestAnimationFrame(frame);
-    let dt = Math.min(0.3, (now - last) / 1000);              // 描画が遅い端末でも、実時間どおりに進める（細かく刻んで計算）
+    let dt = Math.min(0.3, Math.max(0.001, (now - last) / 1000));              // 描画が遅い端末でも、実時間どおりに進める（細かく刻んで計算）
     last = now;
     while (dt > 0 && anim) { const h = Math.min(dt, 0.025); step(h); dt -= h; }
     draw();

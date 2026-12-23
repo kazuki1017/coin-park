@@ -571,6 +571,7 @@ const Hyozan3D = (() => {
     camera.position.copy(camPos);
     const v = new THREE.Vector3(), tmp = new THREE.Vector3(), spin = new THREE.Quaternion();
 
+    let warm = null;
     function render(a) {
       const dt = Math.min(0.05, a.dt || 0.016);
       for (const k of KEYS) groups[k].rotation.y = -a.wheelRot * TIER[k].spd;
@@ -714,7 +715,9 @@ const Hyozan3D = (() => {
       const fovT = (a.camMode === 'drama' || a.camMode === 'follow') && a.playing ? 52 : 38;
       if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * (1 - Math.exp(-2 * dt)); camera.updateProjectionMatrix(); }
 
-      fitRes(); renderer.render(scene, camera);
+      fitRes();
+      if (!warm) warm = Pusher3D.kit.brew(renderer, scene, camera);
+      if (warm()) renderer.render(scene, camera);
       return pos ? [pos.x, pos.y, pos.z] : null;
     }
 

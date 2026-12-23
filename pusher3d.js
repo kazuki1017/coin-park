@@ -759,6 +759,7 @@ const Pusher3D = (() => {
       rim: lin(0xffdca0), rimFever: lin(0xff5a34), rimLucky: lin(0x7dffbe),
     };
     let party = 0;                    // フィーバーの照明の効き具合（0〜1）
+    let warm = null;
     let jpLucky = null;
 
     function render(s) {
@@ -910,7 +911,9 @@ const Pusher3D = (() => {
         K[v].mesh.instanceColor.needsUpdate = true;
       }
 
-      fitRes(); renderer.render(scene, camera);
+      fitRes();
+      if (!warm) warm = brew(renderer, scene, camera);
+      if (warm()) renderer.render(scene, camera);
     }
 
     return {
@@ -927,8 +930,18 @@ const Pusher3D = (() => {
     };
   }
 
+  /* 質感のプログラム（シェーダー）は、1つずつ描きながら作ると、そのつど完成を待って画面が止まる。
+   * 先に全部を頼んでおき、並行して作らせる。返す関数は、そろったら true（待つ間は、描かずに待つ） */
+  function brew(renderer, scene, camera) {
+    const gl = renderer.getContext(), px = gl.getExtension('KHR_parallel_shader_compile'), t0 = performance.now();
+    renderer.debug.checkShaderErrors = false;                 // 調べると、完成を待ってしまう
+    renderer.compile(scene, camera);
+    let ok = !px;
+    return () => ok || (ok = performance.now() - t0 > 20000 || renderer.info.programs.every((p) => gl.getProgramParameter(p.program, px.COMPLETION_STATUS_KHR) !== false));
+  }
+
   // ほかの台（stage3d.js）でも、同じ素材を使う
-  const kit = { TAU, FONT, INK, lin, seeded, paint, steel, rub, letters, wood, sweep, medalTex, medalGeo, MEDAL };
+  const kit = { TAU, FONT, INK, lin, seeded, paint, steel, rub, letters, wood, sweep, medalTex, medalGeo, MEDAL, brew };
 
   return { create, kit };
 })();

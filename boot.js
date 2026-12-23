@@ -33,7 +33,7 @@
     if (g) g.scrollTop = 0;
   }
   const listBtn = $('#listBtn');
-  function openList(on) { document.body.classList.toggle('list-open', on); listBtn.setAttribute('aria-expanded', String(on)); }
+  function openList(on) { if (on) Decor.hang(); document.body.classList.toggle('list-open', on); listBtn.setAttribute('aria-expanded', String(on)); }
   listBtn.addEventListener('click', () => openList(!document.body.classList.contains('list-open')));
   $('#toHall').addEventListener('click', () => { select('hall'); window.scrollTo(0, 0); });
   tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.game)));

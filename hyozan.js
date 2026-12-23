@@ -1246,7 +1246,7 @@ const Hyozan = (() => {
   function frame(now) {
     if (!running) return;
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
     lastDt = dt;
     update(dt);
@@ -1264,6 +1264,7 @@ const Hyozan = (() => {
 
   registerGame('hyozan', {
     show() {
+      make3d();
       running = true; last = performance.now();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(frame);
@@ -1281,12 +1282,18 @@ const Hyozan = (() => {
     sim: (n, b) => HyozanCore.sim(n, b),
   });
 
-  if (glCv && typeof THREE !== 'undefined' && typeof Hyozan3D !== 'undefined') {
+  // 3D の台は、はじめて開いたときに作る（ページを開くときの待ち時間を減らす）
+  let made = false;
+  function make3d() {
+    if (made) return;
+    made = true;
+    if (!glCv) return;
+    if (typeof THREE === 'undefined' || typeof Hyozan3D === 'undefined') { glCv.hidden = true; return; }
     try {
       g3 = Hyozan3D.create({ canvas: glCv, W: 340, H: 430, tables: HyozanCore.TABLES, cellStyle, layout: HyozanCore.layout, onLost: drop3d });
       stage.classList.add('gl');
     } catch (err) { drop3d(); }
-  } else if (glCv) { glCv.hidden = true; }
+  }
 
   renderStatus();
   return {};

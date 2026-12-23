@@ -63,15 +63,21 @@ const Stage = (() => {
   const D = () => dummy || (dummy = new THREE.Object3D());
   // 色つきの頂点で、1つの形にまとめる（描画の回数を減らす）
   function bin() {
-    const P = [], N = [], C = [];
+    const P = [], N = [], C = [], nm = new THREE.Matrix3();
     const api = {
       add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) {
-        const g = geo.index ? geo.toNonIndexed() : geo.clone(), d = D();
+        const d = D(), A = geo.attributes, p = A.position.array, n = A.normal.array, own = A.color && A.color.array, c = color.isColor ? color : lin(color), ix = geo.index && geo.index.array;
         d.position.set(x, y, z); d.rotation.set(rx, ry, rz);
         if (Array.isArray(s)) d.scale.set(...s); else d.scale.setScalar(s);
-        d.updateMatrix(); g.applyMatrix4(d.matrix);
-        const p = g.attributes.position, n = g.attributes.normal, own = g.attributes.color, c = color.isColor ? color : lin(color);
-        for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); if (own) C.push(own.getX(i), own.getY(i), own.getZ(i)); else C.push(c.r, c.g, c.b); }
+        d.updateMatrix();
+        const m = d.matrix.elements, q = nm.getNormalMatrix(d.matrix).elements, len = ix ? ix.length : p.length / 3;
+        for (let k = 0; k < len; k++) {                // 部品は何百もあるので、写しを作らずに、直接計算する
+          const i = (ix ? ix[k] : k) * 3, a = p[i], b = p[i + 1], e = p[i + 2], u = n[i], v = n[i + 1], w = n[i + 2];
+          P.push(m[0] * a + m[4] * b + m[8] * e + m[12], m[1] * a + m[5] * b + m[9] * e + m[13], m[2] * a + m[6] * b + m[10] * e + m[14]);
+          const X = q[0] * u + q[3] * v + q[6] * w, Y = q[1] * u + q[4] * v + q[7] * w, Z = q[2] * u + q[5] * v + q[8] * w, L = Math.sqrt(X * X + Y * Y + Z * Z) || 1;
+          N.push(X / L, Y / L, Z / L);
+          if (own) C.push(own[i], own[i + 1], own[i + 2]); else C.push(c.r, c.g, c.b);
+        }
         return api;
       },
       geo() {
@@ -309,6 +315,21 @@ const Stage = (() => {
     R.toneMappingExposure = st.view.exposure || 0.9;
     R.render(st.view.scene, st.view.camera);
   }
+  // はじめて描く台は、シェーダーがそろうまで「準備中」を出して待つ。画面は止めない
+  function start(st) {
+    cancelAnimationFrame(raf);
+    st.host.classList.toggle('wait', !st.ready);
+    if (st.ready) { last = performance.now(); paintOnce(st, 0); raf = requestAnimationFrame(loop); return; }
+    if (st.warm) return;
+    st.warm = K.brew(R, st.view.scene, st.view.camera);
+    const look = () => {
+      if (!dead && !st.warm()) { setTimeout(look, 25); return; }
+      st.ready = true;
+      st.host.classList.remove('wait');
+      if (cur === st && !dead) start(st);
+    };
+    look();
+  }
   function loop(now) {
     if (!cur) return;
     raf = requestAnimationFrame(loop);
@@ -337,7 +358,7 @@ const Stage = (() => {
 
   // o: { host: 枠, w, h: 縦横の比, build(): { scene, camera, update(dt, t), exposure } }
   function define(o) {
-    const st = { o, host: null, view: null, t: 0, failed: false };
+    const st = { o, host: null, view: null, t: 0, failed: false, ready: false, warm: null };
     return {
       get ok() { return !!st.view && !dead; },
       get view() { return st.view; },
@@ -351,10 +372,7 @@ const Stage = (() => {
         st.host.classList.add('gl');
         cur = st; touch(st);
         size(st);
-        cancelAnimationFrame(raf);
-        last = performance.now();
-        paintOnce(st, 0);
-        raf = requestAnimationFrame(loop);
+        start(st);
         return true;
       },
       hide() { if (cur === st) { cur = null; cancelAnimationFrame(raf); } },
@@ -389,7 +407,7 @@ const Stage = (() => {
     target.getContext('2d').drawImage(canvas, 0, 0, w, h);
     scene.background = bg;
     R.setPixelRatio(pr); R.setSize(old.x, old.y, false);
-    if (cur) paintOnce(cur, 0);                           // 開いている台の絵を、すぐ戻す
+    if (cur && cur.ready) paintOnce(cur, 0);              // 開いている台の絵を、すぐ戻す
     return true;
   }
 

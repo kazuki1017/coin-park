@@ -52,7 +52,7 @@ python -m http.server 8765
 
 ## 技術メモ
 
-- 素の HTML / CSS / JavaScript。3D表示だけ [Three.js](https://threejs.org/) r149（MIT、`three.min.js` として同梱、ライセンスは `three-LICENSE.txt`）。
+- 素の HTML / CSS / JavaScript。3D表示だけ [Three.js](https://threejs.org/) r149（MIT、`three.min.js` として同梱、ライセンスは `three-LICENSE.txt`。シェーダーを並行して用意できるように、2か所だけ手を入れてある）。
 - 3Dの台は、`stage3d.js` が1つの WebGL を使い回して描きます（プッシャーと氷山クルーンだけ、専用）。絵や模様はすべて canvas で描いていて、画像ファイルはありません。WebGL が使えない端末では、2Dの表示で同じように遊べます。
 - チンチロのサイコロは物理計算です。止まるまでを先に計算し、決まっている目が上に来るよう、面の付け方を合わせてから再生します。
 - `Stage.advance(秒)` で、開いている台をコマ送りできます（表示の確認用。1コマの平均描画時間を返します）。

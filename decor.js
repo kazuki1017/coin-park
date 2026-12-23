@@ -86,17 +86,17 @@ const Decor = (() => {
   root.style.setProperty('--medal', badge(true));
   root.style.setProperty('--medal-off', badge(false));
 
-  $$('.tab').forEach((t) => {
+  $$('.tab').forEach((t) => { if (SIGNS[t.dataset.game]) { t.classList.add('sign'); t.setAttribute('aria-label', t.textContent.trim()); } });
+  // 台の一覧の看板。はじめて一覧を出すときに描く
+  let hung = false;
+  const hang = () => !hung && (hung = true) && $$('.tab.sign').forEach((t) => {
     const f = SIGNS[t.dataset.game];
-    if (!f) return;
     t.style.backgroundImage = art(360, 104, (x, w, h) => {
       f(x, w, h);
       const g = x.createLinearGradient(0, 0, 0, h);                // 裏の蛍光灯の、むら
       g.addColorStop(0, 'rgba(20,6,0,.42)'); g.addColorStop(0.4, 'rgba(255,230,180,.12)'); g.addColorStop(1, 'rgba(20,6,0,.38)');
       x.fillStyle = g; x.fillRect(0, 0, w, h);
     });
-    t.classList.add('sign');
-    t.setAttribute('aria-label', t.textContent.trim());
   });
-  return { signs: SIGNS, carpet };                       // フロア（hall3d.js）でも使う
+  return { signs: SIGNS, carpet, hang };                       // フロア（hall3d.js）でも使う
 })();

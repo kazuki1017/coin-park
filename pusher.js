@@ -99,14 +99,25 @@
     if (glCv) glCv.hidden = true;
     cv.classList.remove('overlay');
   }
-  if (glCv && typeof Pusher3D !== 'undefined') {
-    try {
-      view3d = Pusher3D.create({ canvas: glCv, W, H, R, ZD, GUTTER_Y, SW, SH, onLost: dropView3d });
-    } catch (err) {
-      view3d = null;
+  // 3D の台は、はじめて開いたときに作る（ページを開くときの待ち時間を減らす）
+  let made = false;
+  function make3d() {
+    if (made) return;
+    made = true;
+    if (glCv && typeof Pusher3D !== 'undefined') {
+      try {
+        view3d = Pusher3D.create({ canvas: glCv, W, H, R, ZD, GUTTER_Y, SW, SH, onLost: dropView3d });
+      } catch (err) {
+        view3d = null;
+      }
+    }
+    if (view3d) { glCv.hidden = false; cv.classList.add('overlay'); } else if (glCv) { glCv.hidden = true; }
+    if (viewBar) viewBar.hidden = !view3d;
+    if (view3d) {
+      const saved = store.get('coinpark.view', 'angle');
+      setView(view3d.views.some((v) => v.id === saved) ? saved : 'angle');
     }
   }
-  if (view3d) { glCv.hidden = false; cv.classList.add('overlay'); } else if (glCv) { glCv.hidden = true; }
 
   // 視点の切り替え（3D のときだけ）
   const viewBar = $('#viewBar');
@@ -121,11 +132,6 @@
     store.set('coinpark.view', name);
   }
   viewBtns.forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
-  if (viewBar) viewBar.hidden = !view3d;
-  if (view3d) {
-    const saved = store.get('coinpark.view', 'angle');
-    setView(view3d.views.some((v) => v.id === saved) ? saved : 'angle');
-  }
   let coinSeq = 0;
   const newCoin = (x, y, v) => ({
     id: ++coinSeq, x, y, vx: 0, vy: 0, v, pop: 0, fall: 0, kind: '', dx: 0, deck: false, z: 0,
@@ -134,6 +140,7 @@
   });
   const sfx = (name, ...args) => { if (!simulating) Sfx[name](...args); };
   const buzz = (p) => { if (!simulating) Haptics.buzz(p); };
+  const gain = (n) => { if (!simulating) Wallet.add(n); };              // 試運転では、持ち金を動かさない
   const prog = (ev, n = 1) => { if (!simulating) Progress.event(ev, n); };
   const xp = (n) => { if (!simulating) Progress.addXp(n); };
 
@@ -271,7 +278,6 @@
 
   // 台を、少し遊んだ後の状態にしておく（見えないところで先に動かす。残高・成績・演出は元に戻す）
   function warmUp(seconds) {
-    const before = Wallet.get();
     simulating = true;
     const dt = 1 / 60;
     let acc = 0;
@@ -287,7 +293,6 @@
     power = { stroke: 0, lucky: 0 };
     popups = []; particles = [];
     dropX = W / 2;
-    Wallet.add(before - Wallet.get());
   }
 
   function load() {
@@ -311,7 +316,7 @@
   }
 
   function save() {
-    if (simulating) return;
+    if (simulating || fresh) return;
     const r1 = (n) => Math.round(n * 10) / 10;
     const onTable = coins.filter((c) => !c.fall).map((c) => [r1(c.x), r1(c.y), c.v, c.deck ? 1 : 0, c.lv | 0]);
     const pending = incoming.map((g) => [r1(g.x), R + 8, g.v, 1]);
@@ -625,11 +630,11 @@
     stats.jp++;
     dbg.jpcWin++; dbg.jpcPaid += pay; dbg.slot += pay;
     stats.won += pay;
-    if (simulating) { Wallet.add(pay); return; }
+    if (simulating) { return; }
     renderPot();
     prog('jackpot'); prog('won', pay); prog('payout', pay); xp(30);
     DoubleUp.offer(pay, (amt) => {
-      if (amt > 0) Wallet.add(amt);
+      if (amt > 0) gain(amt);
       stats.won += amt - pay;
       renderStats();
     });
@@ -656,12 +661,12 @@
       if (!simulating && prize >= 15) {
         // 大きな当たりは、ダブルアップ（賭けるか、そのまま受け取るか）を選べる
         DoubleUp.offer(prize, (amt) => {
-          if (amt > 0) Wallet.add(amt);
+          if (amt > 0) gain(amt);
           stats.won += amt - prize;
           renderStats();
         });
       } else {
-        Wallet.add(prize);
+        gain(prize);
       }
       stats.won += prize;
       dbg.slot += prize;
@@ -913,7 +918,7 @@
     c.fall = 0.001;
     c.kind = inJp ? 'jp' : 'pay';
     const val = (feverT > 0 ? c.v * 2 : c.v) * COIN_GAIN;      // FEVER 中は、さらに2倍
-    Wallet.add(val);
+    gain(val);
     stats.won += val;
     popups.push({ x: c.x, y: H + 22, text: `+${val}`, t: 0, color: feverT > 0 ? '#ff9ad8' : '#f5c242' });
     burst(c.x, H - 4, c.v >= 3 ? 10 : 4, c.v >= 10 ? ['#ff5a6e', '#ffd3d8'] : ['#f5c242', '#fff1b0'], 90, 0.5);
@@ -930,7 +935,7 @@
     prog('combo', combo);
     if (combo >= 6 && combo % 6 === 0) {
       const bonus = 1;
-      Wallet.add(bonus);
+      gain(bonus);
       stats.won += bonus;
       prog('won', bonus);
       popups.push({ x: W / 2, y: H - 40, text: `COMBO BONUS +${bonus}`, t: 0, color: '#3ddc97' });
@@ -1495,7 +1500,7 @@
 
   function frame(t) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (t - last) / 1000);
+    const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000));
     last = t;
     const t0 = performance.now();
     update(dt);
@@ -1554,6 +1559,7 @@
   powerBtns.forEach((b) => b.addEventListener('click', () => usePower(b.dataset.power)));
   resetBtn.addEventListener('click', () => {
     if (!confirm('台のコインを最初の状態に戻します。（手持ちのコインは変わりません）')) return;
+    fresh = false;
     initTable();
     pots = { ...POT_START };
     renderPot();
@@ -1579,13 +1585,16 @@
   dropBtn.disabled = Wallet.get() < 1;
   Progress.onChange(renderPowers);
 
-  if (!load()) initTable();
+  // はじめての台は、少し動かして山を作る。時間がかかるので、台を開くか、コインが入るときまで待つ
+  let fresh = !load();
+  function lay() { if (fresh) { fresh = false; initTable(); } }
   renderPot();
   renderStats();
   renderPowers();
 
   /* ───── 調整用：画面なしで高速シミュレーション ───── */
   function sim(seconds, rate, warmup = 0, opts = {}) {
+    lay();
     const snap = JSON.stringify({ coins, incoming, front, dir, phase, fmCur, pots, stats, feverT, power, combo, comboT });
     const before = Wallet.get();
     const wasAuto = auto;
@@ -1628,6 +1637,7 @@
 
   registerGame('pusher', {
     show() {
+      make3d(); lay();
       last = performance.now();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(frame);
@@ -1641,7 +1651,7 @@
       Sfx.ambient(0, 0, 0);
     },
     sim,
-    startFever,
-    shower,
+    startFever(sec) { lay(); startFever(sec); },
+    shower(n) { lay(); shower(n); },
   });
 })();

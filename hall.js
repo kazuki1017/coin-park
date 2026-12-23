@@ -141,7 +141,7 @@
   }
   function fallback() {
     if (!shown) return;
-    document.body.classList.add('no-hall');
+    document.body.classList.add('no-hall'); Decor.hang();
     setTimeout(() => { if (window.App && App.current === 'hall') App.select('pusher'); }, 0);
   }
   window.addEventListener('resize', () => { if (shown) fit(true); });
