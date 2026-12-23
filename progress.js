@@ -24,6 +24,7 @@ const Progress = (() => {
     { id: 'gacha3', ev: 'gachaPull', mode: 'sum', target: 3, reward: 50, text: '図鑑のガチャを3回引く' },
     { id: 'slot20', ev: 'slotPlay', mode: 'sum', target: 20, reward: 60, text: 'ペンギンスロットを20回転する' },
     { id: 'dice3', ev: 'diceWin', mode: 'sum', target: 3, reward: 60, text: 'チンチロで3回勝つ' },
+    { id: 'sushi3', ev: 'sushiWin', mode: 'sum', target: 3, reward: 60, text: '流氷亭で注文を3回そろえる' },
   ];
 
   // 期間限定イベント中だけ、毎日1つ増える（報酬は、ふつうの約2〜3倍）
@@ -58,10 +59,11 @@ const Progress = (() => {
     { id: 'slotwin', text: 'スロット初揃い', desc: 'ペンギンスロット', test: (s) => s.total.slotWin >= 1 },
     { id: 'slot100', text: '100回転', desc: 'ペンギンスロット', test: (s) => s.total.slotPlay >= 100 },
     { id: 'dice10', text: 'チンチロ10勝', desc: '親に10回勝つ', test: (s) => s.total.diceWin >= 10 },
+    { id: 'sushi10', text: '一人前', desc: '流氷亭で10回そろえる', test: (s) => s.total.sushiWin >= 10 },
   ];
   const ACH_REWARD = 50;
 
-  const TOTAL_KEYS = ['drop', 'won', 'fever', 'jpEntry', 'jackpot', 'bigCoin', 'tossWin', 'catchPlay', 'catchPts', 'blizzard', 'hyoPlay', 'bingoPlay', 'bingoWin', 'racePlay', 'raceWin', 'pjpWin', 'gachaPull', 'slotPlay', 'slotWin', 'dicePlay', 'diceWin'];
+  const TOTAL_KEYS = ['drop', 'won', 'fever', 'jpEntry', 'jackpot', 'bigCoin', 'tossWin', 'catchPlay', 'catchPts', 'blizzard', 'hyoPlay', 'bingoPlay', 'bingoWin', 'racePlay', 'raceWin', 'pjpWin', 'gachaPull', 'slotPlay', 'slotWin', 'dicePlay', 'diceWin', 'sushiPlay', 'sushiWin'];
   const REC_KEYS = ['combo', 'streak', 'catch', 'payout', 'rush', 'bingoLines', 'longshot'];
 
   const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -215,7 +217,7 @@ const Progress = (() => {
   const HKEY = 'coinpark.hist';
   const GAME_LABEL = {
     pusher: 'コインプッシャー', hyozan: '氷山クルーン', bingo: 'ボール抽選', horse: 'ペンギンダービー',
-    slot: 'ペンギンスロット', dice: 'チンチロ', toss: 'コイントス', catch: 'コインキャッチ', pjp: '共通ジャックポット',
+    slot: 'ペンギンスロット', dice: 'チンチロ', sushi: '流氷亭', toss: 'コイントス', catch: 'コインキャッチ', pjp: '共通ジャックポット',
   };
   const DAYS_SHOWN = 14;
   const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;

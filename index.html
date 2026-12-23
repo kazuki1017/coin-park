@@ -8,7 +8,7 @@
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・氷山クルーン・ボール抽選・ペンギンダービー・コイントス・コインキャッチが遊べるコインゲームサイト。図鑑・ミッション・期間限定イベントも。">
 <script src="guard.js?v=20261222p"></script>
-<link rel="stylesheet" href="style.css?v=20261223b">
+<link rel="stylesheet" href="style.css?v=20261223c">
 </head>
 <body>
 
@@ -45,6 +45,7 @@
   <button class="tab" role="tab" data-game="horse">ペンギンダービー</button>
   <button class="tab" role="tab" data-game="slot">ペンギンスロット</button>
   <button class="tab" role="tab" data-game="dice">チンチロ</button>
+  <button class="tab" role="tab" data-game="sushi">流氷亭</button>
   <button class="tab" role="tab" data-game="toss">コイントス</button>
   <button class="tab" role="tab" data-game="catch">コインキャッチ</button>
   <button class="tab" role="tab" data-game="zukan">図鑑</button>
@@ -457,6 +458,50 @@
     </details>
   </section>
 
+  <!-- ───── 流氷亭 ───── -->
+  <section class="game" id="game-sushi">
+    <p class="lead">流れる氷に、板前がシャリを4つ投げます。注文のネタが全部にぎれたら、配当。</p>
+    <div class="canvas-box ss-box" id="ssBox"><canvas id="ssCv" aria-label="流氷とネタ"></canvas></div>
+    <p id="ssMsg" class="msg" aria-live="polite">注文を選んで、にぎる。</p>
+    <div class="row controls" id="ssDeal" hidden>
+      <button class="primary" id="ssTake">受け取る</button>
+      <button class="seg" id="ssSell">競りに出す</button>
+    </div>
+    <div class="row controls" id="ssFish" hidden role="group" aria-label="釣り穴">
+      <button class="seg" data-sshole="0">左の穴</button>
+      <button class="seg" data-sshole="1">中の穴</button>
+      <button class="seg" data-sshole="2">右の穴</button>
+    </div>
+    <div class="ss-slips" id="ssSlips" role="group" aria-label="注文票"></div>
+    <div class="ss-keys" id="ssKeys" role="group" aria-label="自分の注文を書く"></div>
+    <div class="row bets" role="group" aria-label="1枚のベット">
+      <button class="chip" data-ssbet="10">10</button>
+      <button class="chip" data-ssbet="50">50</button>
+      <button class="chip" data-ssbet="100">100</button>
+      <button class="chip" id="ssErase">自分の注文を消す</button>
+    </div>
+    <div class="row controls"><button class="primary" id="ssGo">にぎる（<span id="ssCost">10</span>）</button></div>
+    <div class="stats">
+      <div>えさ <b id="ssBait">0 / 3</b></div>
+      <div>いけす <b id="ssPool">0</b></div>
+      <div>投入 <b id="ssIn">0</b></div>
+      <div>獲得 <b id="ssWon">0</b></div>
+      <div>収支 <b id="ssNet">0</b></div>
+      <div>最高 <b id="ssBest">0</b></div>
+    </div>
+    <details class="howto">
+      <summary>遊び方・確率</summary>
+      <ul>
+        <li>流氷は14枚：たまご4 ／ サーモン3 ／ えび2 ／ いか2 ／ いくら1 ／ うに1 ／ 氷の穴1。シャリは、どの氷にも同じ確率で落ち、同じ氷には2度落ちません。15%の確率で、おまけの5つ目があります。</li>
+        <li>賭ける注文票を選びます（何枚でも）。お客の注文のほかに、自分で2〜4貫を書けます。ベットは、1枚ごとの枚数です。</li>
+        <li>オッズは、その注文がそろう確率から計算しています（0.82 ÷ 確率）。</li>
+        <li><b>競り</b>：当たった分を、競りに出せます。値が上がるうちに売れば、その倍率。値崩れすると、半額。どこで売っても、期待値は同じ1倍です。×5で、自動で落札。</li>
+        <li><b>一本釣り</b>：ベットの10%が、いけすに貯まります。シャリが氷の穴に落ちると、えさ1個。3個で釣りに行き、いけすの40%・70%・100%のどれか（同じ確率）をもらえます。残りは、次に持ち越し。穴の場所による差は、ありません。</li>
+        <li>還元率は、約91%（注文 約81% ＋ いけす10%）。スペースキーでも、にぎる・売る・受け取るができます。</li>
+      </ul>
+    </details>
+  </section>
+
   <!-- ───── ランキング ───── -->
   <section class="game" id="game-rank">
     <p class="lead">この端末の中だけの、自己ベストです（ほかの人との比較はできません）。</p>
@@ -465,7 +510,7 @@
     <ol class="rk-list" id="rkHit"></ol>
     <h2 class="q-h">1プレイ　タブを開いてから離れるまでの収支</h2>
     <ol class="rk-list" id="rkPlay"></ol>
-    <p class="rk-note">一撃：ビンゴ1抽選・競馬1レース・氷山クルーン1球・スロット1回転・チンチロ1勝負・コインプッシャーの大当たりなど。1プレイは、純増が20以上のときに記録します。</p>
+    <p class="rk-note">一撃：ビンゴ1抽選・競馬1レース・氷山クルーン1球・スロット1回転・チンチロ1勝負・流氷亭1回・コインプッシャーの大当たりなど。1プレイは、純増が20以上のときに記録します。</p>
     <button class="ghost" id="rkClear">記録を消す</button>
   </section>
 
@@ -551,39 +596,41 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script src="main.js?v=20261223b"></script>
-<script src="season.js?v=20261223b"></script>
-<script src="progress.js?v=20261223b"></script>
-<script src="sharedjp.js?v=20261223b"></script>
-<script src="ranking.js?v=20261223b"></script>
+<script src="main.js?v=20261223c"></script>
+<script src="season.js?v=20261223c"></script>
+<script src="progress.js?v=20261223c"></script>
+<script src="sharedjp.js?v=20261223c"></script>
+<script src="ranking.js?v=20261223c"></script>
 <script src="three.min.js?v=20261222p"></script>
-<script src="pusher3d.js?v=20261223b"></script>
-<script src="stage3d.js?v=20261223b"></script>
-<script src="figures3d.js?v=20261223b"></script>
-<script src="slot3d.js?v=20261223b"></script>
-<script src="dice3d.js?v=20261223b"></script>
-<script src="toss3d.js?v=20261223b"></script>
-<script src="catch3d.js?v=20261223b"></script>
-<script src="bingo3d.js?v=20261223b"></script>
-<script src="gacha3d.js?v=20261223b"></script>
-<script src="horse3d.js?v=20261223b"></script>
-<script src="toss.js?v=20261223b"></script>
-<script src="catch.js?v=20261223b"></script>
-<script src="pusher.js?v=20261223b"></script>
-<script src="doubleup.js?v=20261223b"></script>
-<script src="jpchallenge.js?v=20261223b"></script>
-<script src="hyozan-core.js?v=20261223b"></script>
-<script src="hyozan-phys.js?v=20261223b"></script>
-<script src="hyozan3d.js?v=20261223b"></script>
-<script src="hyozan-sfx.js?v=20261223b"></script>
-<script src="hyozan.js?v=20261223b"></script>
-<script src="bingo.js?v=20261223b"></script>
-<script src="horse.js?v=20261223b"></script>
-<script src="slot.js?v=20261223b"></script>
-<script src="dice.js?v=20261223b"></script>
-<script src="collection.js?v=20261223b"></script>
-<script src="wheel.js?v=20261223b"></script>
-<script src="decor.js?v=20261223b"></script>
-<script src="boot.js?v=20261223b"></script>
+<script src="pusher3d.js?v=20261223c"></script>
+<script src="stage3d.js?v=20261223c"></script>
+<script src="figures3d.js?v=20261223c"></script>
+<script src="slot3d.js?v=20261223c"></script>
+<script src="dice3d.js?v=20261223c"></script>
+<script src="toss3d.js?v=20261223c"></script>
+<script src="catch3d.js?v=20261223c"></script>
+<script src="bingo3d.js?v=20261223c"></script>
+<script src="gacha3d.js?v=20261223c"></script>
+<script src="horse3d.js?v=20261223c"></script>
+<script src="sushi3d.js?v=20261223c"></script>
+<script src="toss.js?v=20261223c"></script>
+<script src="catch.js?v=20261223c"></script>
+<script src="pusher.js?v=20261223c"></script>
+<script src="doubleup.js?v=20261223c"></script>
+<script src="jpchallenge.js?v=20261223c"></script>
+<script src="hyozan-core.js?v=20261223c"></script>
+<script src="hyozan-phys.js?v=20261223c"></script>
+<script src="hyozan3d.js?v=20261223c"></script>
+<script src="hyozan-sfx.js?v=20261223c"></script>
+<script src="hyozan.js?v=20261223c"></script>
+<script src="bingo.js?v=20261223c"></script>
+<script src="horse.js?v=20261223c"></script>
+<script src="slot.js?v=20261223c"></script>
+<script src="dice.js?v=20261223c"></script>
+<script src="sushi.js?v=20261223c"></script>
+<script src="collection.js?v=20261223c"></script>
+<script src="wheel.js?v=20261223c"></script>
+<script src="decor.js?v=20261223c"></script>
+<script src="boot.js?v=20261223c"></script>
 </body>
 </html>

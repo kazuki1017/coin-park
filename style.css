@@ -704,9 +704,9 @@ body.season-winter::before { z-index: -1; opacity: .4; }
 
 /* ゲーム選択：光る看板。消えている看板は、暗い */
 .tabs { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; margin: 0 auto; padding: 8px; background: #1b0f09; }
-.tab, .tab:nth-child(n+5) { grid-column: span 3; flex: none; min-width: 0; border: 0; border-radius: 3px; padding: 9px 2px; font-size: .84rem; font-weight: 800; color: #d9c9a8; background-color: #3a2a1d; }
-.tab:nth-child(n+9) { grid-column: span 4; padding: 9px 4px; }
-.tab.sign { aspect-ratio: 360 / 104; padding: 0; color: transparent; background-size: 100% 100%; filter: brightness(.5) saturate(.85); transition: filter .5s; box-shadow: 0 0 0 1px #000; }
+.tab, .tab:nth-child(n+5) { grid-column: span 4; flex: none; min-width: 0; border: 0; border-radius: 3px; padding: 9px 2px; font-size: .84rem; font-weight: 800; color: #d9c9a8; background-color: #3a2a1d; }
+.tab:nth-child(n+10) { padding: 9px 4px; }
+.tab.sign { aspect-ratio: 360 / 90; padding: 0; color: transparent; background-size: 100% 100%; filter: brightness(.5) saturate(.85); transition: filter .5s; box-shadow: 0 0 0 1px #000; }
 .tab.sign:hover { filter: brightness(.78); transition-duration: .08s; }
 .tab.active { background-color: #efe0bd; color: #2b1a10; box-shadow: none; }
 .tab.sign.active { color: transparent; filter: none; transition-duration: .08s; box-shadow: 0 0 0 2px #ffdc96, 0 0 14px rgba(255,190,90,.45); }
@@ -823,3 +823,25 @@ footer { border: 0; color: #cbb893; text-shadow: 0 1px 2px #000; }
 .wallet .count { flex: none; }
 .wallet .ghost { white-space: nowrap; }
 @media (max-width: 480px) { .wallet { gap: 6px; padding: 6px 8px; justify-content: space-between; } .wallet .count { font-size: 1.05rem; } .wallet .ghost { padding: 5px 7px; font-size: .72rem; } }
+
+/* 流氷亭：伝票と、ネタの札 */
+.ss-box.gl { max-width: 520px; }
+.ss-slips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 640px; margin: 14px auto 10px; }
+.ss-slip { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px 7px; border: 0; border-top: 6px solid #27476b; border-radius: 2px; background: #f4ead0; color: #2b1a10; box-shadow: 0 3px 8px rgba(0,0,0,.45); font: inherit; cursor: pointer; }
+.ss-slip.own { border-top-color: #b8402a; }
+.ss-slip.on { background: #ffe08a; box-shadow: 0 0 0 3px #f4c04a, 0 3px 8px rgba(0,0,0,.45); }
+.ss-slip:disabled { cursor: default; opacity: 1; }
+.ss-slip:disabled:not(.on) { filter: brightness(.66); }
+.ss-slip.done { background: #cfe8b4; }
+.ss-who { font-size: .82rem; }
+.ss-pcs { display: flex; flex-wrap: wrap; justify-content: center; min-height: 72px; align-content: center; }
+.ss-pc { width: 36px; height: 36px; background: none; border-radius: 0; }
+.ss-pc.ok { border-radius: 50%; box-shadow: 0 0 0 2.5px #c4331f; }
+.ss-odds { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-weight: 900; color: #a5270f; }
+.ss-keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-width: 640px; margin: 0 auto 10px; }
+.ss-key { display: flex; flex-direction: column; align-items: center; padding: 5px 2px; border: 0; border-radius: 3px; background: #d9b98a; color: #2b1a10; font: inherit; font-size: .76rem; font-weight: 800; box-shadow: 0 3px 0 #1b0f09; cursor: pointer; }
+.ss-key small { color: #6b3a1c; }
+.ss-key:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+.ss-key:disabled { opacity: .5; cursor: default; }
+#ssDeal[hidden], #ssFish[hidden], #ssTake[hidden] { display: none; }
+@media (max-width: 520px) { .ss-slips { grid-template-columns: repeat(2, 1fr); } .ss-pcs { min-height: 40px; } .ss-keys { grid-template-columns: repeat(3, 1fr); } }

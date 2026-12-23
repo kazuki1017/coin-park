@@ -13,7 +13,7 @@ const Ranking = (() => {
   const MIN_PLAY = 20;                                  // 1プレイの記録に入れる最小の純増
   const LABEL = {
     pusher: 'コインプッシャー', hyozan: '氷山クルーン', bingo: 'ボール抽選', horse: 'ペンギンダービー',
-    slot: 'ペンギンスロット', dice: 'チンチロ', toss: 'コイントス', catch: 'コインキャッチ',
+    slot: 'ペンギンスロット', dice: 'チンチロ', sushi: '流氷亭', toss: 'コイントス', catch: 'コインキャッチ',
   };
 
   const num = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);
