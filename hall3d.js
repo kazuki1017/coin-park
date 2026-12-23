@@ -267,8 +267,10 @@ const Hall3D = (() => {
       const [gx, gz] = me.path[0], dx = gx - me.x, dz = gz - me.z, L = Math.hypot(dx, dz); sp = 3.6;
       if (L <= sp * dt + 0.02) { me.x = gx; me.z = gz; me.path.shift(); if (!me.path.length && me.goal) { const id = me.goal; me.goal = null; enter(id); } return; }
       vx = dx / L; vz = dz / L;
-      const a = Math.atan2(-dx, -dz); me.yaw += Math.atan2(Math.sin(a - me.yaw), Math.cos(a - me.yaw)) * Math.min(1, dt * 5);
-      me.pitch += (-0.05 - me.pitch) * Math.min(1, dt * 3);
+      if (!me.look) {                                         // 歩くあいだに見回したら、向きはまかせる
+        const a = Math.atan2(-dx, -dz); me.yaw += Math.atan2(Math.sin(a - me.yaw), Math.cos(a - me.yaw)) * Math.min(1, dt * 5);
+        me.pitch += (-0.05 - me.pitch) * Math.min(1, dt * 3);
+      }
     } else return;
     const nx = me.x + vx * sp * dt, nz = me.z + vz * sp * dt, r = me.path.length ? R - 0.06 : R;
     if (free(nx, me.z, r)) { me.x = nx; me.moving = true; } if (free(me.x, nz, r)) { me.z = nz; me.moving = true; }
@@ -297,14 +299,15 @@ const Hall3D = (() => {
     get ok() { return !!stage && stage.ok; },
     // 台から戻る：その台の前に立って、台を見ている
     from(id) { const s = by[id]; if (!s) return; [me.x, me.z] = front(s); me.yaw = s.ry; me.pitch = -0.05; me.last = id; back = Stage.calm ? 0 : 1; },
-    goTo(id) { const s = by[id]; if (!s || zoom) return; me.path = route([me.x, me.z], front(s)); me.goal = id; if (!me.path.length) enter(id); },
+    goTo(id) { const s = by[id]; if (!s || zoom) return; const n = facing(); if (n && n.id === id) { enter(id); return; } me.look = false; me.path = route([me.x, me.z], front(s)); me.goal = id; if (!me.path.length) enter(id); },
     tap(e) {
       const h = stage.hit(e, [...V.hits, V.ground]);
-      if (!h || zoom) return;
+      if (!h || zoom) return !!zoom;
       if (h.object.userData.id) this.goTo(h.object.userData.id);
-      else { me.goal = null; me.path = route([me.x, me.z], [h.point.x, h.point.z]); }
+      else { me.look = false; me.goal = null; me.path = route([me.x, me.z], [h.point.x, h.point.z]); }
+      return true;
     },
-    turn(dx, dy) { me.yaw += dx; me.pitch = Math.max(-0.9, Math.min(0.7, me.pitch + dy)); },
+    turn(dx, dy) { if (zoom) return; me.look = true; me.yaw += dx; me.pitch = Math.max(-0.9, Math.min(0.7, me.pitch + dy)); },
     get guests() { return V ? V.guests : []; },
     route, front, free,
   };

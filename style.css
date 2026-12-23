@@ -855,10 +855,16 @@ body:not(.list-open):not(.no-hall) .tabs { display: none; }
 .no-hall .floorbar { display: none; }
 .in-hall .top, .in-hall .pjp, .in-hall .floorbar, .in-hall .tabs, .in-hall main, .in-hall .bulbs, .in-hall .season { max-width: 1080px; }
 #game-hall { padding: 10px 12px 14px; }
-.canvas-box.hall-box, .canvas-box.hall-box.gl { max-width: min(1040px, calc((100vh - 130px) * 1.7778)); margin-bottom: 10px; cursor: grab; user-select: none; -webkit-user-select: none; }
-.canvas-box.hall-box:active { cursor: grabbing; }
+/* なぞった指で、まわりの文字が選択されないように（文字の入力欄は、のぞく） */
+body.in-hall, .canvas-box, .floorbar, button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+.canvas-box.hall-box, .canvas-box.hall-box.gl { max-width: min(1040px, calc((100vh - 130px) * 1.7778)); margin-bottom: 10px; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.hall-aim { display: none; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -5px 0 0 -5px; border: 1px solid #2b1a10; border-radius: 50%; background: #fff6dc; pointer-events: none; }
+.locked > .hall-aim { display: block; }
+#hallGo .ekey { display: none; }
+.locked > #hallGo .ekey { display: inline; }
 .canvas-box.hall-box.tall, .canvas-box.hall-box.tall.gl { max-width: min(100%, calc((100vh - 170px) * .8)); }
-.hall-box .stage3d { touch-action: pan-y; }
+.hall-box .stage3d { touch-action: none; }
 .canvas-box.gl > .hall-map.over { left: 10px; top: 10px; width: 132px; height: 104px; border-radius: 4px; pointer-events: none; }
 .tall.canvas-box.gl > .hall-map.over { width: 96px; height: 76px; }
 #hallGo { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); white-space: nowrap; }
@@ -866,8 +872,9 @@ body:not(.list-open):not(.no-hall) .tabs { display: none; }
 #hallGo[hidden] { display: none; }
 .hall-pad { display: none; position: absolute; right: 10px; bottom: 84px; grid-template-columns: repeat(3, 46px); gap: 5px; }
 .hall-pad button { height: 46px; border: 0; border-radius: 8px; background: rgba(18,10,6,.66); color: #efe0bd; font-size: 1.05rem; touch-action: none; user-select: none; -webkit-user-select: none; }
-.hall-pad button:active { background: #f4c04a; color: #2b1a10; }
+.hall-pad button.on { background: #f4c04a; color: #2b1a10; }
 .hall-pad button:first-child { grid-column: 2; }
 .hall-pad button:nth-child(2) { grid-column: 1; }
 @media (pointer: coarse) { .hall-pad { display: grid; } .hall-help .kb { display: none; } }
+@media not all and (pointer: coarse) { .hall-help .tc { display: none; } }
 .hall-help { margin: 0; color: #d8c5a0; font-size: .84rem; }

@@ -8,7 +8,7 @@
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・氷山クルーン・ボール抽選・ペンギンダービー・コイントス・コインキャッチが遊べるコインゲームサイト。図鑑・ミッション・期間限定イベントも。">
 <script src="guard.js?v=20261222p"></script>
-<link rel="stylesheet" href="style.css?v=20261223d">
+<link rel="stylesheet" href="style.css?v=20261223f">
 </head>
 <body>
 
@@ -63,12 +63,13 @@
   <section class="game" id="game-hall">
     <div class="canvas-box hall-box" id="hallBox" aria-label="ゲームセンターのフロア。歩いて台を選ぶ">
       <canvas class="over hall-map" id="hallMap" aria-hidden="true"></canvas>
-      <button class="primary" id="hallGo" hidden><span id="hallName"></span>　遊ぶ</button>
+      <button class="primary" id="hallGo" hidden><span id="hallName"></span>　遊ぶ<span class="ekey">（E）</span></button>
+      <span class="hall-aim" aria-hidden="true"></span>
       <div class="hall-pad" id="hallPad" aria-label="歩く">
         <button data-k="f" aria-label="前へ">▲</button><button data-k="tl" aria-label="左を向く">◀</button><button data-k="b" aria-label="後ろへ">▼</button><button data-k="tr" aria-label="右を向く">▶</button>
       </div>
     </div>
-    <p class="hall-help">床や台を押すと、そこまで歩きます。ドラッグで見回し。<span class="kb">キーは WASD・矢印、Shift で早歩き、E で遊ぶ。</span></p>
+    <p class="hall-help"><span class="tc">スワイプで見回し。床や台を押すと、そこまで歩きます。</span><span class="kb">画面をクリックすると、マウスで見回せます（Esc で戻る）。もう一度クリックで、中央の台や床へ歩きます。キーは WASD・矢印、Shift で早歩き、E で遊ぶ。</span></p>
   </section>
 
   <!-- ───── コイントス ───── -->
@@ -613,43 +614,43 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script src="main.js?v=20261223d"></script>
-<script src="season.js?v=20261223d"></script>
-<script src="progress.js?v=20261223d"></script>
-<script src="sharedjp.js?v=20261223d"></script>
-<script src="ranking.js?v=20261223d"></script>
+<script src="main.js?v=20261223f"></script>
+<script src="season.js?v=20261223f"></script>
+<script src="progress.js?v=20261223f"></script>
+<script src="sharedjp.js?v=20261223f"></script>
+<script src="ranking.js?v=20261223f"></script>
 <script src="three.min.js?v=20261222p"></script>
-<script src="pusher3d.js?v=20261223d"></script>
-<script src="stage3d.js?v=20261223d"></script>
-<script src="figures3d.js?v=20261223d"></script>
-<script src="slot3d.js?v=20261223d"></script>
-<script src="dice3d.js?v=20261223d"></script>
-<script src="toss3d.js?v=20261223d"></script>
-<script src="catch3d.js?v=20261223d"></script>
-<script src="bingo3d.js?v=20261223d"></script>
-<script src="gacha3d.js?v=20261223d"></script>
-<script src="horse3d.js?v=20261223d"></script>
-<script src="sushi3d.js?v=20261223d"></script>
-<script src="toss.js?v=20261223d"></script>
-<script src="catch.js?v=20261223d"></script>
-<script src="pusher.js?v=20261223d"></script>
-<script src="doubleup.js?v=20261223d"></script>
-<script src="jpchallenge.js?v=20261223d"></script>
-<script src="hyozan-core.js?v=20261223d"></script>
-<script src="hyozan-phys.js?v=20261223d"></script>
-<script src="hyozan3d.js?v=20261223d"></script>
-<script src="hyozan-sfx.js?v=20261223d"></script>
-<script src="hyozan.js?v=20261223d"></script>
-<script src="bingo.js?v=20261223d"></script>
-<script src="horse.js?v=20261223d"></script>
-<script src="slot.js?v=20261223d"></script>
-<script src="dice.js?v=20261223d"></script>
-<script src="sushi.js?v=20261223d"></script>
-<script src="collection.js?v=20261223d"></script>
-<script src="wheel.js?v=20261223d"></script>
-<script src="decor.js?v=20261223d"></script>
-<script src="hall3d.js?v=20261223d"></script>
-<script src="hall.js?v=20261223d"></script>
-<script src="boot.js?v=20261223d"></script>
+<script src="pusher3d.js?v=20261223f"></script>
+<script src="stage3d.js?v=20261223f"></script>
+<script src="figures3d.js?v=20261223f"></script>
+<script src="slot3d.js?v=20261223f"></script>
+<script src="dice3d.js?v=20261223f"></script>
+<script src="toss3d.js?v=20261223f"></script>
+<script src="catch3d.js?v=20261223f"></script>
+<script src="bingo3d.js?v=20261223f"></script>
+<script src="gacha3d.js?v=20261223f"></script>
+<script src="horse3d.js?v=20261223f"></script>
+<script src="sushi3d.js?v=20261223f"></script>
+<script src="toss.js?v=20261223f"></script>
+<script src="catch.js?v=20261223f"></script>
+<script src="pusher.js?v=20261223f"></script>
+<script src="doubleup.js?v=20261223f"></script>
+<script src="jpchallenge.js?v=20261223f"></script>
+<script src="hyozan-core.js?v=20261223f"></script>
+<script src="hyozan-phys.js?v=20261223f"></script>
+<script src="hyozan3d.js?v=20261223f"></script>
+<script src="hyozan-sfx.js?v=20261223f"></script>
+<script src="hyozan.js?v=20261223f"></script>
+<script src="bingo.js?v=20261223f"></script>
+<script src="horse.js?v=20261223f"></script>
+<script src="slot.js?v=20261223f"></script>
+<script src="dice.js?v=20261223f"></script>
+<script src="sushi.js?v=20261223f"></script>
+<script src="collection.js?v=20261223f"></script>
+<script src="wheel.js?v=20261223f"></script>
+<script src="decor.js?v=20261223f"></script>
+<script src="hall3d.js?v=20261223f"></script>
+<script src="hall.js?v=20261223f"></script>
+<script src="boot.js?v=20261223f"></script>
 </body>
 </html>

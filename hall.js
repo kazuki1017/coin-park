@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * フロアの操作：歩く（キー・画面の矢印・床を押す）、見回す（ドラッグ）、台を選ぶ、案内図。
+ * フロアの操作：歩く（キー・画面の矢印・床を押す）、見回す（スワイプ・マウス）、台を選ぶ、案内図。
  * 3Dが使えないときは、フロアを出さず、これまでの看板のボタンで選ぶ。
  */
 (() => {
@@ -13,21 +13,56 @@
 
   Hall3D.init({ w: shape()[0], h: shape()[1], enter: (id) => { if (window.App && App.current === 'hall') App.select(id); } });
 
-  /* ───── 見回す・押す ───── */
-  let drag = null;
+  /* ───── 見回す・押す ─────
+   * 指：矢印のほかは、どこからでもスワイプで見回す（右へなぞると右を向く）。押すと、そこへ歩く。
+   * マウス：クリックでマウスを預かり、動かすだけで見回す。もう一度クリックで、中央の台や床へ歩く。Esc で返す。
+   * マウスを預かれないブラウザでは、ドラッグで見回し、クリックで歩く。 */
+  let drag = null, swiped = false, everLocked = false;
+  const locked = () => document.pointerLockElement === box;
+  const cap = (v) => Math.max(-160, Math.min(160, v));         // まれに飛ぶ値をおさえる
+  const unlock = () => { if (locked()) document.exitPointerLock(); };
+  const walkTo = (e) => { if (Hall3D.ok) Hall3D.tap(e); };
+  function lock(e) {
+    const no = () => { if (!everLocked) walkTo(e); };   // 一度でも預かれたなら、Esc の直後で断られただけ
+    try { const p = box.requestPointerLock(); if (p && p.catch) p.catch(no); } catch { no(); }
+  }
+  document.addEventListener('pointerlockchange', () => {
+    const on = locked();
+    if (on) everLocked = true;
+    if (on && !shown) unlock();
+    drag = null; box.classList.toggle('locked', on);
+  });
   box.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button') || drag) return;
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: false, mouse: e.pointerType === 'mouse' };
-    try { box.setPointerCapture(e.pointerId); } catch { /* 取れなくても動く */ }
+    if (e.target.closest('.hall-pad') || drag) return;
+    const mouse = e.pointerType === 'mouse', onButton = !!e.target.closest('button');
+    swiped = false;
+    if (mouse && (e.button !== 0 || onButton)) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: false, mouse, onButton };
+    if (!onButton && !locked()) try { box.setPointerCapture(e.pointerId); } catch { /* 取れなくても動く */ }
   });
   box.addEventListener('pointermove', (e) => {
+    if (locked()) { if (e.pointerType === 'mouse') Hall3D.turn(-cap(e.movementX) * 0.0024, -cap(e.movementY) * 0.0021); return; }
     if (!drag || e.pointerId !== drag.id) return;
-    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 7) drag.far = true;
-    if (drag.far) Hall3D.turn((e.clientX - drag.x) * 0.0046, drag.mouse ? (e.clientY - drag.y) * 0.0034 : 0);
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.far = true;
+    if (drag.far) Hall3D.turn((drag.x - e.clientX) * (drag.mouse ? 0.0046 : 0.0062), (drag.y - e.clientY) * (drag.mouse ? 0.0034 : 0.0044));
     drag.x = e.clientX; drag.y = e.clientY;
   });
-  box.addEventListener('pointerup', (e) => { if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (!d.far && Hall3D.ok) Hall3D.tap(e); });
-  box.addEventListener('pointercancel', () => { drag = null; });
+  box.addEventListener('pointerup', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null; swiped = d.far;
+    if (locked()) {
+      const r = box.getBoundingClientRect();
+      if (Hall3D.ok && !Hall3D.tap({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })) { const s = Hall3D.facing(); if (s) Hall3D.enter(s.id); }
+    } else if (d.far || d.onButton) return;
+    else if (d.mouse && box.requestPointerLock) lock({ clientX: e.clientX, clientY: e.clientY });
+    else walkTo(e);
+  });
+  /* 指でなぞったり長押ししたりしても、文字の選択・コピーの吹き出し・拡大鏡を出さない（「遊ぶ」は、押したことが伝わるよう残す） */
+  box.addEventListener('touchstart', (e) => { if (e.cancelable && !e.target.closest('#hallGo')) e.preventDefault(); }, { passive: false });
+  box.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  box.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('selectstart', (e) => { if (shown && !(e.target instanceof Element && e.target.closest('input, textarea'))) e.preventDefault(); });
+  box.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) drag = null; });
 
   /* ───── キー ───── */
   const K = Hall3D.key, held = new Set();
@@ -44,12 +79,12 @@
   window.addEventListener('keyup', (e) => { K.run = e.shiftKey; const k = MAP[e.key.toLowerCase()]; if (k) { held.delete(k); sync(); } });
   window.addEventListener('blur', () => { held.clear(); sync(); });
   $$('#hallPad button').forEach((b) => {                     // 画面の矢印：押しているあいだ動く
-    const k = b.dataset.k, off = () => { held.delete(k); sync(); };
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); held.add(k); sync(); });
+    const k = b.dataset.k, off = () => { held.delete(k); sync(); b.classList.remove('on'); };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); held.add(k); sync(); b.classList.add('on'); });
     for (const n of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(n, off);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
-  prompt.addEventListener('click', () => { if (last) Hall3D.enter(last.id); });
+  prompt.addEventListener('click', () => { if (swiped) { swiped = false; return; } if (last) Hall3D.enter(last.id); });
 
   /* ───── 案内図 ───── */
   const S = 5.1, X = (v) => 66 + v * S, Z = (v) => 53 + v * S;
@@ -102,7 +137,7 @@
       Hall3D.shape(...shape());
       clearInterval(timer); timer = setInterval(tick, 100); tick();
     },
-    hide() { shown = false; held.clear(); sync(); drag = null; clearInterval(timer); Hall3D.hide(); },
+    hide() { shown = false; unlock(); held.clear(); sync(); drag = null; clearInterval(timer); Hall3D.hide(); },
     from: (id) => Hall3D.from(id),
   });
 })();
