@@ -8,7 +8,12 @@
   function select(name) {
     if (!Games[name] || name === current) return;
     if (current) Games[current].hide();
+    if (name === 'hall' && current) Games.hall.from(current);         // 遊んでいた台の前に戻る
     current = name;
+    document.body.classList.toggle('in-hall', name === 'hall');
+    openList(false);
+    const tab = tabs.find((t) => t.dataset.game === name);
+    $('#floorName').textContent = tab ? tab.getAttribute('aria-label') || tab.textContent : 'フロア';
     Ranking.enter(name);
     tabs.forEach((t) => {
       const on = t.dataset.game === name;
@@ -20,6 +25,10 @@
     try { history.replaceState(null, '', `#${name}`); } catch { /* file:// などで失敗しても無視 */ }
   }
 
+  const listBtn = $('#listBtn');
+  function openList(on) { document.body.classList.toggle('list-open', on); listBtn.setAttribute('aria-expanded', String(on)); }
+  listBtn.addEventListener('click', () => openList(!document.body.classList.contains('list-open')));
+  $('#toHall').addEventListener('click', () => { select('hall'); window.scrollTo(0, 0); });
   tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.game)));
   window.App = { select, get current() { return current; } };
 
@@ -56,5 +65,5 @@
   });
 
   const initial = location.hash.slice(1);
-  select(Object.hasOwn(Games, initial) ? initial : 'pusher');
+  select(Object.hasOwn(Games, initial) ? initial : 'hall');
 })();

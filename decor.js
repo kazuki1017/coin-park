@@ -4,7 +4,7 @@
  * 画面まわりの絵：メダルコーナーのじゅうたん・木目の化粧板・ゲーム選択の看板。
  * すべて canvas で描いて、背景画像として貼る（画像ファイルは使わない）。WebGL は使わない。
  */
-(() => {
+const Decor = (() => {
   const { INK, FONT, TAU, seeded, letters, wood } = Pusher3D.kit;
   const root = document.documentElement;
   function art(w, h, fn, type = 'image/jpeg') {
@@ -15,7 +15,7 @@
   }
 
   /* ───── じゅうたん：80年代のゲームコーナーにあった、図形をまき散らした柄（つなぎ目なし） ───── */
-  root.style.setProperty('--carpet', art(560, 560, (x, w, h) => {
+  const carpet = (x, w, h) => {
     const rnd = seeded(88), cs = ['#6e2f2a', '#28514f', '#7d5a22', '#54283a', '#2f3e5e'];
     x.fillStyle = '#241418'; x.fillRect(0, 0, w, h);
     const put = (px, py, fn) => { for (const a of [-w, 0, w]) for (const b of [-h, 0, h]) { x.save(); x.translate(px + a, py + b); fn(); x.restore(); } };
@@ -31,7 +31,8 @@
       });
     }
     for (let i = 0; i < 9000; i++) { x.fillStyle = rnd() < 0.5 ? `rgba(0,0,0,${rnd() * 0.3})` : `rgba(255,230,200,${rnd() * 0.05})`; x.fillRect(rnd() * w, rnd() * h, 1.4, 1.4); }   // 毛足
-  }));
+  };
+  root.style.setProperty('--carpet', art(560, 560, carpet));
   root.style.setProperty('--panel', art(900, 1200, (x, w, h) => {
     x.save(); x.translate(w, 0); x.rotate(Math.PI / 2); wood(x, h, w, 52, '#3b2417'); x.restore();
     x.fillStyle = 'rgba(28,17,12,.42)'; x.fillRect(0, 0, w, h);
@@ -81,4 +82,5 @@
     t.classList.add('sign');
     t.setAttribute('aria-label', t.textContent.trim());
   });
+  return { signs: SIGNS, carpet };                       // フロア（hall3d.js）でも使う
 })();

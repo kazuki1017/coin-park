@@ -407,6 +407,10 @@ const Sfx = (() => {
     ring(t, rnd(2400, 4300), 0.008 + 0.03 * v, 0.06);
     if (v > 0.4) ring(t, 760 * rnd(0.98, 1.03), 0.016 * v, 0.28);
   }
+  function step() {                                                      // じゅうたんの上の、足音
+    if (!ac()) return;
+    burst(ctx.currentTime, 'lowpass', rnd(300, 460), 0.022, 0.05);
+  }
   function splash() {                                                    // 氷の穴に落ちた：ぽちゃん
     if (!ac()) return;
     const t = ctx.currentTime;
@@ -619,7 +623,7 @@ const Sfx = (() => {
     tumble, mark, line, reach, gold,
     ball() { pip(0.035); },
     fanfare, gate, hoof, crowd,
-    handbell, lever, reelSpin, reelStop, lamp, dice, dieHit, diceSettle, splash,
+    handbell, lever, reelSpin, reelStop, lamp, dice, dieHit, diceSettle, splash, step,
     get level() { return lvl; },
     setLevel(n) {
       lvl = Math.min(2, Math.max(0, Math.floor(n)));

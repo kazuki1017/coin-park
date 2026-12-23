@@ -186,7 +186,7 @@ const Sushi3D = (() => {
 
   const sit = () => { if (A) who.forEach((g, i) => A.seat(i, g.id)); };
   return {
-    icon,
+    icon, piece,
     init(floes) { FL = floes; stage = Stage.define({ host: '#ssBox', w: 360, h: 330, build }); },
     show() { const r = stage.show(); sit(); return r; },
     hide: () => stage.hide(),
