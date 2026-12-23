@@ -8,7 +8,8 @@
   const box = $('#hallBox'), prompt = $('#hallGo'), map = $('#hallMap');
   const mctx = setupCanvas(map, 132, 104);
   const portrait = () => window.innerWidth < 620;
-  const shape = () => (portrait() ? [360, 450] : [960, 540]);
+  const full = () => document.body.classList.contains('full') && box.clientHeight > 0;
+  const shape = () => (full() ? [box.clientWidth, box.clientHeight] : portrait() ? [360, 450] : [960, 540]);
   let shown = false, timer = 0, last = null, amb = 0;
 
   Hall3D.init({ w: shape()[0], h: shape()[1], enter: (id) => { if (window.App && App.current === 'hall') App.select(id); } });
@@ -123,10 +124,10 @@
   window.addEventListener('resize', () => { if (shown) fit(true); });
   let wide = null;
   function fit(live) {
-    const p = portrait();
-    if (p === wide) return;
-    wide = p; Hall3D.shape(...shape());
-    box.classList.toggle('tall', p);
+    const s = shape(), k = s.join('x');
+    if (k === wide) return;
+    wide = k; Hall3D.shape(...s);
+    box.classList.toggle('tall', portrait());
     if (live && Hall3D.ok) { Hall3D.show(); }
   }
 

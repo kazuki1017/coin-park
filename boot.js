@@ -32,6 +32,34 @@
   tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.game)));
   window.App = { select, get current() { return current; } };
 
+  /* 全画面：フロアは画面いっぱい、台は画面の高さに合わせて大きくする。
+   * 全画面にできないブラウザ（iPhone など）では、ブラウザの窓いっぱいに広げる。 */
+  const root = document.documentElement, fullBtn = $('#fullBtn');
+  const isFull = () => document.body.classList.contains('full');
+  const realFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+  function setFull(on) {
+    document.body.classList.toggle('full', on);
+    fullBtn.setAttribute('aria-pressed', String(on));
+    fullBtn.setAttribute('aria-label', on ? '全画面を終わる' : '全画面で表示');
+    $('#fullLbl').textContent = on ? '元に戻す' : '全画面';
+    window.dispatchEvent(new Event('resize'));
+  }
+  function toggleFull() {
+    const on = !isFull();
+    setFull(on);
+    try {
+      const p = on ? (root.requestFullscreen || root.webkitRequestFullscreen || (() => {})).call(root) : realFull() && (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      if (p && p.catch) p.catch(() => {});
+    } catch { /* 窓いっぱいの表示のまま続ける */ }
+  }
+  fullBtn.addEventListener('click', () => { toggleFull(); fullBtn.blur(); });
+  for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { if (!!realFull() !== isFull()) setFull(!!realFull()); });
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target instanceof Element && e.target.closest('input, textarea, select'))) return;
+    if (e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFull(); }
+    else if (e.key === 'Escape' && isFull() && !realFull() && !document.pointerLockElement) toggleFull();
+  });
+
   $('#addCoins').addEventListener('click', () => {                   // 自分で遊ぶためのコインを、すぐ増やせる（仮想コイン）
     Wallet.add(10000, 'gift'); Sfx.win();
     Toast.show('コイン +10,000');

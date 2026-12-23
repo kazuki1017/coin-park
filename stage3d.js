@@ -246,8 +246,9 @@ const Stage = (() => {
 
   /* ───── 台の登録と、描画のくり返し ───── */
   function size(st) {
+    st.host.style.setProperty('--ar', st.o.w / st.o.h);            // 枠の幅を決めるのに使うので、測るより先に
     const w = st.host.clientWidth || st.o.w, h = (w * st.o.h) / st.o.w;
-    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2));
+    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(3.2e6 / Math.max(1, w * h))));   // 全画面でも、描く点は約320万まで
     R.setSize(w, h, false);
     canvas.style.aspectRatio = `${st.o.w} / ${st.o.h}`;
   }

@@ -878,3 +878,20 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 @media (pointer: coarse) { .hall-pad { display: grid; } .hall-help .kb { display: none; } }
 @media not all and (pointer: coarse) { .hall-help .tc { display: none; } }
 .hall-help { margin: 0; color: #d8c5a0; font-size: .84rem; }
+
+/* 全画面 */
+.fb-r { display: flex; gap: 8px; }
+#fullBtn { display: inline-flex; align-items: center; gap: 6px; }
+#fullBtn svg { width: 14px; height: 14px; }
+@media (max-width: 520px) { #fullLbl { display: none; } #fullBtn { min-width: 0; padding: 8px 12px; } .floorbar b { font-size: .86rem; } }
+.full.in-hall { overflow: hidden; }
+.full .canvas-box.hall-box, .full .canvas-box.hall-box.gl, .full .canvas-box.hall-box.tall.gl { position: fixed; inset: 0; z-index: 20; width: 100%; height: 100vh; height: 100dvh; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+.full.in-hall .floorbar { position: fixed; z-index: 21; top: 0; right: 0; left: auto; padding: 10px; background: none; }
+.full.in-hall #toHall, .full.in-hall #floorName { display: none; }
+.full.in-hall.list-open .tabs { position: fixed; z-index: 21; top: 58px; right: 10px; left: auto; width: min(560px, calc(100% - 20px)); max-height: calc(100vh - 70px); overflow-y: auto; }
+.full .hall-box:not(.tall) .hall-pad { bottom: 18px; }
+.full .bulbs, .full .season, .full .lvrow, .full #pjpNote { display: none !important; }
+.full .pjp { padding-block: 2px; }
+.full:not(.in-hall) .canvas-box.gl { max-width: min(100%, max(300px, calc((100vh - 285px) * var(--ar, 1)))); }
+.full:not(.in-hall) .canvas-box.wide { max-width: min(100%, max(360px, calc((100vh - 365px) * .986))); }
+.full:not(.in-hall) main, .full:not(.in-hall) .top, .full:not(.in-hall) .floorbar, .full:not(.in-hall) .pjp, .full:not(.in-hall) .season, .full:not(.in-hall) .bulbs { max-width: 1080px; }

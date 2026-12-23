@@ -290,10 +290,14 @@ const Hall3D = (() => {
     return best;
   }
 
+  // 画面の形に合わせた、上下の画角。横長すぎても縦長すぎても、左右の見え方がなるべく変わらないように
+  const deg = (v) => (Math.atan(v) * 360) / Math.PI;
+  const fov = (a) => (a >= 1 ? Math.min(64, deg(1.111 / a)) : Math.max(74, Math.min(88, deg(0.603 / a))));
+
   return {
     SPOTS, ROOM, me, key, facing, enter,
     init(o) { def = { host: '#hallBox', w: o.w, h: o.h, build }; onEnter = o.enter; stage = Stage.define(def); },
-    shape(w, h) { def.w = w; def.h = h; if (stage.view) { stage.view.camera.aspect = w / h; stage.view.camera.fov = w < h ? 74 : 64; stage.view.camera.updateProjectionMatrix(); } },
+    shape(w, h) { def.w = w; def.h = h; if (stage.view) { stage.view.camera.aspect = w / h; stage.view.camera.fov = fov(w / h); stage.view.camera.updateProjectionMatrix(); } },
     show() { zoom = null; return stage.show(); },
     hide() { key.f = key.s = key.t = 0; key.run = false; me.path = []; me.goal = null; stage.hide(); },
     get ok() { return !!stage && stage.ok; },

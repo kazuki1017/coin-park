@@ -377,6 +377,14 @@ const Pusher3D = (() => {
     const small = window.matchMedia && matchMedia('(max-width: 600px)').matches;   // スマホは少し軽くする
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2));
     renderer.setSize(SW, SH, false);
+    // 全画面で大きく映すときは、そのぶん細かく描く（ときどき幅を見る）
+    let fitN = 0, fitR = 1;
+    const fitRes = () => {
+      if (fitN++ % 30) return;
+      const k = Math.max(1, Math.min(2, (canvas.clientWidth || SW) / SW));
+      if (Math.abs(k - fitR) < 0.05) return;
+      fitR = k; renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * k, small ? 1.5 : 2));
+    };
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.82;
@@ -894,7 +902,7 @@ const Pusher3D = (() => {
         K[v].mesh.instanceColor.needsUpdate = true;
       }
 
-      renderer.render(scene, camera);
+      fitRes(); renderer.render(scene, camera);
     }
 
     return {
