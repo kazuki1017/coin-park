@@ -5,8 +5,9 @@
   const muteBtn = $('#mute');
   let current = null;
 
-  function select(name) {
+  function select(name, fromBack) {
     if (!Games[name] || name === current) return;
+    const before = current;
     if (current) Games[current].hide();
     if (name === 'hall' && current) Games.hall.from(current);         // 遊んでいた台の前に戻る
     current = name;
@@ -23,7 +24,57 @@
     $$('.game').forEach((g) => g.classList.toggle('active', g.id === `game-${name}`));
     dock();
     Games[name].show();
-    try { history.replaceState(null, '', `#${name}`); } catch { /* file:// などで失敗しても無視 */ }
+    remember(name);
+    if (!fromBack) trail(name, before);
+  }
+
+  /* ブラウザの「戻る」（スマホの戻る操作も）で、台からフロアへ戻る。
+   * フロアから台へ入ったときだけ履歴を1つ足し、フロアへ戻るときに1つ減らす。台から台へ移っても、増えない。 */
+  let backing = false;
+  const deep = () => !!(history.state && history.state.deep);
+  function trail(name, before) {
+    try {
+      if (backing) return;                                     // 戻っている途中。着いてから、合わせる
+      if (name === 'hall' && deep()) { backing = true; history.back(); }
+      else if (before === 'hall' && name !== 'hall' && !document.body.classList.contains('no-hall')) history.pushState({ deep: true }, '', `#${name}`);
+      else history.replaceState(history.state, '', `#${name}`);
+    } catch { /* file:// などで失敗しても無視 */ }
+  }
+  window.addEventListener('popstate', () => {
+    if (backing) { backing = false; if (current !== 'hall') trail(current, 'hall'); return; }
+    if (document.body.classList.contains('list-open')) openList(false);
+    const n = location.hash.slice(1);
+    if (Object.hasOwn(Games, n)) select(n, true);
+  });
+
+  // さっき遊んだ台（一覧のいちばん上に、新しい順で3つ）
+  const recent = (Array.isArray(store.get('coinpark.recent', [])) ? store.get('coinpark.recent', []) : []).filter((g) => tabs.some((t) => t.dataset.game === g));
+  const NOT_PLAY = new Set(['hall', 'zukan', 'rank', 'quest']);
+  function remember(name) {
+    if (NOT_PLAY.has(name) || recent[0] === name) return;
+    if (recent.includes(name)) recent.splice(recent.indexOf(name), 1);
+    recent.unshift(name); recent.length = Math.min(recent.length, 4);
+    store.set('coinpark.recent', recent);
+  }
+  function drawRecent() {
+    const box = $('#recent'), list = recent.filter((g) => g !== current).slice(0, 3);
+    box.hidden = !list.length;
+    const h = document.createElement('p'); h.className = 'tab-h'; h.textContent = 'さっき遊んだ台';
+    box.replaceChildren(h, ...list.map((g) => {
+      const t = tabs.find((q) => q.dataset.game === g), b = document.createElement('button');
+      b.className = 'tab sign'; b.dataset.again = g; b.textContent = t.textContent; b.setAttribute('aria-label', t.textContent.trim()); b.style.backgroundImage = t.style.backgroundImage;
+      b.addEventListener('click', () => select(g));
+      return b;
+    }));
+  }
+  // 全画面で上のボタンが隠れているときも、音・振動・コインを、一覧から変えられる
+  function drawSet() {
+    $('#tabSet').replaceChildren(...['#mute', '#vib', '#addCoins'].map((q) => $(q)).filter((o) => !o.hidden && !(o.id === 'addCoins' && Wallet.challenge)).map((o) => {
+      const b = document.createElement('button');
+      b.className = 'ghost'; b.dataset.of = o.id; b.textContent = o.textContent; b.setAttribute('aria-label', o.getAttribute('aria-label'));
+      b.addEventListener('click', () => { o.click(); b.textContent = o.textContent; });
+      return b;
+    }));
   }
 
   // 全画面で台を開いている間は、台を画面いっぱいに映して、操作は上に重ねる（3Dが使えるときだけ）
@@ -33,8 +84,9 @@
     if (g) g.scrollTop = 0;
   }
   const listBtn = $('#listBtn');
-  function openList(on) { if (on) Decor.hang(); document.body.classList.toggle('list-open', on); listBtn.setAttribute('aria-expanded', String(on)); }
+  function openList(on) { if (on) { Decor.hang(); drawRecent(); drawSet(); if (document.pointerLockElement) document.exitPointerLock(); } document.body.classList.toggle('list-open', on); listBtn.setAttribute('aria-expanded', String(on)); if (on) $('#gameTabs').scrollTop = 0; }
   listBtn.addEventListener('click', () => openList(!document.body.classList.contains('list-open')));
+  $('#listBack').addEventListener('click', () => openList(false));   // 一覧の外を押すと、閉じる（後ろの台には、伝えない）
   $('#toHall').addEventListener('click', () => { select('hall'); window.scrollTo(0, 0); });
   tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.game)));
   window.App = { select, get current() { return current; } };
@@ -65,6 +117,7 @@
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target instanceof Element && e.target.closest('input, textarea, select'))) return;
     if (e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFull(); }
+    else if (e.key === 'Escape' && document.body.classList.contains('list-open')) { openList(false); listBtn.focus(); }
     else if (e.key === 'Escape' && isFull() && !realFull() && !document.pointerLockElement) toggleFull();
   });
 

@@ -138,9 +138,19 @@
     c.save(); c.translate(X(m.x), Z(m.z)); c.rotate(-m.yaw); c.fillStyle = '#fff6dc'; c.beginPath(); c.moveTo(0, -6); c.lineTo(4, 4.5); c.lineTo(0, 2.4); c.lineTo(-4, 4.5); c.fill(); c.restore();
   }
 
+  /* ───── はじめの案内（数回だけ。歩き出すか、少したつと消える） ───── */
+  const tip = $('#hallTip'); let tipT = 0, tipAt = null;
+  const hideTip = () => { clearTimeout(tipT); tip.hidden = true; tipAt = null; };
+  function showTip() {
+    const n = store.get('coinpark.halltip', 0);
+    if (!Hall3D.ok || !(n < 3)) return;
+    store.set('coinpark.halltip', n + 1); tip.hidden = false; tipAt = [Hall3D.me.x, Hall3D.me.z]; tipT = setTimeout(hideTip, 9000);
+  }
+
   /* ───── 目の前の台の案内と、近くの台の音 ───── */
   function tick() {
     if (!Hall3D.ok) { fallback(); return; }
+    if (tipAt && (Talk.on || Math.hypot(Hall3D.me.x - tipAt[0], Hall3D.me.z - tipAt[1]) > 1.5)) hideTip();
     if (Talk.on) { drawMap(); return; }
     const s = Hall3D.facing(), n = Hall3D.guestNear(), w = n ? { n } : s && Talk.staff(s.id) ? { id: s.id } : null;
     if (!w !== !who || (w && (w.n !== who.n || w.id !== who.id))) { talkBtn.hidden = !w; if (w) $('#hallWho').textContent = nameOf(w); }
@@ -175,9 +185,9 @@
       shown = true; last = who = null; prompt.hidden = talkBtn.hidden = true; fit(false);
       if (!Hall3D.show()) { fallback(); return; }
       Hall3D.shape(...shape());
-      clearInterval(timer); timer = setInterval(tick, 100); tick();
+      clearInterval(timer); timer = setInterval(tick, 100); tick(); showTip();
     },
-    hide() { shown = false; Talk.close(); unlock(); held.clear(); drop(); drag = null; clearInterval(timer); Hall3D.hide(); },
+    hide() { shown = false; hideTip(); Talk.close(); unlock(); held.clear(); drop(); drag = null; clearInterval(timer); Hall3D.hide(); },
     from: (id) => Hall3D.from(id),
   });
 })();

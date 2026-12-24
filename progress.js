@@ -51,6 +51,8 @@ const Progress = (() => {
     { id: 'sn_pull', ev: 'gachaPull', mode: 'sum', target: 10, reward: 200, text: '【イベント】図鑑のガチャを10回引く' },
   ];
   const ALL_MISSIONS = POOL.concat(SEASON_POOL);
+  // ミッションを進められる場所（ev → 台）。台を足したら、ここにも足す
+  const WHERE = { drop: 'pusher', won: 'pusher', jpEntry: 'pusher', fever: 'pusher', bigCoin: 'pusher', combo: 'pusher', tossWin: 'toss', catchPts: 'catch', blizzard: 'hyozan', hyoPlay: 'hyozan', bingoPlay: 'bingo', bingoWin: 'bingo', racePlay: 'horse', raceWin: 'horse', gachaPull: 'zukan', slotPlay: 'slot', diceWin: 'dice', sushiWin: 'sushi', sealPlay: 'seal', cranePlay: 'crane', roulettePlay: 'roulette', pokerPlay: 'poker', smartPlay: 'smart', fishPlay: 'fish', hockeyWin: 'hockey', caveWin: 'cave', jumpPlay: 'jump', jumpDist: 'jump', scorePlay: 'stack', mochiPlay: 'mochi', curlPlay: 'curl', iaiDuel: 'iai', yukiOya: 'yuki', guestTalk: 'hall' };
 
   const ACH = [
     { id: 'first', text: '初投入', desc: 'コインを1枚入れる', test: (s) => s.total.drop >= 1 },
@@ -322,9 +324,10 @@ const Progress = (() => {
       bar.append(fill);
       const bottom = h('div', 'm-bottom');
       bottom.append(h('span', 'm-prog', `${fmt(Math.min(st.p, m.target))} / ${fmt(m.target)}`));
-      const btn = h('button', 'ghost', st.claimed ? '受け取り済み' : '受け取る');
-      btn.disabled = !done || st.claimed;
-      btn.addEventListener('click', () => claim(m.id));
+      const to = WHERE[m.ev];                                    // まだなら、その台へ行けるボタンにする
+      const btn = h('button', 'ghost', st.claimed ? '受け取り済み' : done ? '受け取る' : to === 'hall' ? 'フロアへ' : to === 'zukan' ? '図鑑へ' : '遊ぶ');
+      btn.disabled = st.claimed;
+      btn.addEventListener('click', () => { if (done) claim(m.id); else { App.select(to); window.scrollTo(0, 0); } });
       bottom.append(btn);
       li.append(top, bar, bottom);
       return li;

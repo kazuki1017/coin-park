@@ -1138,3 +1138,29 @@ body.chal #addCoins { display: none; }
 @media (pointer: coarse) { .tall > .hall-say { bottom: 14px; } .tall.talking > .hall-pad { display: none; } }
 @media (max-height: 480px) { .hall-say { bottom: 10px; padding: 18px 16px 10px; } .hall-say > p { min-height: 1.7em; font-size: 1rem; } #hallTalk.up { bottom: 78px; } }
 .ar-three .primary.on { transform: translateY(3px); filter: brightness(.82); }
+
+/* 台の一覧：種類で分け、看板を明るく、指で押せる大きさに */
+.tabs { grid-template-columns: repeat(6, 1fr); gap: 6px; padding: 10px; }
+.tabs .tab, .tabs .tab:nth-child(n+5) { grid-column: span 2; min-height: 40px; padding: 9px 4px; font-size: .9rem; }
+.tabs .tab.sign { padding: 0; filter: brightness(.86); }
+.tabs .tab.sign:hover, .tabs .tab.sign:focus-visible { filter: brightness(1.08); }
+.tabs .tab.sign.active { filter: none; }
+.tab-h { grid-column: 1 / -1; margin: 6px 0 -1px; padding-left: 8px; border-left: 4px solid #d3331c; color: #efe0bd; font-size: .84rem; font-weight: 800; line-height: 1.2; }
+.tab-re { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 6px; }
+.tab-re[hidden], .tab-set { display: none; }
+.full .tab-set { grid-column: 1 / -1; display: flex; gap: 8px; }
+.tab-set .ghost { flex: 1; min-height: 42px; }
+#listBack { display: none; }
+.full.list-open #listBack { display: block; position: fixed; inset: 0; z-index: 21; background: rgba(10,5,3,.45); }
+.full.list-open .tabs { overscroll-behavior: contain; box-shadow: 0 0 0 2px #8d8778, 0 12px 40px rgba(0,0,0,.6); }
+.full.in-hall.list-open .tabs, .full.in-hall.list-open .floorbar { z-index: 22; }
+.full:not(.in-hall):not(.dock).list-open .tabs, .full:not(.in-hall):not(.dock).list-open .floorbar { position: relative; z-index: 22; }
+@media (max-width: 520px) { .tabs .tab.sign { grid-column: span 3; } .tab-re .tab.sign:nth-child(4) { display: none; } }
+.dock #listBtn { display: inline-block; }
+@media (max-aspect-ratio: 1/1) { .dock .floorbar .fb-r { gap: 6px; } .dock .floorbar { gap: 6px; } .dock .floorbar .seg { min-height: 42px; padding: 6px 11px; font-size: .88rem; } .dock .lo { display: none; } }
+.hall-tip { position: absolute; left: 50%; top: 24%; z-index: 2; margin: 0; padding: 10px 16px; transform: translateX(-50%); border-radius: 4px; background: rgba(18,10,6,.88); box-shadow: 0 0 0 2px #c79a45; color: #fff6dc; font-weight: 800; font-size: .95rem; white-space: nowrap; pointer-events: none; }
+.hall-tip[hidden] { display: none; }
+@media (pointer: coarse) { .hall-tip .kb { display: none; } }
+@media not all and (pointer: coarse) { .hall-tip .tc { display: none; } }
+@media (max-width: 420px) { .hall-tip { font-size: .82rem; padding: 9px 12px; } }
+.m-bottom .ghost { min-height: 38px; min-width: 84px; }
