@@ -1092,3 +1092,14 @@ body.chal #addCoins { display: none; }
   .dock #game-horse > .views { margin: 0 0 2px; }
   .dock #game-hyozan > .bets { grid-template-columns: repeat(7, 1fr); } .dock #hyAuto { min-width: 0; padding: 2px; font-size: .8rem; }
 }
+
+/* ───── 流氷ジャンプ走：進みぐあい ───── */
+.jr-bar { position: absolute; left: 8px; right: 8px; top: 48px; height: 10px; border-radius: 5px; background: rgba(18,10,6,.78); box-shadow: 0 0 0 2px rgba(18,10,6,.78); }
+.jr-bar[hidden] { display: none; }
+.jr-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: #ffb03a; }
+.jr-bar s { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(244,234,208,.45); }
+.jr-bar u { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; border-radius: 2px; background: #ff6a4a; } .jr-bar u[hidden] { display: none; }
+.dock .jr-bar { top: 62px; height: 14px; }
+@media (max-aspect-ratio: 1/1) { .dock .jr-bar { top: 48px; height: 10px; } }
+@media (min-aspect-ratio: 1/1) { .dock:has(#game-jump.active) #toasts { top: 156px; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) { .dock:has(#game-jump.active) #toasts { top: auto; bottom: 8px; } }

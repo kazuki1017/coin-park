@@ -426,6 +426,15 @@ const Sfx = (() => {
     if (!ac()) return;
     burst(ctx.currentTime, 'lowpass', rnd(300, 460), 0.022, 0.05);
   }
+  function hop() {                                                       // 跳んだ：布がこすれるような、短い風
+    if (!ac()) return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    burst(t, 'bandpass', rnd(700, 950), 0.05, 0.09);
+    burst(t + 0.05, 'bandpass', rnd(1500, 1900), 0.025, 0.1);
+    o.type = 'triangle'; o.frequency.setValueAtTime(210 * rnd(0.95, 1.05), t); o.frequency.exponentialRampToValueAtTime(430, t + 0.12);
+    g.gain.setValueAtTime(0.035, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    o.connect(g).connect(master); o.start(t); o.stop(t + 0.16);
+  }
   function splash() {                                                    // 氷の穴に落ちた：ぽちゃん
     if (!ac()) return;
     const t = ctx.currentTime;
@@ -638,7 +647,7 @@ const Sfx = (() => {
     tumble, mark, line, reach, gold,
     ball() { pip(0.035); },
     fanfare, gate, hoof, crowd,
-    handbell, lever, reelSpin, reelStop, lamp, dice, dieHit, diceSettle, splash, step,
+    handbell, lever, reelSpin, reelStop, lamp, dice, dieHit, diceSettle, splash, hop, step,
     get level() { return lvl; },
     setLevel(n) {
       lvl = Math.min(2, Math.max(0, Math.floor(n)));
