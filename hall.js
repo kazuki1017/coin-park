@@ -175,7 +175,7 @@
       const a = vol('pusher'), b = vol('slot'), c = vol('bingo'), d = Hall3D.area.id;
       if (d === 'under' && Math.random() < 0.1) Sfx.wood(0.12, 0.6 + Math.random() * 0.5); else if (d === 'vip' && Math.random() < 0.16) Sfx.clink(0.1, 1.2, 0, true);
       if (a > 0.1 && Math.random() < 0.7) Sfx.clink(a * 0.16, 0.9 + Math.random() * 0.5, Math.random() * 0.4, true);
-      if (b > 0.25 && Math.random() < 0.12) Sfx.lamp();
+      if (b > 0.25 && Math.random() < 0.12) Sfx.lamp(0.35);
       if (c > 0.25 && Math.random() < 0.3) Sfx.ball();
     }
   }
