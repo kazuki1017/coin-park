@@ -1140,7 +1140,7 @@
       ctx.translate(x, y);
       ctx.scale(1, RATIO);
       ctx.fillStyle = 'rgba(0,0,0,.55)';
-      ctx.font = `800 ${Math.round(rx * 0.95)}px system-ui, sans-serif`;
+      ctx.font = `800 ${Math.round(rx * 0.95)}px ${Type.pop}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(p.label, 0, 1);
@@ -1237,7 +1237,7 @@
     g.strokeStyle = '#7ff3ff'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(0, fy + 4); g.lineTo(SW, fy + 4); g.stroke();
     g.fillStyle = 'rgba(190,200,255,.55)';
-    g.font = '700 12px system-ui, sans-serif';
+    g.font = `700 12px ${Type.pop}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText('P A Y O U T', SW / 2, (fy + SH) / 2 + 4);
@@ -1286,7 +1286,7 @@
     ctx.save();
     ctx.translate(m.x, m.y);
     ctx.scale(1, 0.8);
-    ctx.font = `900 ${Math.round(11 * m.s)}px system-ui, sans-serif`;
+    ctx.font = `900 ${Math.round(11 * m.s)}px ${Type.pop}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = lucky ? `rgba(200,255,230,${0.6 + glow * 0.4})` : `rgba(255,241,176,${0.6 + glow * 0.4})`;
@@ -1467,7 +1467,7 @@
 
     drawParticles();
 
-    ctx.font = '800 17px system-ui, sans-serif';
+    ctx.font = `800 17px ${Type.pop}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     for (const p of popups) {
@@ -1488,7 +1488,7 @@
       ctx.translate(SW - 34, 56);
       ctx.scale(k, k);
       ctx.textAlign = 'right';
-      ctx.font = `900 ${Math.min(30, 15 + combo * 2)}px system-ui, sans-serif`;
+      ctx.font = `900 ${Math.min(30, 15 + combo * 2)}px ${Type.pop}`;
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(0,0,40,.7)';
       ctx.strokeText(`${combo} COMBO`, 0, 0);

@@ -1,4 +1,10 @@
+/* 書体：看板は太い筆文字、本文は手書きのPOP（fonts/make.py で、使う字だけに縮めてある） */
+@font-face { font-family: "CP Sign"; src: url("fonts/sign.woff2?v=1") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "CP Pop"; src: url("fonts/pop.woff2?v=1") format("woff2"); font-weight: 100 900; font-display: swap; }
+
 :root {
+  --sign: "CP Sign", "CP Pop", "Hiragino Sans", Meiryo, sans-serif;
+  --pop: "CP Pop", "Hiragino Maru Gothic ProN", Meiryo, sans-serif;
   --bg: #15120f;
   --bg2: #1d1814;
   --surface: #241e18;
@@ -21,7 +27,7 @@ html:not(.top-ok) body { visibility: hidden; }          /* guard.js が、埋め
 
 body {
   min-height: 100vh;
-  font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  font-family: var(--pop); font-synthesis: none;
   color: var(--text);
   -webkit-tap-highlight-color: transparent;
 }
@@ -367,7 +373,7 @@ canvas[hidden] { display: none; }
 .hy-panel { background: #0a1a2e; border: 2px solid #4b7aa8; border-radius: 6px; padding: 2px 8px 3px; text-align: center; min-width: 0; }
 .hy-panel.green { border-color: #4b7aa8; background: #0a1a2e; flex: 1.5; }
 .hy-panel span { display: block; font-size: .62rem; font-weight: 700; color: #9fc3e6; }
-.hy-panel b { display: block; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 1.35rem; font-weight: 800; letter-spacing: .06em; color: #ff4a3d; font-variant-numeric: tabular-nums; }
+.hy-panel b { display: block; font-family: var(--sign); font-size: 1.35rem; font-weight: 800; letter-spacing: .06em; color: #ff4a3d; font-variant-numeric: tabular-nums; }
 .hy-panel:nth-child(2) { flex: 1; border-color: #4b7aa8; background: #0a1a2e; }
 .hy-panel:nth-child(2) span { color: #9fc3e6; }
 .hy-marks { flex: 1.6; display: grid; gap: 5px; align-content: center; }
@@ -437,7 +443,7 @@ body { background: var(--bg) repeating-linear-gradient(135deg, rgba(244,236,218,
 .logo .word { color: var(--text); text-shadow: 2px 2px 0 var(--accent); }
 .logo .sub { display: block; margin-top: 4px; font-size: .58rem; font-style: normal; font-weight: 700; letter-spacing: .32em; color: var(--muted); text-shadow: none; }
 .wallet { background: #0c0a08; border: 2px solid var(--line); border-radius: 3px; box-shadow: 3px 3px 0 var(--accent); }
-.wallet .count { color: var(--gold); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .04em; }
+.wallet .count { color: var(--gold); font-family: var(--sign); letter-spacing: .04em; }
 .ghost { background: transparent; border: 1px solid rgba(244,236,218,.45); border-radius: 2px; color: var(--text); }
 .ghost:hover { background: var(--text); color: #15120f; }
 .bulbs { height: 10px; max-width: 720px; margin: 8px auto 0; padding: 0 16px; }
@@ -494,7 +500,7 @@ footer { border-top: 1px dashed rgba(244,236,218,.3); margin-top: 18px; padding-
   background: #0c0a08; border-top: 1px solid rgba(244,236,218,.35); border-bottom: 1px solid rgba(244,236,218,.35);
 }
 .pjp-l { color: var(--gold); font-weight: 900; letter-spacing: .22em; font-size: .72rem; }
-.pjp b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.4rem; color: #fff1b0; font-variant-numeric: tabular-nums; }
+.pjp b { font-family: var(--sign); font-size: 1.4rem; color: #fff1b0; font-variant-numeric: tabular-nums; }
 .pjp small { color: var(--muted); font-size: .72rem; }
 
 .season {
@@ -664,7 +670,7 @@ body.season-winter::before {
 .rk-row.fresh { box-shadow: inset 3px 0 0 var(--ok); }
 .rk-no { grid-area: no; font-weight: 900; font-size: 1.1rem; color: var(--muted); text-align: center; align-self: center; }
 .rk-row.top1 .rk-no { color: var(--gold); }
-.rk-amt { grid-area: amt; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.15rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.rk-amt { grid-area: amt; font-family: var(--sign); font-size: 1.15rem; color: var(--text); font-variant-numeric: tabular-nums; }
 .rk-game { grid-area: game; color: var(--muted); font-size: .8rem; }
 .rk-sub { grid-area: sub; color: var(--muted); font-size: .72rem; }
 .rk-empty { padding: 8px 10px; color: var(--muted); }
@@ -742,7 +748,7 @@ main { padding: 0; }
 .msg.win { color: #7fe08a; }
 .msg.lose { color: #ff7a5c; }
 .stats { color: #d8c5a0; }
-.stats b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; color: #fff1d0; }
+.stats b { font-family: var(--sign); color: #fff1d0; }
 .howto summary { color: #efe0bd; }
 .rec, .mission, .ach, .rk-row { background: rgba(20,11,6,.55); border: 1px solid rgba(239,224,189,.18); }
 .modal-card { background: #3b2417 var(--panel) 50% 50% / 900px; border: 0; border-radius: 6px; box-shadow: 0 0 0 3px #1b0f09, 0 0 0 5px #8d8778, 0 0 0 7px #1b0f09, 0 20px 50px rgba(0,0,0,.6); }
@@ -812,7 +818,7 @@ footer { border: 0; color: #cbb893; text-shadow: 0 1px 2px #000; }
 /* プッシャーの上の表示 */
 .jp-pots .jp-pot { border: 0; border-radius: 3px; background: #120a06; box-shadow: inset 0 2px 6px #000, 0 0 0 2px #8d8778, 0 0 0 3px #1b0f09; padding: 5px 12px 6px; }
 .jp-pots { gap: 10px; }
-.jp-pot b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.35rem !important; }
+.jp-pot b { font-family: var(--sign); font-size: 1.35rem !important; }
 .jp-pot.blue b { color: #7db4ff; } .jp-pot.green b { color: #7fe08a; } .jp-pot.red b { color: #ff6a4a; }
 .jp-pot span { color: #d8c5a0 !important; letter-spacing: 0; }
 .reel { border-radius: 3px; background: linear-gradient(#8f8570, #f4ead0 28%, #f4ead0 72%, #8f8570); box-shadow: 0 0 0 2px #8d8778, 0 0 0 3px #1b0f09; }
@@ -839,7 +845,7 @@ footer { border: 0; color: #cbb893; text-shadow: 0 1px 2px #000; }
 .ss-pcs { display: flex; flex-wrap: wrap; justify-content: center; min-height: 72px; align-content: center; }
 .ss-pc { width: 36px; height: 36px; background: none; border-radius: 0; }
 .ss-pc.ok { border-radius: 50%; box-shadow: 0 0 0 2.5px #c4331f; }
-.ss-odds { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-weight: 900; color: #a5270f; }
+.ss-odds { font-family: var(--sign); font-weight: 900; color: #a5270f; }
 .ss-keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-width: 640px; margin: 0 auto 10px; }
 .ss-key { display: flex; flex-direction: column; align-items: center; padding: 5px 2px; border: 0; border-radius: 3px; background: #d9b98a; color: #2b1a10; font: inherit; font-size: .76rem; font-weight: 800; box-shadow: 0 3px 0 #1b0f09; cursor: pointer; }
 .ss-key small { color: #6b3a1c; }
@@ -980,12 +986,12 @@ body.chal #addCoins { display: none; }
 .chal-hud { display: inline-flex; align-items: center; gap: 8px; padding: 3px 8px; border: 1px solid var(--gold); background: #0c0a08; }
 .chal-hud[hidden] { display: none; }
 .chal-hud b { color: var(--gold); font-size: .78rem; letter-spacing: .06em; }
-.chal-hud #chalGain { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+.chal-hud #chalGain { font-family: var(--sign); font-variant-numeric: tabular-nums; }
 .rk-chal { margin: 0 0 10px; text-align: left; }
 .rk-rules { margin: 0 0 10px; padding: 0 0 0 1.2em; color: var(--muted); font-size: .8rem; line-height: 1.7; }
 .rk-now { margin: 0 0 8px; font-variant-numeric: tabular-nums; }
 .rk-last { display: grid; gap: 2px; margin: 0 0 10px; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--gold); }
-.rk-last b { font-size: 1.2rem; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+.rk-last b { font-size: 1.2rem; font-family: var(--sign); font-variant-numeric: tabular-nums; }
 .rk-last span { color: var(--muted); font-size: .8rem; }
 .rk-chal .seg { display: block; margin: 0 auto 10px; padding: 8px 18px; }
 @media (max-width: 480px) { .chal-hud { gap: 5px; padding: 3px 5px; } .chal-hud b { display: none; } }
@@ -1195,3 +1201,19 @@ body.chal #addCoins { display: none; }
 .drama.lose::before, .drama.bust::before { content: ""; position: absolute; inset: 0; opacity: var(--d); background: rgba(12,14,22,.8); -webkit-backdrop-filter: grayscale(1); backdrop-filter: grayscale(1); }
 .dr-sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .dr-btns { position: absolute; left: 0; right: 0; bottom: max(3vh, 12px); display: flex; justify-content: center; gap: 10px; } .dr-btns button { width: auto; min-width: 118px; padding: 11px 18px; font-size: 1rem; }
+
+/* ───── 看板の字 ───── */
+h1, h2, h3, .logo .word, .primary, .tab, .tab-h, .toast b, .pjp-win, .modal-card b, .chip { font-family: var(--sign); }
+.logo { font-style: normal; } .primary small, .tab small, .chip small { font-family: var(--pop); }
+.hy-panel b { font-size: 1.1rem; letter-spacing: 0; } .dock #game-hyozan .hy-panel b { font-size: 1.24rem; letter-spacing: 0; }
+.chip { white-space: nowrap; } .views .chip { padding-left: 6px; padding-right: 6px; } .views-label { white-space: nowrap; }
+.dock .deck .hr-row { gap: 6px; font-size: .92rem; } .hr-form, .hr-pop { font-size: .66rem; } .dock #game-hyozan .chip { padding-left: 4px; padding-right: 4px; }
+@media (min-aspect-ratio: 1/1) { .dock .deck .hr-row { padding-left: 6px; padding-right: 6px; } .dock .deck .views .chip { min-width: 0; font-size: .86rem; } }
+@media (max-width: 480px), (max-height: 480px) { .dock .ar-board, .ar-board { width: 136px; } }
+#game-baccarat .chip { padding-left: 4px; padding-right: 4px; font-size: .84rem; }
+.hr-name { white-space: nowrap; }
+@media (min-aspect-ratio: 1/1) { .dock .hr-pop { display: none; } .dock .deck .hr-row { grid-template-columns: 26px 1fr auto auto auto; } .dock .hr-name { font-size: .84rem; letter-spacing: -.02em; } }
+@media (max-aspect-ratio: 1/1) { .dock .deck .hr-row { gap: 4px; padding-left: 5px; padding-right: 5px; font-size: .78rem; } .dock .hr-name { font-size: .72rem; letter-spacing: -.04em; } }
+#game-hyozan button { white-space: nowrap; } #game-hyozan .hy-launch { white-space: normal; } .dock #hyAuto { padding-left: 4px; padding-right: 4px; font-size: .92rem; }
+@media (max-height: 520px) { .dock #game-hyozan .hy-panel { padding: 2px 3px; } .dock #game-hyozan .hy-panel b { font-size: 1rem; } .dock #game-hyozan .hy-panel span { font-size: .68rem; white-space: nowrap; } }
+@media (max-width: 480px), (max-height: 480px) { .dock .ar-board, .ar-board { width: 142px; } }

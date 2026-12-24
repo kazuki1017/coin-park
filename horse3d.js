@@ -36,7 +36,7 @@ const HorseCourse = (() => {
     for (let i = 0; i < 9; i++) { let px = rnd() * w, py = rnd() * h; x.strokeStyle = 'rgba(245,252,252,.6)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 9; k++) { px += (rnd() - 0.4) * 80; py += (rnd() - 0.5) * 60; x.lineTo(px, py); } x.stroke(); }
   });
   const ADS = [['ペンギン運輸', '#c4391f', INK.cream], ['おさかな堂', '#1f5c58', INK.gold], ['COIN PARK', '#2b1a10', INK.gold], ['ブリザード缶コーヒー', '#efe0bd', '#8f2415'], ['氷山観光ホテル', '#27477e', INK.cream]];
-  const adTex = () => paint(4096, 220, (x, w, h) => { const n = 8; for (let i = 0; i < n; i++) { const [s, bg, fg] = ADS[i % 5], a = (i * w) / n; x.fillStyle = bg; x.fillRect(a, 0, w / n, h); x.strokeStyle = fg; x.lineWidth = 6; x.strokeRect(a + 12, 12, w / n - 24, h - 24); x.font = `italic 900 92px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = fg; x.fillText(s, a + w / n / 2, h / 2 + 4, w / n - 70); } });
+  const adTex = () => paint(4096, 220, (x, w, h) => { const n = 8; for (let i = 0; i < n; i++) { const [s, bg, fg] = ADS[i % 5], a = (i * w) / n; x.fillStyle = bg; x.fillRect(a, 0, w / n, h); x.strokeStyle = fg; x.lineWidth = 6; x.strokeRect(a + 12, 12, w / n - 24, h - 24); x.font = `900 92px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = fg; x.fillText(s, a + w / n / 2, h / 2 + 4, w / n - 70); } });
 
   function build() {
     const scene = new THREE.Scene(); scene.background = lin(0x0b1d30); scene.environment = Stage.env('snow'); scene.fog = new THREE.Fog(lin(0x3a6b78), 60, 230);

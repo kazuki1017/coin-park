@@ -35,7 +35,7 @@
   if (!VIEWS.includes(view)) view = 'tv';
   let lastT = 0, glInited = false;
   const video = () => view !== 'lane' && HorseCourse.ok;
-  const DISP = '"Arial Black", Impact, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif';
+  const DISP = Type.sign;
   let board = null;                                   // 直前のレースの、着順掲示板
   let photo = null;                                   // 判定写真 { cv, t, gap }
 
@@ -184,7 +184,7 @@
     // 順位の帯（左が先頭）
     const order = p.map((_, i) => i).sort((a, b) => (p[b] - p[a]) || (run ? run.finish[a] - run.finish[b] : a - b));
     ctx.textAlign = 'center';
-    ctx.font = '800 11px system-ui, sans-serif';
+    ctx.font = `800 11px ${Type.pop}`;
     order.forEach((i, k) => {
       const x = 18 + k * 25, y = H - 14;
       ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2);
@@ -201,7 +201,7 @@
     if (run && run.sparks.length) {
       const sp = HorseCourse.screenPos(run.pick - 1);
       ctx.fillStyle = '#ffe27a';
-      ctx.font = '800 14px system-ui, sans-serif';
+      ctx.font = `800 14px ${Type.pop}`;
       for (const s of run.sparks) {
         ctx.globalAlpha = Math.max(0, 1 - (t - s.t) / 0.7);
         ctx.fillText('★', sp.x + ((s.t * 37) % 1 - 0.5) * 34, sp.y - (t - s.t) * 26);
@@ -260,7 +260,7 @@
     ctx.fillRect(0, 0, W, H);
 
     ctx.fillStyle = '#9fc3e6';
-    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.font = `700 12px ${Type.pop}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(`第${raceNo}レース　ペンギンダービー`, 8, 14);
@@ -279,11 +279,11 @@
       ctx.arc(14, y + LANE_H / 2, 9, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#15120f';
-      ctx.font = '800 11px system-ui, sans-serif';
+      ctx.font = `800 11px ${Type.pop}`;
       ctx.textAlign = 'center';
       ctx.fillText(String(r.no), 14, y + LANE_H / 2 + 1);
       ctx.fillStyle = '#e8f2ff';
-      ctx.font = '700 11px system-ui, sans-serif';
+      ctx.font = `700 11px ${Type.pop}`;
       ctx.textAlign = 'left';
       ctx.fillText(r.name, 29, y + LANE_H / 2 + 1);
     });
@@ -310,7 +310,7 @@
       if (run && run.finish[i] <= t) {
         const rk = run.order.indexOf(i) + 1;
         ctx.fillStyle = rk <= 3 ? '#f0b93a' : '#9fc3e6';
-        ctx.font = '800 11px system-ui, sans-serif';
+        ctx.font = `800 11px ${Type.pop}`;
         ctx.fillText(`${rk}着`, X1 + 4 - 14, y - 11);
       }
     });
@@ -318,7 +318,7 @@
     // 応援の火花
     if (run && run.sparks.length) {
       ctx.fillStyle = '#ffe27a';
-      ctx.font = '800 14px system-ui, sans-serif';
+      ctx.font = `800 14px ${Type.pop}`;
       for (const s of run.sparks) {
         ctx.globalAlpha = Math.max(0, 1 - (t - s.t) / 0.7);
         ctx.fillText('★', s.x + (s.t - t) * 0, s.y - (t - s.t) * 26);

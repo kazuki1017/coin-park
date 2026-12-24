@@ -165,5 +165,5 @@
   });
 
   const initial = location.hash.slice(1);
-  select(Object.hasOwn(Games, initial) ? initial : 'hall');
+  Type.ready.then(() => { if (!current) select(Object.hasOwn(Games, initial) ? initial : 'hall'); });   // 看板の字を画像に焼くので、書体が届いてから始める
 })();

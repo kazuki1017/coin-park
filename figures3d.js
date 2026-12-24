@@ -23,7 +23,7 @@ const Figures = (() => {
     if (o.haramaki) { x.fillStyle = '#b9a06a'; x.fillRect(0, h * 0.5, w, h * 0.26); x.fillStyle = 'rgba(70,45,15,.28)'; for (let i = 0; i < w; i += 9) x.fillRect(i, h * 0.5, 3.4, h * 0.26); x.fillStyle = '#a3894f'; x.fillRect(0, h * 0.5, w, 7); x.fillRect(0, h * 0.76 - 7, w, 7); }
     if (o.no) {                                          // ゼッケン
       x.fillStyle = '#f7f2e4'; x.fillRect(w * 0.395, h * 0.34, w * 0.21, h * 0.27); x.fillStyle = o.color; x.fillRect(w * 0.395, h * 0.34, w * 0.21, h * 0.05);
-      x.fillStyle = '#1c1512'; x.font = `900 ${h * 0.2}px "Arial Black", Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(w / 2, h * 0.505); x.scale(0.62, 1); x.fillText(String(o.no), 0, 0); x.restore();
+      x.fillStyle = '#1c1512'; x.font = `900 ${h * 0.2}px ${Type.sign}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(w / 2, h * 0.505); x.scale(0.62, 1); x.fillText(String(o.no), 0, 0); x.restore();
     }
   });
   const headTex = (body, belly) => paint(512, 256, (x, w, h) => {

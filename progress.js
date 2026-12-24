@@ -418,7 +418,7 @@ const Progress = (() => {
       c.fillStyle = d.net >= 0 ? '#3cb7a4' : '#e24a2c';
       c.fillRect(x - slot * 0.33, d.net >= 0 ? mid - len : mid, slot * 0.66, len);
       c.fillStyle = i === DAYS_SHOWN - 1 ? '#f0b93a' : '#b9aa8f';
-      c.font = '10px system-ui, sans-serif';
+      c.font = `10px ${Type.pop}`;
       c.textBaseline = 'alphabetic';
       c.fillText(String(d.date), x, H - 7);
     });
@@ -426,11 +426,11 @@ const Progress = (() => {
     const last = days[DAYS_SHOWN - 1];
     c.textAlign = 'left';
     c.fillStyle = '#f4ecda';
-    c.font = '700 12px system-ui, sans-serif';
+    c.font = `700 12px ${Type.pop}`;
     c.fillText(`今日の収支 ${signed(last.net)}`, 8, 15);
     c.textAlign = 'right';
     c.fillStyle = '#b9aa8f';
-    c.font = '10px system-ui, sans-serif';
+    c.font = `10px ${Type.pop}`;
     c.fillText(`±${fmt(maxAbs)}`, W - 8, 15);
   }
 

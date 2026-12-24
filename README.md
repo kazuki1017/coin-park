@@ -99,6 +99,7 @@ python -m http.server 8765
 | `craft.js` | 手作りふうの質感（筆の塗り・木目・張り子）と、背景の描き方 |
 | `iai.js` | 居合斬り（ルールと3D） |
 | `yuki.js` | 雪合戦（ルールと3D） |
+| `fonts/` | 書体。看板は Potta One、本文は Yusei Magic（どちらも SIL Open Font License 1.1）。使う字だけに縮めてあるので、新しい漢字を足したら `fonts/make.py` で作りなおす |
 | `drama.js` | 大勝ち・大負けの演出。台は、精算のときに `Drama.settle(台, 賭けた枚数, 戻った枚数)` を呼ぶ |
 | `under3d.js`, `ura.js` | 地下メダル場とVIPルームの部屋と台、地下の壁・ネオン・ペンギンの衣装 |
 | `fuse.js`, `cups.js`, `arm.js`, `baccarat.js` | 導火線、カップ当て、腕ずもう、バカラ（ルールと3D） |

@@ -54,7 +54,7 @@ const Drama = (() => {
   });
   // 1文字。太いふちと、ずらした影。紙のざらつき
   const glyph = (s, fill, edge, side) => make(320, 320, (x) => {
-    const r = seeded(s.codePointAt(0)); x.font = '900 220px "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    const r = seeded(s.codePointAt(0)); x.font = `900 220px ${Type.sign}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     x.strokeStyle = x.fillStyle = side; x.lineWidth = 34; x.strokeText(s, 170, 176); x.strokeStyle = edge; x.strokeText(s, 158, 160); x.fillStyle = fill; x.fillText(s, 158, 160);
     x.globalCompositeOperation = 'source-atop'; grit(x, 320, 320, 2600, 0.2, r);
   });
@@ -139,22 +139,24 @@ const Drama = (() => {
 
   /* ───── 描く ───── */
   const back = (k) => 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2);
-  function text(x, t, px, py, sz, c, e = 0, al = 'center') { x.font = `900 ${sz}px "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif`; x.textAlign = al; x.textBaseline = 'middle'; if (e) { x.lineJoin = 'round'; x.lineWidth = e; x.strokeStyle = INK; x.strokeText(t, px, py); } x.fillStyle = c; x.fillText(t, px, py); return x.measureText(t).width; }
+  function text(x, t, px, py, sz, c, e = 0, al = 'center', face = Type.sign) { x.font = `900 ${sz}px ${face}`; x.textAlign = al; x.textBaseline = 'middle'; if (e) { x.lineJoin = 'round'; x.lineWidth = e; x.strokeStyle = INK; x.strokeText(t, px, py); } x.fillStyle = c; x.fillText(t, px, py); return x.measureText(t).width; }
   const cell = (x, row, i, cx, foot, h) => { const w = (h * CW) / CH; x.drawImage(sheet, (((i % 8) + 8) % 8) * CW, row * CH, CW, CH, cx - w / 2, foot - h, w, h); };
   function bubble(x, t, px, py, sz, W, tail, left = false) {
-    x.font = `900 ${sz}px "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif`; const w = x.measureText(t).width + sz * 1.6, h = sz * 2.1, l = left ? Math.min(W - w - 8, px) : Math.max(10, Math.min(W - w - 10, px - w / 2)), q = 6;
+    x.font = `900 ${sz}px ${Type.pop}`; const w = x.measureText(t).width + sz * 1.6, h = sz * 2.1, l = left ? Math.min(W - w - 8, px) : Math.max(10, Math.min(W - w - 10, px - w / 2)), q = 6;
     x.fillStyle = INK; x.fillRect(l + 3, py - h / 2 + 4, w, h); x.fillStyle = '#f3ead2'; x.beginPath(); x.moveTo(l + q, py - h / 2); x.lineTo(l + w - 2, py - h / 2 + 2); x.lineTo(l + w - q, py + h / 2); x.lineTo(l + 1, py + h / 2 - 3); x.closePath(); x.fill();
-    x.beginPath(); if (left) { x.moveTo(l + 4, py - 8); x.lineTo(l + 4, py + 8); x.lineTo(l - 12, py + 4); } else x.moveTo(tail - 9, py + h / 2 - 3); if (!left) { x.lineTo(tail + 9, py + h / 2 - 3); x.lineTo(tail + 2, py + h / 2 + 13); } x.closePath(); x.fill(); text(x, t, l + w / 2, py + 1, sz, '#4a2417');
+    x.beginPath(); if (left) { x.moveTo(l + 4, py - 8); x.lineTo(l + 4, py + 8); x.lineTo(l - 12, py + 4); } else x.moveTo(tail - 9, py + h / 2 - 3); if (!left) { x.lineTo(tail + 9, py + h / 2 - 3); x.lineTo(tail + 2, py + h / 2 + 13); } x.closePath(); x.fill(); text(x, t, l + w / 2, py + 1, sz, '#4a2417', 0, 'center', Type.pop);
   }
   function letters(s, y, sz) {
     const { x, r } = s, n = s.word.length, win = r.kind === 'win', col = win ? (r.lv > 1 ? ['#d8351c', '#fff3d2', INK] : ['#ffd257', INK, '#5c150c']) : ['#cfd6dc', '#1a1d26', '#0b0c12'];
+    const adv = s.word.map((c) => (c >= '\u3041' && c <= '\u3096' && n < 6 ? 0.84 : 0.98)), all = adv.reduce((a, b) => a + b, 0); let pen = -all / 2;   // かなは、幅がせまいので、少し詰める
     s.word.forEach((c, i) => {
+      const mid = pen + adv[i] / 2; pen += adv[i];
       const k = Math.min(1, (s.t - s.at[i] + 0.12) / 0.12); if (k <= 0) return; const after = Math.max(0, s.t - s.at[i]), G = once(`${c}${r.kind}${r.lv}`, () => glyph(c, ...col));
-      let px = s.w / 2 + (i - (n - 1) / 2) * sz * 0.98, py = y, a = [-0.05, 0.03, -0.02, 0.05, -0.04, 0.03][i], sc = win ? 1 + (1 - k) * 2.4 : 1;
+      let px = s.w / 2 + mid * sz, py = y, a = [-0.05, 0.03, -0.02, 0.05, -0.04, 0.03][i], sc = win ? 1 + (1 - k) * 2.4 : 1;
       if (win) { sc *= 1 + Math.sin(Math.min(1, after / 0.3) * Math.PI) * 0.07; if (s.t > s.done && !Stage.calm) py += Math.sin(s.t * 6 - i * 0.7) * sz * 0.03; }
       else {
         py -= (1 - k) * s.h * 0.5; if (r.kind === 'lose') a = [-0.09, 0.05, 0.12][i];
-        if (i === n - 1 && s.t > s.done) { const f = Math.min(1, (s.t - s.done) / 0.45), g = f < 0.75 ? Math.pow(f / 0.75, 2) : 1 - Math.sin(((f - 0.75) / 0.25) * Math.PI) * 0.06; a += g * 1.1; px += g * sz * 0.16; py += g * sz * 0.14; }   // 最後の字が、かたむいて倒れる
+        if (i === n - 1 && s.t > s.done) { const f = Math.min(1, (s.t - s.done) / 0.45), g = f < 0.75 ? Math.pow(f / 0.75, 2) : 1 - Math.sin(((f - 0.75) / 0.25) * Math.PI) * 0.06; a += g * (r.kind === 'lose' ? 0.62 : 0.8); px += g * sz * 0.16; py += g * sz * 0.14; }   // 最後の字が、かたむいて倒れる
       }
       x.save(); x.translate(px, py); x.rotate(a); x.scale(sc, sc); x.globalAlpha *= win ? k : 1; const d = sz * 1.42; x.drawImage(G, -d / 2, -d / 2, d, d); x.restore();
     });
@@ -198,7 +200,7 @@ const Drama = (() => {
     bits(true); letters(s, ty, sz);
     if (t > s.done) {                                        // 枚数の札
       const k = Math.min(1, (t - s.done) / 0.2), c = Math.min(1, (t - s.done) / 1.3), v = Math.abs(r.net) * (1 - Math.pow(1 - c, 3)), str = `${win ? '+' : '−'}${num(v)}枚`, full = `${win ? '+' : '−'}${num(Math.abs(r.net))}枚`, sub = win ? (r.m >= 10 ? `×${r.m >= 100 || r.m % 1 < 0.05 ? num(r.m) : r.m.toFixed(1)}` : '') : r.kind === 'bust' ? `のこり ${num(r.left)}枚` : r.long ? 'ここまでの負け' : '';
-      x.font = `900 ${bs}px "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif`; const tw = x.measureText(full).width, bw = tw + bs * 1.5, bh = bs * 1.7;
+      x.font = `900 ${bs}px ${Type.sign}`; const tw = x.measureText(full).width, bw = tw + bs * 1.5, bh = bs * 1.7;
       x.save(); x.translate(cx, by); x.scale(1, k); x.rotate(win ? -0.012 : 0.015); x.fillStyle = win ? '#fff3d2' : '#4a4f5c'; x.fillRect(-bw / 2 - 5, -bh / 2 - 5, bw + 10, bh + 10); x.fillStyle = win ? INK : '#14161e'; x.fillRect(-bw / 2, -bh / 2, bw, bh); text(x, str, 0, 2, bs, win ? '#ffd257' : '#c3ccd6');
       if (sub) { const z = bs * 0.5, q = text(x, sub, 0, -999, z, '#000') + z * 1.2; x.fillStyle = win ? '#d8351c' : '#4a4f5c'; x.fillRect(bw / 2 - q * 0.72, -bh / 2 - z * 1.25, q, z * 1.6); text(x, sub, bw / 2 - q * 0.72 + q / 2, -bh / 2 - z * 0.42, z, '#fff6e0'); }
       x.restore();

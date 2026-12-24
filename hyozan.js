@@ -185,7 +185,7 @@ const Hyozan = (() => {
       ctx.save();
       ctx.translate(CX + rm * Math.cos(am), CY + rm * Math.sin(am));
       ctx.fillStyle = ink;
-      ctx.font = `800 ${n > 12 ? 12 : 17}px system-ui, sans-serif`;
+      ctx.font = `800 ${n > 12 ? 12 : 17}px ${Type.pop}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(c.label, 0, 0);
       if (c.t === 'H') { ctx.beginPath(); ctx.arc(0, 15, 3, 0, TAU); ctx.fill(); }   // ホールドの印
@@ -196,10 +196,10 @@ const Hyozan = (() => {
     ctx.fillStyle = '#0b2447'; ctx.fill();
     ctx.strokeStyle = '#7fd0ff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#e8f6ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '800 13px system-ui, sans-serif';
+    ctx.font = `800 13px ${Type.pop}`;
     ctx.fillText(center[0], CX, CY - 14, RI * 1.6);
     ctx.fillStyle = center[1] ? '#ffd45e' : '#9fb7d3';
-    ctx.font = `900 ${center[1] ? 26 : 12}px system-ui, sans-serif`;
+    ctx.font = `900 ${center[1] ? 26 : 12}px ${Type.pop}`;
     ctx.fillText(center[1] || `BET ${bet}`, CX, CY + 16, RI * 1.6);
 
     if (playing && pb && phase !== 'travel') drawBall2D();
@@ -253,7 +253,7 @@ const Hyozan = (() => {
     ctx.translate(x, y);
     const s = on ? 1.1 : 1;
     ctx.scale(s, s);
-    ctx.font = '900 14px system-ui, sans-serif';
+    ctx.font = `900 14px ${Type.pop}`;
     const w = ctx.measureText(text).width + 22, h = 24;
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -343,7 +343,7 @@ const Hyozan = (() => {
       if (Math.sin(am) > 0.12) {                       // 手前側の穴だけ、文字を読める
         const px = CX + t.rx * f * Math.cos(am), py = t.cy + t.ry * f * Math.sin(am);
         ctx.fillStyle = ink === '#fff' ? '#0e2a55' : ink;
-        ctx.font = `900 ${Math.max(8, Math.round((n > 12 ? 10 : 13) * t.rx / 110))}px system-ui, sans-serif`;
+        ctx.font = `900 ${Math.max(8, Math.round((n > 12 ? 10 : 13) * t.rx / 110))}px ${Type.pop}`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(c.label, px, py);
         if (c.t === 'UP' && (t.key === 't1' || t.key === 't2')) {     // UP の穴は、黄色い輪で目立たせる
@@ -375,9 +375,9 @@ const Hyozan = (() => {
     const text = rushView.round ? (alt ? String(rushView.total) : `${rushView.round}連荘`) : 'RUSH!!';
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '800 12px system-ui, sans-serif'; ctx.fillStyle = '#bff3ff';
+    ctx.font = `800 12px ${Type.pop}`; ctx.fillStyle = '#bff3ff';
     ctx.fillText(alt && rushView.round ? '獲得コイン' : 'BLIZZARD RUSH', CW / 2, 22);
-    ctx.font = '900 46px system-ui, sans-serif';
+    ctx.font = `900 46px ${Type.sign}`;
     ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#0a3a9a';
     ctx.strokeText(text, CW / 2, 60);
     const g = ctx.createLinearGradient(0, 36, 0, 82);
@@ -399,17 +399,17 @@ const Hyozan = (() => {
       for (let x = A.x0 - 40 + off; x < A.x1 + 40; x += 36) { ctx.beginPath(); ctx.moveTo(x, cy + h / 2); ctx.lineTo(x + 14, cy + h / 2); ctx.lineTo(x + 14 + 30, cy - h / 2); ctx.lineTo(x + 30, cy - h / 2); ctx.fill(); }
       ctx.restore();
       ctx.globalAlpha = fade; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = '800 13px system-ui, sans-serif'; ctx.fillStyle = base[2];
+      ctx.font = `800 13px ${Type.pop}`; ctx.fillStyle = base[2];
       ctx.fillText(cont ? `${v.round} 連荘目　ONE MORE` : `${v.round} 連荘で　OUT`, CW / 2, cy - 38);
-      ctx.font = '900 54px system-ui, sans-serif'; ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = base[1];
+      ctx.font = `900 54px ${Type.sign}`; ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = base[1];
       const word = cont ? '継続!!' : '終了';
       ctx.strokeText(word, CW / 2, cy + 2); ctx.fillStyle = '#ffffff'; ctx.fillText(word, CW / 2, cy + 2);
-      ctx.font = '800 15px system-ui, sans-serif'; ctx.fillStyle = base[2];
+      ctx.font = `800 15px ${Type.pop}`; ctx.fillStyle = base[2];
       ctx.fillText(cont ? `×${v.m}　+${v.pay}　→ 次の球へ` : `合計 +${v.total} コイン`, CW / 2, cy + 40);
       ctx.restore();
     }
     if (rushView && playing && !rushVerdict) {            // 入る前に分かるように：穴の色の見かた（青緑＝継続、赤＝終了）
-      ctx.save(); ctx.textBaseline = 'middle'; ctx.font = '800 12px system-ui, sans-serif';
+      ctx.save(); ctx.textBaseline = 'middle'; ctx.font = `800 12px ${Type.pop}`;
       const lx = CW / 2 - 92, ly = 90;
       ctx.fillStyle = 'rgba(2,12,30,.7)'; ctx.fillRect(lx - 8, ly - 11, 200, 22);
       ctx.fillStyle = '#2fd6b0'; ctx.fillRect(lx, ly - 5, 10, 10); ctx.fillStyle = '#e8f6ff'; ctx.textAlign = 'left'; ctx.fillText('継続（セーフ）', lx + 15, ly);
@@ -434,19 +434,19 @@ const Hyozan = (() => {
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = lot.type === 'torch' ? '#ffd23a' : lot.type === 'dia' ? '#ff7ad8' : '#7ff3ff'; ctx.stroke();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '900 14px system-ui, sans-serif'; ctx.fillStyle = '#e8f6ff';
+    ctx.font = `900 14px ${Type.pop}`; ctx.fillStyle = '#e8f6ff';
     ctx.fillText(lot.type === 'torch' ? 'トーチチャンス！' : lot.type === 'dia' ? 'ダイヤチャンス！' : '×？ 抽選！', CW / 2, y + 20);
     if (lot.type === 'q') {
       const stop = p >= 0.78;
       const slowT = now / (45 + p * p * 260);
       const val = stop ? lot.value : (Math.floor(slowT) % (lot.max - lot.min + 1)) + lot.min;
-      ctx.font = '900 54px system-ui, sans-serif';
+      ctx.font = `900 54px ${Type.sign}`;
       ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = '#0a3a9a';
       ctx.shadowColor = stop ? '#ffe14a' : '#6ff0ff'; ctx.shadowBlur = stop ? 20 : 8;
       const txt = `×${val}`;
       ctx.strokeText(txt, CW / 2, y + 74); ctx.fillStyle = stop ? '#ffe14a' : '#ffffff'; ctx.fillText(txt, CW / 2, y + 74);
       ctx.shadowBlur = 0;
-      if (stop) { ctx.font = '800 13px system-ui, sans-serif'; ctx.fillStyle = '#9fe8ff'; ctx.fillText(`ベット × ${val}`, CW / 2, y + 112); }
+      if (stop) { ctx.font = `800 13px ${Type.pop}`; ctx.fillStyle = '#9fe8ff'; ctx.fillText(`ベット × ${val}`, CW / 2, y + 112); }
     } else if (lot.type === 'torch') {
       const stopped = p >= 0.8;
       const cur = stopped ? lot.stopIdx : Math.floor(now / (60 + p * p * 220)) % LAMPS;
@@ -459,7 +459,7 @@ const Hyozan = (() => {
         ctx.globalAlpha = lit ? 1 : 0.28; drawPenguin(ctx, lx, ly, 22); ctx.globalAlpha = 1;
       }
       if (stopped) {
-        ctx.font = '900 16px system-ui, sans-serif';
+        ctx.font = `900 16px ${Type.pop}`;
         ctx.fillStyle = lot.hit ? '#ffe14a' : '#9fb0c8';
         ctx.fillText(lot.hit ? `アタリ！ ${lot.color === 'y' ? 'イエロー' : 'グリーン'}トーチ獲得` : 'ハズレ…', CW / 2, y + 108);
       }
@@ -471,7 +471,7 @@ const Hyozan = (() => {
         ctx.beginPath(); ctx.moveTo(dx, dy - 16); ctx.lineTo(dx + 12, dy - 3); ctx.lineTo(dx, dy + 14); ctx.lineTo(dx - 12, dy - 3); ctx.closePath();
         ctx.fillStyle = on ? '#ff7ad8' : '#3a2a50'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = on ? '#fff' : '#5a4a78'; ctx.stroke();
       }
-      ctx.font = '900 16px system-ui, sans-serif'; ctx.fillStyle = '#ffe14a';
+      ctx.font = `900 16px ${Type.pop}`; ctx.fillStyle = '#ffe14a';
       ctx.fillText(p >= 0.85 ? (lot.k > 0 ? `ダイヤ +${lot.k}個！` : 'ダイヤ なし…') : '抽選中…', CW / 2, y + 108);
     }
     ctx.restore();
@@ -487,9 +487,9 @@ const Hyozan = (() => {
     ctx.beginPath(); ctx.roundRect(x, y, 138, 56, 10); ctx.fill();
     ctx.strokeStyle = '#7ff3ff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.font = '900 22px system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1a78d8'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    ctx.font = `900 22px ${Type.pop}`; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1a78d8'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
     ctx.strokeText('OUT', x + 10, y + 18); ctx.fillText('OUT', x + 10, y + 18);
-    ctx.font = '800 11px system-ui, sans-serif'; ctx.fillStyle = '#9fe8ff';
+    ctx.font = `800 11px ${Type.pop}`; ctx.fillStyle = '#9fe8ff';
     ctx.fillText('トーチチャンス!!', x + 10, y + 42);
     for (const [k, col, dim] of [[0, '#3ddc5a', torchShow.color !== 'g'], [1, '#ffd23a', torchShow.color !== 'y']]) {
       const tx = x + 98 + k * 20;
@@ -547,7 +547,7 @@ const Hyozan = (() => {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     drawPenguin(ctx, CX, TIERS[2].cy - 3, 32);
     if (view.held > 0) {
-      ctx.fillStyle = '#9fe8ff'; ctx.font = '900 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#9fe8ff'; ctx.font = `900 10px ${Type.pop}`; ctx.textAlign = 'center';
       ctx.fillText(`HOLD ×${view.held}`, CX, TIERS[2].cy + 26);
     }
     for (let k = 0; k < view.held; k++) {
@@ -780,7 +780,7 @@ const Hyozan = (() => {
       const k = Math.min(1, p.t / 0.14), sc = (0.4 + 0.75 * k + 0.06 * Math.sin(p.t * 22)) * p.big, a = Math.min(1, (p.life - p.t) / 0.3);
       ctx.save(); ctx.globalAlpha = a; ctx.translate(p.x, p.y - p.t * 26); ctx.rotate(p.rot); ctx.scale(sc, sc);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      ctx.font = '900 34px system-ui, sans-serif';
+      ctx.font = `900 34px ${Type.sign}`;
       ctx.lineWidth = 9; ctx.strokeStyle = '#5a2200'; ctx.strokeText(p.text, 0, 0);
       ctx.lineWidth = 4; ctx.strokeStyle = '#fff3c0'; ctx.strokeText(p.text, 0, 0);
       ctx.fillStyle = '#ff8a1a'; ctx.fillText(p.text, 0, 0);
@@ -797,22 +797,22 @@ const Hyozan = (() => {
     ctx.beginPath(); ctx.roundRect(12, CH - 34, CW - 24, 26, 8); ctx.fill();
     ctx.strokeStyle = 'rgba(127,243,255,.7)'; ctx.lineWidth = 1.2; ctx.stroke();
     ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left'; ctx.fillStyle = '#9fd8ff'; ctx.font = '800 12px system-ui, sans-serif';
+    ctx.textAlign = 'left'; ctx.fillStyle = '#9fd8ff'; ctx.font = `800 12px ${Type.pop}`;
     const tn = (TIERS.find((k) => k.key === curKey) || {}).name || '';
     ctx.fillText(playing ? tn : '氷山クルーン', 24, CH - 21);
-    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 14px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = `800 14px ${Type.pop}`;
     ctx.fillText(center[1] || (playing ? center[0] : 'ボールを発射！'), CX, CH - 21, 150);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#ffd45e'; ctx.font = '900 14px system-ui, sans-serif';
+    ctx.textAlign = 'right'; ctx.fillStyle = '#ffd45e'; ctx.font = `900 14px ${Type.pop}`;
     ctx.fillText(playing && center[1] ? center[0] : '', CW - 24, CH - 21, 90);
     const fo = forceOn();                                  // 確定UPが、ONの間は、画面にも、はっきり出す
     if (fo.length) {
       ctx.save(); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(122,36,24,.9)'; ctx.fillRect(8, 8, 98, 22);
-      ctx.fillStyle = '#fff'; ctx.font = '900 12px system-ui, sans-serif'; ctx.fillText('確定UP中', 14, 19);
+      ctx.fillStyle = '#fff'; ctx.font = `900 12px ${Type.pop}`; ctx.fillText('確定UP中', 14, 19);
       for (let i = 0; i < 3; i++) {
         const on = force[FORCE_KEYS[i]], x = 66 + i * 13;
         ctx.fillStyle = on ? '#ffb08a' : 'rgba(255,255,255,.25)'; ctx.fillRect(x, 14, 10, 10);
-        ctx.fillStyle = on ? '#5a1608' : '#12306a'; ctx.font = '800 8px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), x + 5, 19.5); ctx.textAlign = 'left';
+        ctx.fillStyle = on ? '#5a1608' : '#12306a'; ctx.font = `800 8px ${Type.pop}`; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), x + 5, 19.5); ctx.textAlign = 'left';
       }
       ctx.restore();
     }

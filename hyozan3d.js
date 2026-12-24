@@ -49,7 +49,7 @@ const Hyozan3D = (() => {
   // 色は、画面の色（sRGB）で書いて、計算用の明るさに直して使う
   const lin = (hex) => new THREE.Color(hex).convertSRGBToLinear();
   const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  const FONT = '"Arial Black", Impact, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif';
+  const FONT = Type.sign;
 
   function paint(w, h, fn) {
     const c = document.createElement('canvas');
@@ -97,7 +97,7 @@ const Hyozan3D = (() => {
       if (ICON[c.t]) { ICON[c.t](x); return; }
       x.textAlign = 'center'; x.textBaseline = 'middle';
       const line = (s, y, px) => {
-        x.font = `italic 900 ${px}px ${FONT}`;
+        x.font = `900 ${px}px ${FONT}`;
         const k = Math.min(1, (W - 34) / x.measureText(s).width);
         x.save(); x.translate(-3, y); x.scale(k, 1); x.strokeText(s, 0, 0); x.fillText(s, 0, 0); x.restore();
       };
@@ -189,7 +189,7 @@ const Hyozan3D = (() => {
       const path = () => { x.beginPath(); sh.forEach((p, i) => (i ? x.lineTo(...p) : x.moveTo(...p))); x.closePath(); };
       path(); x.fillStyle = '#12204a'; x.fill(); x.lineWidth = 9; x.lineJoin = 'miter'; x.strokeStyle = '#eef7fd'; x.stroke();
       x.lineJoin = 'round'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff';
-      x.font = `italic 900 104px ${FONT}`; x.fillText(n, 72, 118);
+      x.font = `900 104px ${FONT}`; x.fillText(n, 72, 118);
       x.font = `900 32px ${FONT}`; x.fillText('段目', 134, 116);
     });
   }

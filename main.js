@@ -3,6 +3,14 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+/* 書体：看板と大きな字は、太い筆文字（sign）。本文・札・小さい字は、手書きのPOP（pop）。画像に焼く字にも、同じものを使う */
+const Type = {
+  sign: '"CP Sign", "CP Pop", "Hiragino Sans", Meiryo, sans-serif',
+  pop: '"CP Pop", "Hiragino Maru Gothic ProN", Meiryo, sans-serif',
+  // 書体が届くまで待つ。遅いときは、3秒であきらめて始める
+  ready: document.fonts ? Promise.race([Promise.all(['20px "CP Sign"', '20px "CP Pop"'].map((f) => document.fonts.load(f, 'あA1'))).catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]) : Promise.resolve(),
+};
+
 /*
  * チャレンジ中は、台の状態（プッシャーの盤面・氷山クルーンの途中・流氷亭・共通ジャックポット・収支の履歴）を、
  * 別の入れ物に保存する。通常の状態は、そのまま残り、チャレンジが終わると元に戻る。
@@ -858,7 +866,7 @@ function drawCoin(ctx, x, y, r, v = 1, scale = 1, alpha = 1) {
   ctx.stroke();
 
   ctx.fillStyle = pal[3];
-  ctx.font = `800 ${Math.round(r * 0.9)}px system-ui, sans-serif`;
+  ctx.font = `800 ${Math.round(r * 0.9)}px ${Type.pop}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(String(v), 0, 1);

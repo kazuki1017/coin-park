@@ -7,7 +7,7 @@
  */
 const Pusher3D = (() => {
   const TAU = Math.PI * 2;
-  const FONT = '"Arial Black", Impact, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif';
+  const FONT = Type.sign;
   const INK = { cream: '#efe0bd', red: '#cf3f22', deep: '#8f2415', gold: '#e8a92b', orange: '#e2742a', teal: '#1f5c58', night: '#16343c', brown: '#2b1a10' };
   // 色は、画面の色（sRGB）で書いて、計算用の明るさに直して使う
   const lin = (hex) => new THREE.Color(hex).convertSRGBToLinear();
@@ -81,7 +81,7 @@ const Pusher3D = (() => {
 
   const letters = (x, s, px, y, size, fill, edge, shadow) => {
     const lw = size * 0.16;
-    x.font = `italic 900 ${size}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    x.font = `900 ${size}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     if (shadow) { x.fillStyle = x.strokeStyle = shadow; x.lineWidth = lw; const d = size * 0.07; x.strokeText(s, px + d, y + d); x.fillText(s, px + d, y + d); }
     if (edge) { x.strokeStyle = edge; x.lineWidth = lw; x.strokeText(s, px, y); }
     x.fillStyle = fill; x.fillText(s, px, y);

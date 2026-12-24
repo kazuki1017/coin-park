@@ -166,7 +166,7 @@
     ctx.save();
     if (Catch3D.ok) ctx.clearRect(0, 0, W, H);          // 3Dの舞台の上に、数字だけを重ねる
     else drawFlat();
-    ctx.font = '900 20px "Arial Black", Impact, "Hiragino Sans", "Yu Gothic UI", sans-serif';
+    ctx.font = `900 20px ${Type.pop}`;
     ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#2b1a10';
     for (const p of popups) {
       ctx.globalAlpha = Math.min(1, (1 - p.t / p.life) * 2);

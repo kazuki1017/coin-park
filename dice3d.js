@@ -150,7 +150,7 @@ const Dice3D = (() => {
   const floorTex = () => paint(512, 512, (x, w) => {           // 底の丸の中：寿
     x.fillStyle = PORC; x.fillRect(0, 0, w, w); x.strokeStyle = BLUE;
     x.lineWidth = 7; x.beginPath(); x.arc(256, 256, 178, 0, TAU); x.stroke(); x.lineWidth = 3; x.beginPath(); x.arc(256, 256, 164, 0, TAU); x.stroke();
-    x.save(); x.translate(256, 262); x.font = '900 190px "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = BLUE; x.globalAlpha = 0.85; x.fillText('寿', 0, 0); x.restore();
+    x.save(); x.translate(256, 262); x.font = `900 190px ${Type.sign}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = BLUE; x.globalAlpha = 0.85; x.fillText('寿', 0, 0); x.restore();
   });
   const outTex = () => paint(2048, 300, (x, w, h) => {
     x.fillStyle = PORC; x.fillRect(0, 0, w, h); x.fillStyle = BLUE; x.fillRect(0, 0, w, 10);
