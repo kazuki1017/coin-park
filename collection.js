@@ -110,6 +110,7 @@ const Collection = (() => {
 
   function pull(n) {
     const { useTickets, coins } = cost(n);
+    if (coins > 0 && Wallet.challenge) { setMsg('チャレンジ中は、チケットだけで引けます。', 'lose'); return; }
     if (coins > 0 && !Wallet.spend(coins, 'zukan')) { setMsg('コインが足りません。', 'lose'); return; }
     s.tickets -= useTickets;
 
@@ -219,8 +220,9 @@ const Collection = (() => {
     const p1 = cost(1), p10 = cost(10);
     $('#zkCost1').textContent = p1.useTickets ? 'ガチャ券 1枚' : `${p1.coins}コイン`;
     $('#zkCost10').textContent = `${p10.coins.toLocaleString('ja-JP')}コイン` + (p10.useTickets ? `（券${p10.useTickets}枚）` : '');
-    $('#zkPull1').disabled = !(s.tickets >= 1 || Wallet.get() >= p1.coins);
-    $('#zkPull10').disabled = Wallet.get() < p10.coins;
+    const canCoin = !Wallet.challenge;                    // チャレンジ中は、コインで引けない（記録が減るため）
+    $('#zkPull1').disabled = !(s.tickets >= 1 || (canCoin && Wallet.get() >= p1.coins));
+    $('#zkPull10').disabled = !canCoin || Wallet.get() < p10.coins;
 
     if (Gacha3D.busy) { $('#zkPull1').disabled = $('#zkPull10').disabled = true; return; }
     if ($('#game-zukan').classList.contains('active')) setTimeout(shoot, 0);      // 3Dの準備は、図鑑を開くまで始めない

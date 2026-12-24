@@ -922,7 +922,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   .dock .game.active::after { top: auto; bottom: 0; left: 0; height: var(--dh, 44vh); box-shadow: 0 -2px 0 #8d8778, 0 -5px 0 #1b0f09; }
   .dock .top { top: 6px; right: 6px; width: auto; padding: 0; }
   .dock .top .wallet { width: auto; }
-  .dock .top .wallet .ghost:not(#rescue) { display: none; }
+  .dock .top .wallet .ghost:not(#rescue):not(#chalEnd) { display: none; }
   .dock #listBtn { display: none; }
   .dock .floorbar { padding: 8px; }
   .dock .row { margin: 7px 0; } .dock .msg { margin-top: 6px; }
@@ -969,3 +969,20 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   .dock .bt-hold { min-width: 0; padding: 11px 10px; } .dock .pk-keep { flex-wrap: nowrap; gap: 4px; } .dock .pk-keep .seg { min-width: 0; padding: 8px 6px; font-size: .74rem; }
 }
 .dock .controls { background: #21130b; border-radius: 6px; }
+
+/* チャレンジ（持ち金300枚から）：通常の+10,000枚は隠し、記録して終えるボタンを出す */
+body.chal #addCoins { display: none; }
+.chal-hud { display: inline-flex; align-items: center; gap: 8px; padding: 3px 8px; border: 1px solid var(--gold); background: #0c0a08; }
+.chal-hud[hidden] { display: none; }
+.chal-hud b { color: var(--gold); font-size: .78rem; letter-spacing: .06em; }
+.chal-hud #chalGain { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+.rk-chal { margin: 0 0 10px; text-align: left; }
+.rk-rules { margin: 0 0 10px; padding: 0 0 0 1.2em; color: var(--muted); font-size: .8rem; line-height: 1.7; }
+.rk-now { margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.rk-last { display: grid; gap: 2px; margin: 0 0 10px; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--gold); }
+.rk-last b { font-size: 1.2rem; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+.rk-last span { color: var(--muted); font-size: .8rem; }
+.rk-chal .seg { display: block; margin: 0 auto 10px; padding: 8px 18px; }
+@media (max-width: 480px) { .chal-hud { gap: 5px; padding: 3px 5px; } .chal-hud b { display: none; } }
+.rk-last[hidden], .rk-now[hidden], .rk-rules[hidden] { display: none; }
+@media (max-width: 480px) { body.chal #vib { display: none; } .chal-hud { white-space: nowrap; } }

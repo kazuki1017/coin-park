@@ -69,6 +69,7 @@
   });
 
   $('#addCoins').addEventListener('click', () => {                   // 自分で遊ぶためのコインを、すぐ増やせる（仮想コイン）
+    if (Wallet.challenge) return;
     Wallet.add(10000, 'gift'); Sfx.win();
     Toast.show('コイン +10,000');
   });

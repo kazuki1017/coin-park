@@ -3,12 +3,27 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+/*
+ * チャレンジ中は、台の状態（プッシャーの盤面・氷山クルーンの途中・流氷亭・共通ジャックポット・収支の履歴）を、
+ * 別の入れ物に保存する。通常の状態は、そのまま残り、チャレンジが終わると元に戻る。
+ */
+const CHAL_KEY = 'coinpark.chal';
+const SANDBOX = new Set(['coinpark.pusher', 'coinpark.hyozan', 'coinpark.sushi', 'coinpark.pjp', 'coinpark.hist']);
+const SANDBOX_PREFIX = 'coinpark.chal.';
+const chalState = (() => {                              // 読み込み時に、チャレンジ中かどうかを決める
+  try {
+    const c = JSON.parse(localStorage.getItem(CHAL_KEY));
+    if (c && Number.isFinite(c.start) && c.start > 0 && Number.isFinite(c.coins) && c.coins >= 0) return { start: Math.floor(c.start), coins: Math.floor(c.coins), t0: Number(c.t0) || Date.now() };
+  } catch { /* 壊れた記録は、チャレンジなしとして扱う */ }
+  return null;
+})();
+const storeKey = (k) => (chalState && SANDBOX.has(k) ? SANDBOX_PREFIX + k.slice('coinpark.'.length) : k);
 const store = {
   get(k, d) {
-    try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; }
+    try { const v = localStorage.getItem(storeKey(k)); return v === null ? d : JSON.parse(v); } catch { return d; }
   },
   set(k, v) {
-    try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(storeKey(k), JSON.stringify(v)); } catch { /* storage unavailable */ }
   },
 };
 
@@ -674,8 +689,12 @@ const Wallet = (() => {
 
   const MAX_COINS = 999999999;                              // 保存データが書き換えられても、表示が壊れない上限
   const clampCoins = (n) => (Number.isNaN(n) ? 0 : Math.min(MAX_COINS, Math.max(0, Math.floor(n))));
-  let coins = clampCoins(Number(store.get(KEY, START)));
+  let real = clampCoins(Number(store.get(KEY, START)));  // 通常の持ち金（チャレンジ中は、さわらない）
+  const chal = chalState;                                  // チャレンジ中なら、{ start, coins, t0 }
+  let ending = false;
+  let coins = chal ? clampCoins(chal.coins) : real;
   let shown = coins;
+  if (chal) document.body.classList.add('chal');
   let raf = 0;
 
   const render = () => { el.textContent = Math.round(shown).toLocaleString('ja-JP'); };
@@ -693,17 +712,23 @@ const Wallet = (() => {
   }
 
   function set(n, tag = '') {
+    if (ending) return;
     const prev = coins;
-    coins = clampCoins(n);
-    store.set(KEY, coins);
-    rescue.hidden = coins > 0;
+    const next = clampCoins(n);
+    if (chal && tag === 'gift') {                         // ボーナスは、通常の持ち金に入る（チャレンジの記録には入れない）
+      if (next > prev) { real = clampCoins(real + next - prev); store.set(KEY, real); }
+      return;
+    }
+    coins = next;
+    if (chal) { chal.coins = coins; store.set(CHAL_KEY, chal); } else store.set(KEY, coins);
+    rescue.hidden = chal ? true : coins > 0;
     tween();
     subs.forEach((f) => f(coins, coins - prev, tag));       // tag: 'gift' = ゲームの外から入ったコイン（収支の集計に入れない）
   }
 
-  rescue.addEventListener('click', () => { set(coins + 50, 'gift'); Sfx.win(); });
+  rescue.addEventListener('click', () => { if (chal) return; set(coins + 50, 'gift'); Sfx.win(); });
   render();
-  rescue.hidden = coins > 0;
+  rescue.hidden = chal ? true : coins > 0;
 
   return {
     get: () => coins,
@@ -714,6 +739,24 @@ const Wallet = (() => {
       return true;
     },
     onChange: (f) => subs.push(f),
+    /* チャレンジ：決まった持ち金から始めて、どこまで増やせるかを競う */
+    get challenge() { return chal && !ending ? { start: chal.start, t0: chal.t0 } : null; },
+    beginChallenge(start) {                                // 台の状態を新しくするため、ページを読み込み直す
+      if (chal || ending) return false;
+      try {
+        for (const k of SANDBOX) localStorage.removeItem(SANDBOX_PREFIX + k.slice('coinpark.'.length));
+        localStorage.setItem(CHAL_KEY, JSON.stringify({ start, coins: start, t0: Date.now() }));
+      } catch { return false; }
+      location.reload();
+      return true;
+    },
+    finishChallenge() {                                    // 結果を返す。そのあと、ページを読み込み直して通常に戻る
+      if (!chal || ending) return null;
+      ending = true;
+      const r = { start: chal.start, final: coins, ms: Math.max(0, Date.now() - chal.t0) };
+      try { localStorage.removeItem(CHAL_KEY); } catch { /* 消せなくても、次の読み込みで続きから */ }
+      return r;
+    },
   };
 })();
 

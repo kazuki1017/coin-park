@@ -310,6 +310,16 @@
       });
     if (list.length < 10) return false;
     coins = list;
+    // 押し板を、保存したときの位置から始める（いちばん奥から始めると、板の上のコインが、まとめて下へ落ちる）
+    if (Array.isArray(s.plate) && s.plate.length === 2 && s.plate.every(Number.isFinite)) {
+      phase = ((s.plate[0] % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      fmCur = clamp(s.plate[1], FRONT_BASE, H - R);
+    } else {                                             // 板の位置がない、前の保存データ：板の上のいちばん手前のコインから決める
+      const y = coins.reduce((m, c) => (c.deck ? Math.max(m, c.y) : m), FRONT_MIN);
+      phase = Math.acos(clamp(1 - (2 * (y + 1 - FRONT_MIN)) / (fmCur - FRONT_MIN), -1, 1));
+    }
+    front = FRONT_MIN + (fmCur - FRONT_MIN) * 0.5 * (1 - Math.cos(phase));
+    dir = phase < Math.PI ? 1 : -1;
     if (s.pots) for (const k of Object.keys(POT_START)) if (Number.isFinite(s.pots[k])) pots[k] = Math.max(POT_START[k], s.pots[k]);
     if (s.stats) stats = { ins: +s.stats.ins || 0, won: +s.stats.won || 0, jp: +s.stats.jp || 0 };
     return true;
@@ -320,7 +330,7 @@
     const r1 = (n) => Math.round(n * 10) / 10;
     const onTable = coins.filter((c) => !c.fall).map((c) => [r1(c.x), r1(c.y), c.v, c.deck ? 1 : 0, c.lv | 0]);
     const pending = incoming.map((g) => [r1(g.x), R + 8, g.v, 1]);
-    store.set(KEY, { coins: onTable.concat(pending), pots: { blue: r1(pots.blue), green: r1(pots.green), red: r1(pots.red) }, stats });
+    store.set(KEY, { coins: onTable.concat(pending), pots: { blue: r1(pots.blue), green: r1(pots.green), red: r1(pots.red) }, stats, plate: [phase % (2 * Math.PI), fmCur] });
   }
 
   /* ───── 表示の更新 ───── */
@@ -1558,6 +1568,7 @@
   autoBtn.addEventListener('click', () => setAuto(!auto));
   powerBtns.forEach((b) => b.addEventListener('click', () => usePower(b.dataset.power)));
   resetBtn.addEventListener('click', () => {
+    if (Wallet.challenge) { say('チャレンジ中は、台をリセットできません。'); return; }   // 新しいタワーが無料で立つので、記録が不公平になる
     if (!confirm('台のコインを最初の状態に戻します。（手持ちのコインは変わりません）')) return;
     fresh = false;
     initTable();

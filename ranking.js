@@ -111,6 +111,7 @@ const Ranking = (() => {
   function render() {
     const a = $('#rkHit');
     if (!a) return;
+    renderChal();
     fill(a, s.hit);
     fill($('#rkPlay'), s.play);
     $$('.chip[data-rkgame]').forEach((b) => b.classList.toggle('active', (b.dataset.rkgame || '') === filter));
@@ -134,6 +135,93 @@ const Ranking = (() => {
     });
   }
 
+  /* ───── チャレンジ：決まった持ち金から、どれだけ増やせたか ───── */
+  const CKEY = 'coinpark.rankchal';
+  const CKEEP = 50;
+  const cnum = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);
+  const craw = store.get(CKEY, null);
+  const runs = (Array.isArray(craw && craw.runs) ? craw.runs : [])
+    .filter((r) => r && cnum(r.start) > 0)
+    .map((r) => ({ start: cnum(r.start), final: cnum(r.final), ms: cnum(r.ms), ts: cnum(r.ts) }))
+    .sort((a, b) => b.final - a.final || b.ts - a.ts)
+    .slice(0, CKEEP);
+  let lastRun = craw && craw.last && cnum(craw.last.start) > 0
+    ? { start: cnum(craw.last.start), final: cnum(craw.last.final), ms: cnum(craw.last.ms), ts: cnum(craw.last.ts), rank: cnum(craw.last.rank) } : null;
+  let showLast = !!(lastRun && store.get('coinpark.chalshow', false));   // 終了した直後の読み込みだけ、結果を見せる
+  if (showLast) store.set('coinpark.chalshow', false);
+  const saveRuns = () => store.set(CKEY, { runs, last: lastRun });
+  const gainText = (g) => (g >= 0 ? '+' : '−') + Math.abs(g).toLocaleString('ja-JP');
+  const mmss = (ms) => { const t = Math.round(ms / 1000); return `${Math.floor(t / 60)}分${String(t % 60).padStart(2, '0')}秒`; };
+  const total = () => runs.length;
+
+  function renderChal() {
+    const ol = $('#rkChal');
+    if (!ol) return;
+    const c = Wallet.challenge;
+    const rows = runs.slice(0, SHOW);
+    if (!rows.length) ol.replaceChildren(h('li', 'rk-empty', '記録なし'));
+    else ol.replaceChildren(...rows.map((r, i) => {
+      const li = h('li', 'rk-row' + (i < 3 ? ` top${i + 1}` : '') + (lastRun && r.ts === lastRun.ts ? ' fresh' : ''));
+      li.append(h('span', 'rk-no', String(i + 1)), h('b', 'rk-amt', gainText(r.final - r.start)), h('span', 'rk-game', `${r.start.toLocaleString('ja-JP')}枚から　残高 ${r.final.toLocaleString('ja-JP')}`));
+      li.append(h('small', 'rk-sub', `${mmss(r.ms)}　${fmtDate(r.ts)}`));
+      return li;
+    }));
+    const go = $('#rkChalGo'), now = $('#rkChalNow'), last = $('#rkChalLast'), rules = $('#rkChalRules');
+    go.textContent = c ? '記録して終える' : '300枚で始める';
+    now.hidden = !c;
+    rules.hidden = !!c;
+    if (c) now.textContent = `挑戦中　残高 ${Wallet.get().toLocaleString('ja-JP')}　（${gainText(Wallet.get() - c.start)}）`;
+    last.hidden = !(showLast && lastRun && !c);
+    if (!last.hidden) {
+      const g = lastRun.final - lastRun.start;
+      last.replaceChildren(h('b', '', `結果　${gainText(g)}`), h('span', '', `残高 ${lastRun.final.toLocaleString('ja-JP')}　${mmss(lastRun.ms)}`),
+        h('span', '', lastRun.rank ? `チャレンジ ${lastRun.rank}位（${total()}回中）` : ''));
+    }
+  }
+
+  function updateHud() {
+    const c = Wallet.challenge;
+    const hud = $('#chalHud');
+    if (!hud) return;
+    hud.hidden = !c;
+    if (c) $('#chalGain').textContent = gainText(Wallet.get() - c.start);
+    renderChal();
+  }
+
+  function finish() {
+    const r = Wallet.finishChallenge();
+    if (!r) return;
+    leave();                                            // 1プレイの記録は、通常の台の状態と別に、ここで締める
+    const run = { start: r.start, final: r.final, ms: r.ms, ts: Date.now() };
+    runs.push(run);
+    runs.sort((a, b) => b.final - a.final || b.ts - a.ts);
+    if (runs.length > CKEEP) runs.length = CKEEP;
+    lastRun = { ...run, rank: runs.indexOf(run) + 1 };
+    saveRuns();
+    store.set('coinpark.chalshow', true);
+    try { location.hash = '#rank'; } catch { /* ハッシュを変えられなくても、読み込み直しで戻る */ }
+    location.reload();
+  }
+
+  function startChal() {
+    if (Wallet.challenge) {
+      if (confirm(`チャレンジを終えて、記録します（${gainText(Wallet.get() - Wallet.challenge.start)}）。勝負の途中の賭け金と、盤面のコインは入りません。`)) finish();
+      return;
+    }
+    if (!confirm('持ち金300枚のチャレンジを始めます。ページを読み込み直します（通常の持ち金と台の状態は、そのまま残ります）。')) return;
+    Wallet.beginChallenge(300);
+  }
+
+  const goBtn = $('#rkChalGo'), endBtn = $('#chalEnd');
+  if (goBtn) goBtn.addEventListener('click', startChal);
+  if (endBtn) endBtn.addEventListener('click', startChal);
+  Wallet.onChange((coins, delta, tag) => {
+    if (!Wallet.challenge) return;
+    updateHud();
+    // 0枚でも、自動では終わらせない。レースや抽選の途中、盤面に残ったコインから、払い出しが来ることがある
+    if (coins === 0 && delta < 0) Toast.show('残高0枚。払い出しがなければ「記録して終える」で終了', 4200);
+  });
+
   const clearBtn = $('#rkClear');
   if (clearBtn) {
     clearBtn.addEventListener('click', () => {
@@ -148,6 +236,7 @@ const Ranking = (() => {
 
   buildFilters();
   render();
+  updateHud();
   window.addEventListener('pagehide', () => { leave(); save(); });
   registerGame('rank', { show: render, hide() {} });
 

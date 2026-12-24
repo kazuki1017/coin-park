@@ -66,7 +66,8 @@
   function end() {
     if (state !== 'playing') return;
     state = 'over';
-    if (score > 0) Wallet.add(score);
+    const chal = !!Wallet.challenge;                      // 無料で遊べるので、チャレンジ中の獲得分は、通常の持ち金に入れる
+    if (score > 0) Wallet.add(score, chal ? 'gift' : '');
     Progress.event('catchPlay');
     Progress.event('catchPts', score);
     Progress.event('catchBest', score);
@@ -75,7 +76,7 @@
     if (isBest) { best = score; store.set('coinpark.catchBest', best); bestEl.textContent = best; }
     titleEl.textContent = 'タイムアップ';
     resultEl.textContent = `スコア ${score}` + (isBest && score > 0 ? '　ベスト更新' : '') +
-      `\n+${score} コイン`;
+      `\n+${score} コイン` + (chal ? '（通常の持ち金へ）' : '');
     startBtn.textContent = 'もう一回';
     overlay.hidden = false;
     if (score > 0) Sfx.win();
