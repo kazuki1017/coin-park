@@ -56,7 +56,8 @@ const Hyozan = (() => {
   // 設定：段ごとの「確定UP」（ONの段では、ボールが、必ず、UPの穴に落ちる。3段目は、ブリザードラッシュの穴＝天井へ上がる）
   const FORCE_KEYS = ['t1', 't2', 't3'];
   const force = { t1: false, t2: false, t3: false };
-  if (saved.force && typeof saved.force === 'object') for (const k of FORCE_KEYS) force[k] = saved.force[k] === true;
+  const noForce = !!Wallet.challenge;                          // チャレンジ中は、確定UPを使えない（記録が不公平になる）
+  if (!noForce && saved.force && typeof saved.force === 'object') for (const k of FORCE_KEYS) force[k] = saved.force[k] === true;
   // ボールが止まる、約 TS 秒後に、止まる角度（ANG）へ、目当ての穴が来るように、ボールが皿に乗る前に、皿を回して、位置を合わせる（実測した、止まる時間と角度）
   const FORCE_TS = { t1: 4.4, t2: 6.0, t3: 3.0 }, FORCE_ANG = { t1: 0.33, t2: 0.23, t3: 0.40 };
   const FORCE_IN = { t2: { ts: 6.47, ang: 0.26, v0: 10 }, t3: { ts: 4.55, ang: 0.33, v0: 8 } };       // 中央から入るボール（再抽選・リフター）：入り方を決めて、止まる時間と角度を、そろえる
@@ -823,7 +824,7 @@ const Hyozan = (() => {
   const setBtn = $('#hySet'), setPanel = $('#hySetPanel');
   function renderForce() {
     const on = forceOn();
-    $('#hySetState').textContent = on.length ? `確定UP：${on.map((k) => k.slice(1)).join('・')}段目` : '確定UP：なし';
+    $('#hySetState').textContent = on.length ? `確定UP：${on.map((k) => k.slice(1)).join('・')}段目` : noForce ? '確定UP：使えません' : '確定UP：なし';
     setBtn.classList.toggle('on', on.length > 0);
     $$('.hy-sw[data-force]').forEach((b) => {
       const k = b.dataset.force, v = !!force[k];
@@ -839,7 +840,11 @@ const Hyozan = (() => {
   lvBtn.addEventListener('click', () => { sfxLv = sfxLv % 3 + 1; HySfx.setLevel(sfxLv); lvBtn.querySelector('b').textContent = SFX_NAMES[sfxLv]; save(); HySfx.win(2); });
   lvBtn.querySelector('b').textContent = SFX_NAMES[sfxLv];
   setBtn.addEventListener('click', () => { setPanel.hidden = !setPanel.hidden; setBtn.setAttribute('aria-expanded', String(!setPanel.hidden)); });
-  $$('.hy-sw[data-force]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.force; force[k] = !force[k]; save(); renderStatus(); }));
+  $$('.hy-sw[data-force]').forEach((b) => b.addEventListener('click', () => { if (noForce) return; const k = b.dataset.force; force[k] = !force[k]; save(); renderStatus(); }));
+  if (noForce) {
+    $$('.hy-sw[data-force]').forEach((b) => { b.disabled = true; });
+    $('p', setPanel).textContent = 'チャレンジ中は、確定でUPとラッシュ入りを使えません。';
+  }
 
   function renderStatus() {
     renderForce();
