@@ -448,6 +448,7 @@
     renderList();
     refresh();
     if (video()) drawVideo(0);
+    Drama.settle('horse', r.bet, pay);
   }
 
   // タブを離れる・ページを閉じるときは、レースを、すぐ終わらせて、配当を確定させる

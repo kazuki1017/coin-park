@@ -644,7 +644,7 @@
     renderPot();
     prog('jackpot'); prog('won', pay); prog('payout', pay); xp(30);
     DoubleUp.offer(pay, (amt) => {
-      if (amt > 0) gain(amt);
+      if (amt > 0) { gain(amt); if (amt >= 100) Drama.settle('pusher', 1, amt); }
       stats.won += amt - pay;
       renderStats();
     });
@@ -671,7 +671,7 @@
       if (!simulating && prize >= 15) {
         // 大きな当たりは、ダブルアップ（賭けるか、そのまま受け取るか）を選べる
         DoubleUp.offer(prize, (amt) => {
-          if (amt > 0) gain(amt);
+          if (amt > 0) { gain(amt); if (amt >= 100) Drama.settle('pusher', 1, amt); }
           stats.won += amt - prize;
           renderStats();
         });

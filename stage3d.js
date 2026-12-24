@@ -441,6 +441,13 @@ const Stage = (() => {
     return true;
   }
 
+  // snapshot の前に、シェーダーを裏で用意しておく。そろったら fn を呼ぶ（画面は止めない）
+  function prepare(scene, camera, fn) {
+    if (dead || !renderer()) return;
+    const ok = K.brew(R, scene, camera), look = () => { if (dead) return; if (ok()) fn(); else setTimeout(look, 60); };
+    setTimeout(look, 60);
+  }
+
   /* ───── 7セグの表示。消えている線も、うすく見える ───── */
   const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g', ' ': '' };
   function seg(x, str, px, py, w, h, on, off) {
@@ -468,7 +475,7 @@ const Stage = (() => {
   return {
     room, docked, overlay, frame, aim, inFrame, get F() { return cur && cur.F; },
     ...K, calm, small, define, env, bin, slab, box, cyl, ball, lathe, tube, mat, plane, sun, lamp, bulbs, frameSpots,
-    medalGeo, medalMat, medalShower, paperShower, snapshot, seg, screen, ease, clamp01,
+    medalGeo, medalMat, medalShower, paperShower, snapshot, prepare, seg, screen, ease, clamp01,
     get usable() { return !dead && !!renderer(); },
     get level() { return fin.level; }, set level(v) { fin.level = v; },                     // 仕上げの段階（確認用）
     // 確認用：開いている台を sec 秒ぶん進める。1コマの平均の描画時間（ミリ秒）を返す。draw を false にすると、描かずに時間だけ進める

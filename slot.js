@@ -250,7 +250,8 @@
     }
     renderStats();
     refreshButtons();
-    if (auto) { clearTimeout(autoT); autoT = setTimeout(() => { if (auto) start(); }, 900); }
+    Drama.settle('slot', bet, pay);
+    if (auto) { clearTimeout(autoT); autoT = setTimeout(() => Drama.after(() => { if (auto) start(); }), 900); }
   }
 
   function settleNow() {                                // タブを離れる・閉じるときは、すぐ止めて、払い出しを確定する

@@ -1208,12 +1208,13 @@ const Hyozan = (() => {
     center = ['氷山クルーン', ''];
     save();
     renderStatus();
+    Drama.settle('hyozan', bet, ballWin);
     if (auto) scheduleAuto();
   }
 
   function scheduleAuto() {
     clearTimeout(autoTimer);
-    autoTimer = setTimeout(() => { if (auto && !playing) launch(); }, fast ? 250 : 700);
+    autoTimer = setTimeout(() => Drama.after(() => { if (auto && !playing) launch(); }), fast ? 250 : 700);
   }
 
   function launch() {

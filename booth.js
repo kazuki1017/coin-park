@@ -66,7 +66,7 @@ const Booth = (() => {
         if (total > 0) { Wallet.add(total); st.won += total; st.best = Math.max(st.best, total); }
         const gain = total - b.cost;
         if (gain > 0) { Ranking.hit(id, gain, b.cost); Progress.event(id + 'Win'); Progress.addXp(5); if (total >= b.cost * 8) Sfx.bigWin(); else Sfx.win(); Haptics.buzz(total >= b.cost * 8 ? [40, 30, 90] : 30); } else if (total) Sfx.coin(); else Sfx.lose();
-        refresh();
+        refresh(); Drama.settle(id, b.cost, total);
         return total;
       },
       after(sec2, fn) { timers.push({ t: sec2, fn }); },

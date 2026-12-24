@@ -237,7 +237,8 @@
     }
     renderStats();
     refresh();
-    if (auto) { clearTimeout(autoT); autoT = setTimeout(() => { if (auto) start(); }, 1100); }
+    Drama.settle('bingo', r.bet * r.cards.length, pay);
+    if (auto) { clearTimeout(autoT); autoT = setTimeout(() => Drama.after(() => { if (auto) start(); }), 1100); }
   }
 
   // タブを離れる・ページを閉じるときは、残りを、すぐ最後まで進めて、配当を確定させる

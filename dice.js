@@ -297,6 +297,7 @@
     say(text, cls);
     renderStats();
     refresh();
+    Drama.settle('dice', net > 0 ? bet : -net, net > 0 ? bet + net : 0);
   }
 
   // タブを離れる・閉じるときは、振っていない分を、すぐ振って、結果を確定する

@@ -499,6 +499,29 @@ const Sfx = (() => {
     hoofStep();
     hoofT = setInterval(hoofStep, 420);
   }
+  /* ── 大勝ち・大負けの演出 ── */
+  function drumroll(sec = 0.85) {                                        // 直前の、太鼓の連打。だんだん強く
+    if (!ac()) return;
+    for (let t = 0, i = 0; t < sec; i++) { const k = t / sec, v = 0.05 + 0.13 * k; burst(ctx.currentTime + t, 'lowpass', 520 + 500 * k, v, 0.07); ring(ctx.currentTime + t, (i % 2 ? 96 : 104) * (1 + k * 0.25), v * 0.8, 0.08); t += 0.085 - 0.04 * k; }
+  }
+  function slam(v = 1, pitch = 1) {                                      // 大きな字が、落ちてくる：ドン
+    if (!ac()) return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(150 * pitch, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.3); g.gain.setValueAtTime(0.32 * v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    o.connect(g).connect(master); send(g, 0.25); o.start(t); o.stop(t + 0.45); burst(t, 'lowpass', 900 * pitch, 0.2 * v, 0.09); sample('doon1', 0.3 * v, { rate: pitch, cents: 20 });
+  }
+  function wind(sec = 2.4) {                                             // からっ風：ひゅうう
+    if (!ac()) return;
+    const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise(); s.loop = true; f.type = 'bandpass'; f.Q.value = 7;
+    f.frequency.setValueAtTime(380, t); f.frequency.linearRampToValueAtTime(980, t + sec * 0.35); f.frequency.linearRampToValueAtTime(520, t + sec * 0.6); f.frequency.linearRampToValueAtTime(820, t + sec * 0.78); f.frequency.linearRampToValueAtTime(300, t + sec);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.2, t + sec * 0.35); g.gain.linearRampToValueAtTime(0.1, t + sec * 0.6); g.gain.linearRampToValueAtTime(0.0001, t + sec); s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + sec + 0.05);
+  }
+  function rin() {                                                       // おりん：ちーん
+    if (!ac()) return;
+    const t = ctx.currentTime + 0.05; [[1046, 0.11, 2.6], [1052, 0.06, 2.4], [2890, 0.035, 1.1], [5480, 0.014, 0.5]].forEach(([f, v, d]) => ring(t, f, v, d));
+  }
+  function tohoho() { [[311, 0], [293, 0.26], [277, 0.52], [247, 0.8]].forEach(([f, d], i) => { tone(f, i === 3 ? 0.62 : 0.2, 'triangle', 0.075, d); tone(f * 0.5, i === 3 ? 0.62 : 0.2, 'sine', 0.06, d); }); }   // とほほ
+
   function crowd(v = 0.32) { sample('people-performance-cheer1', v, { cents: 60, wet: 0.2 }); }
 
   return {
@@ -664,7 +687,7 @@ const Sfx = (() => {
     tumble, mark, line, reach, gold,
     ball() { pip(0.035); },
     fanfare, gate, hoof, crowd,
-    handbell, lever, reelSpin, reelStop, lamp, dice, dieHit, diceSettle, splash, hop, wood, slash, chirp, pettan, step,
+    handbell, lever, reelSpin, reelStop, lamp, dice, dieHit, diceSettle, splash, hop, wood, slash, chirp, pettan, step, drumroll, slam, wind, rin, tohoho,
     get level() { return lvl; },
     setLevel(n) {
       lvl = Math.min(2, Math.max(0, Math.floor(n)));
@@ -749,7 +772,8 @@ const Wallet = (() => {
     if (chal) { chal.coins = coins; store.set(CHAL_KEY, chal); } else store.set(KEY, coins);
     rescue.hidden = chal ? true : coins > 0;
     tween();
-    subs.forEach((f) => f(coins, coins - prev, tag));       // tag: 'gift' = ゲームの外から入ったコイン（収支の集計に入れない）
+    const diff = coins - prev;                              // 途中で実績のコインが入っても、この1回ぶんの増減を伝える
+    subs.forEach((f) => f(coins, diff, tag));       // tag: 'gift' = ゲームの外から入ったコイン（収支の集計に入れない）
   }
 
   rescue.addEventListener('click', () => { if (chal) return; set(coins + 50, 'gift'); Sfx.win(); });

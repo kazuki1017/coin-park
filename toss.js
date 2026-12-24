@@ -89,6 +89,7 @@
         say(`${label}　ハズレ　−${s.toLocaleString('ja-JP')}`, 'lose');
       }
       Toss3D.result(win, streak);
+      Drama.settle('toss', s, win ? s * 2 + Math.round(s * 0.1 * Math.min(streak - 1, MAX_STREAK_BONUS)) : 0);
       history.push({ result, win });
       renderHistory();
       busy = false;

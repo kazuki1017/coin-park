@@ -186,7 +186,7 @@
   const score = () => chosen().reduce((a, i) => a + (filled(slip(i).order, got) ? Math.floor(bet * slip(i).odds) : 0), 0);
   function settle() {
     win = score();
-    if (!win) { say('そろわず', 'lose'); Sfx.lose(); Sushi3D.sad(); finish(1300); return; }
+    if (!win) { say('そろわず', 'lose'); Sfx.lose(); Sushi3D.sad(); finish(1300); Drama.settle('sushi', paid, 0); return; }
     try { Progress.event('sushiWin'); Progress.addXp(5); } catch { /* 同上 */ }
     phase = 'deal';
     say(`そろった　${fmt(win)}`, 'win');
@@ -197,6 +197,7 @@
   function pay(n) {
     Wallet.add(n, 'sushi');
     stats.won += n; stats.best = Math.max(stats.best, n);
+    Drama.settle('sushi', paid, n);
     if (n > paid) { Ranking.hit('sushi', n - paid, paid); try { Progress.event('won', n - paid); } catch { /* 同上 */ } }
   }
   function take() {
@@ -245,7 +246,7 @@
     phase = 'done';
     Sushi3D.hook(hole, f.k);
     Sfx.reach();
-    later(1200, () => { if (f.k === 1) Sfx.bigWin(); else Sfx.win(); say(`${f.name}　+${fmt(n)}`, 'win'); render(); later(1700, () => { Sushi3D.fishing(false); next(); }); });
+    later(1200, () => { if (f.k === 1) Sfx.bigWin(); else Sfx.win(); say(`${f.name}　+${fmt(n)}`, 'win'); Drama.settle('sushi', 0, n); render(); later(1700, () => { Sushi3D.fishing(false); next(); }); });
     say('引いてる'); render();
   }
   // タブを離れる・閉じるときは、残りをすぐ投げて、結果を確定する
