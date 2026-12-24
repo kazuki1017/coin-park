@@ -432,6 +432,12 @@ const Sfx = (() => {
     for (const [k, g0, d] of [[1, 0.16, 0.07], [2.42, 0.07, 0.035], [0.5, 0.1, 0.09]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f * k * 1.12, t); o.frequency.exponentialRampToValueAtTime(f * k, t + 0.02); g.gain.setValueAtTime(g0 * v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(master); o.start(t); o.stop(t + d + 0.02); }
     burst(t, 'bandpass', 1500 * pitch, 0.1 * v, 0.014);
   }
+  function chirp(freq) { tone(freq, 0.045, 'triangle', 0.03); tone(freq * 1.5, 0.025, 'sine', 0.014, 0.01); }      // ペンギンの、話し声
+  function slash(v = 0.6) {                                               // 刀を振る：しゅっ
+    if (!ac()) return;
+    const t = ctx.currentTime;
+    burst(t, 'bandpass', 2600, 0.2 * v, 0.05); burst(t + 0.02, 'highpass', 5200, 0.12 * v, 0.07); burst(t + 0.05, 'bandpass', 1500, 0.08 * v, 0.08);
+  }
   function pettan(v = 0.6) {                                              // もちをつく：ぺたん
     if (!ac()) return;
     const t = ctx.currentTime;
@@ -658,7 +664,7 @@ const Sfx = (() => {
     tumble, mark, line, reach, gold,
     ball() { pip(0.035); },
     fanfare, gate, hoof, crowd,
-    handbell, lever, reelSpin, reelStop, lamp, dice, dieHit, diceSettle, splash, hop, wood, pettan, step,
+    handbell, lever, reelSpin, reelStop, lamp, dice, dieHit, diceSettle, splash, hop, wood, slash, chirp, pettan, step,
     get level() { return lvl; },
     setLevel(n) {
       lvl = Math.min(2, Math.max(0, Math.floor(n)));

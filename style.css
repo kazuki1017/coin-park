@@ -1101,8 +1101,8 @@ body.chal #addCoins { display: none; }
 .jr-bar u { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; border-radius: 2px; background: #ff6a4a; } .jr-bar u[hidden] { display: none; }
 .dock .jr-bar { top: 62px; height: 14px; }
 @media (max-aspect-ratio: 1/1) { .dock .jr-bar { top: 48px; height: 10px; } }
-@media (min-aspect-ratio: 1/1) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active) #toasts { top: 156px; } }
-@media (min-aspect-ratio: 1/1) and (max-height: 520px) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active) #toasts { top: auto; bottom: 8px; } }
+@media (min-aspect-ratio: 1/1) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active, #game-iai.active) #toasts { top: 156px; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active, #game-iai.active) #toasts { top: auto; bottom: 8px; } }
 
 /* ───── スコアを競う台：絵の上の帳面 ───── */
 .ar-board { position: absolute; left: 10px; top: 10px; width: 156px; padding: 7px 10px 8px; background: #ece0c2; color: #2b1a10; border-left: 5px solid #a83a26; font-weight: 700; font-size: .8rem; line-height: 1.55; text-align: left; transform: rotate(-.8deg); }
@@ -1119,3 +1119,21 @@ body.chal #addCoins { display: none; }
 .ar-bar.pow { width: 66%; height: 18px; opacity: .55; } .ar-bar.pow.on { opacity: 1; } .ar-bar u { position: absolute; top: 0; bottom: 0; background: #a83a26; } .ar-bar.pow i { background: rgba(236,224,194,.88); mix-blend-mode: normal; bottom: 7px; }
 .ar-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1 1 100%; } .ar-two[hidden] { display: none; } .ar-two .primary { min-width: 0; padding: 16px 8px; font-size: 1.05rem; } .dock .deck .ar-two .primary { min-height: 58px; }
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) { .ar-bar, .ar-bar.pow { left: 71%; width: 42%; } }
+.ar-three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; flex: 1 1 100%; } .ar-three[hidden] { display: none; } .ar-three .primary { min-width: 0; padding: 16px 4px; font-size: 1.15rem; } .dock .deck .ar-three .primary { min-height: 58px; }
+.ar-sign { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%) rotate(-3deg); min-width: 1.5em; padding: .06em .16em .1em; text-align: center; font-size: clamp(64px, 15vmin, 128px); line-height: 1.25; font-weight: 900; color: #2f5f86; background: #ece3cf; border: 5px solid currentColor; pointer-events: none; }
+.ar-sign[hidden] { display: none; } .ar-sign.go { color: #b0321f; } .ar-sign.bad { color: #2b1a10; font-size: clamp(34px, 8vmin, 64px); }
+.ar-band { position: absolute; left: 0; right: 0; height: 0; background: #1a1210; transition: height .35s ease-out; pointer-events: none; } .ar-band.t { top: 0; } .ar-band.b { bottom: 0; } .ar-band.on { height: 9%; }
+.bt-pop.just { color: #ff9a72; } .bt-box > .ar-band { z-index: 1; }
+/* ───── フロアのペンギンと話す ───── */
+#hallTalk { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); min-height: 44px; padding: 10px 22px; white-space: nowrap; font-size: 1.05rem; font-weight: 900; color: #2b1a10; background: #ece0c2; border: 0; border-bottom: 4px solid #a98f5f; box-shadow: 0 3px 8px rgba(0,0,0,.4); }
+#hallTalk.up { bottom: 88px; } #hallTalk[hidden], .talking > #hallTalk, .talking > #hallGo { display: none; } #hallTalk .ekey { display: none; } .locked > #hallTalk .ekey { display: inline; }
+.hall-say { position: absolute; left: 50%; bottom: 18px; width: min(560px, calc(100% - 24px)); transform: translateX(-50%); padding: 22px 20px 14px; background: #efe5cb; color: #2b1a10; border-radius: 14px; box-shadow: 0 6px 0 #a98f5f, 0 12px 22px rgba(0,0,0,.42); text-align: left; cursor: pointer; z-index: 3; }
+.hall-say[hidden] { display: none; }
+.hall-say > b { position: absolute; left: 18px; top: -15px; padding: 3px 16px 4px; border-radius: 9px; background: #a83a26; color: #f6ecd4; font-size: 1.02rem; font-weight: 900; }
+.hall-say > p { margin: 0; min-height: 3.2em; font-size: 1.12rem; line-height: 1.6; font-weight: 700; }
+.hall-ans { display: flex; flex-wrap: wrap; gap: 8px; min-height: 46px; margin-top: 8px; }
+.hall-ans button { flex: 1 1 auto; min-height: 46px; padding: 8px 14px; border: 0; border-radius: 9px; background: #5b3a26; color: #f6ecd4; font-size: 1rem; font-weight: 900; }
+.hall-ans button:hover, .hall-ans button:focus-visible { background: #7a4c30; }
+.talking > .hall-pad { opacity: .35; } @media (pointer: coarse) { .tall > #hallTalk.up { left: auto; right: 14px; transform: none; } }
+@media (pointer: coarse) { .tall > .hall-say { bottom: 14px; } .tall.talking > .hall-pad { display: none; } }
+@media (max-height: 480px) { .hall-say { bottom: 10px; padding: 18px 16px 10px; } .hall-say > p { min-height: 1.7em; font-size: 1rem; } #hallTalk.up { bottom: 78px; } }

@@ -23,7 +23,7 @@ const SharedJP = (() => {
     lastAmt: Math.max(0, Math.floor(num(raw && raw.lastAmt))),
   };
 
-  const NAMES = { pusher: 'コインプッシャー', hyozan: '氷山クルーン', toss: 'コイントス', bingo: 'ボール抽選', horse: 'ペンギンダービー', slot: 'ペンギンスロット', dice: 'チンチロ', sushi: '流氷亭', seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走', stack: 'つみ氷', daruma: 'だるま落とし', shoot: '射的', curl: 'やかんカーリング', mochi: 'もちつき' };
+  const NAMES = { pusher: 'コインプッシャー', hyozan: '氷山クルーン', toss: 'コイントス', bingo: 'ボール抽選', horse: 'ペンギンダービー', slot: 'ペンギンスロット', dice: 'チンチロ', sushi: '流氷亭', seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走', stack: 'つみ氷', daruma: 'だるま落とし', shoot: '射的', curl: 'やかんカーリング', mochi: 'もちつき', iai: '居合斬り' };
 
   const amtEl = () => $('#pjpAmt');
   const noteEl = () => $('#pjpNote');

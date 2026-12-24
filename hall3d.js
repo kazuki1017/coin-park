@@ -34,6 +34,7 @@ const Hall3D = (() => {
     { id: 'curl', name: 'やかんカーリング', x: 14.9, z: -5.0, ry: 0, w: 1.9, d: 3.2, h: 2.8 },
     { id: 'stack', name: 'つみ氷', x: 14.9, z: 1.5, ry: 0, w: 2.6, d: 1.7, h: 3.1 },
     { id: 'daruma', name: 'だるま落とし', x: 9.5, z: 5.2, ry: -Math.PI / 2, w: 2.4, d: 1.6, h: 3.0 },
+    { id: 'iai', name: '居合斬り', x: 14.6, z: 5.6, ry: -Math.PI / 2, w: 2.6, d: 1.7, h: 2.9 },
     // like: 同じゲームの、2台目の島
     { id: 'slot2', like: 'slot', name: 'ペンギンスロット', x: -10.8, z: -5.2, ry: -Math.PI / 2, w: 3.2, d: 1.5, h: 2.6 },
     { id: 'zukan2', like: 'zukan', name: '図鑑・ガチャ', x: 10.3, z: -5.2, ry: Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
@@ -82,7 +83,8 @@ const Hall3D = (() => {
   /* ───── 自分の位置 ───── */
   const me = { x: 0, z: 7.4, yaw: 0, pitch: -0.05, path: [], goal: null, step: 0, fx: 0, fz: 0, vx: 0, vz: 0 };
   const key = { f: 0, s: 0, t: 0, tilt: 0, run: false };
-  let stage = null, V = null, zoom = null, back = 0, onEnter = () => {}, def = null;
+  let stage = null, V = null, zoom = null, back = 0, onEnter = () => {}, onTalk = () => {}, onLeave = () => {}, def = null;
+  let talk = null, chase = null;                                // 話している相手 / 話しかけに歩いている相手
 
   /* ───── 絵 ───── */
   const sign = (id) => paint(720, 208, (x) => { x.scale(2, 2); Decor.signs[id](x, 360, 104); });
@@ -287,6 +289,14 @@ const Hall3D = (() => {
         ticks.push((t, dt) => { const c = (t * 0.9) % 1, l = c < 0.1 ? 1 - c / 0.1 : c < 0.2 ? 0 : Math.min(1, (c - 0.2) / 0.35), h = c > 0.4 && c < 0.85 ? 1 : 0; kn.rotation.z = -0.04 + l * 0.85; A.pose('idle', t, dt); B.pose('idle', t, dt); A.tilt.rotation.x = 0.26 - l * 0.36; A.L.rotation.x = A.R.rotation.x = -1.5 - l * 0.4; B.lean = (B.lean || 0) + (h - (B.lean || 0)) * Math.min(1, dt * 12); B.tilt.rotation.x = 0.08 + B.lean * 0.45; B.L.rotation.x = B.R.rotation.x = -0.4 - B.lean * 1.1; });
         head(g, b, 'mochi', 2.2, 2.42, -0.45); const bk = lit(g, sign('mochi'), 2.2, 0.636, 0, 2.42, -0.68, 0.8); bk.rotation.y = Math.PI;
       },
+      iai(g, b) {                                         // 雪の庭で、青竹を斬る
+        const W = Stage.bin(), P = Stage.bin(), wy = Craft.mat('wood', { axis: 'y' }), pt = Craft.mat('paint'); W.add(slab(2.5, 0.2, 1.6, 0.04, 0.02), 0x6b4a30, 0, 0.1, 0); for (const s of [-1, 1]) W.add(cyl(0.05, 2.6, 8), 0x4a3428, s * 1.18, 1.3, -0.62); W.add(cyl(0.26, 0.12, 18), 0x8a6a44, 0.62, 0.28, 0.1); W.mesh(Craft.mat('wood'), g); Stage.bin().add(slab(2.4, 0.06, 1.5, 0.04, 0.02), 0xd6cec2, 0, 0.22, 0).mesh(Craft.mat('snow'), g);
+        for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) { const x = -1.0 + i * 0.4, c = i % 2 ? 0x5d7a4c : 0x4c6442; P.add(cyl(0.05, 0.5, 10), c, x, 0.5 + k * 0.52, -0.52); P.add(cyl(0.06, 0.025, 10), 0x34482c, x, 0.76 + k * 0.52, -0.52); } P.add(cyl(0.085, 0.8, 14), 0x7fa060, 0.62, 0.72, 0.1); P.add(cyl(0.095, 0.03, 14), 0x4a6239, 0.62, 0.8, 0.1); P.mesh(pt, g);
+        const top = Stage.bin().add(cyl(0.085, 0.5, 14), 0x7fa060, 0, 0.25, 0).add(cyl(0.095, 0.03, 14), 0x4a6239, 0, 0.3, 0).add(cyl(0.075, 0.01, 14), 0xd9d3a2, 0, 0.503, 0).mesh(pt, g), p = Figures.penguin({ body: 0x2a3550, band: true, color: 0xb23a26 }); Craft.hariko(p.root); p.root.scale.setScalar(0.5); p.root.position.set(-0.35, 0.25, 0.1); p.root.rotation.y = 1.0; g.add(p.root);
+        const sw = new THREE.Group(); Stage.bin().add(cyl(0.026, 0.24, 8), 0x2b2320).add(cyl(0.065, 0.02, 12), 0x8a6a34, 0, 0.13, 0).mesh(pt, sw); Stage.bin().add(box(0.035, 0.72, 0.014), 0xc9cbc6, 0, 0.5, 0).mesh(Craft.mat('tin'), sw); g.add(sw);
+        ticks.push((t, dt) => { const c = t % 4.2, k = c < 0.1 ? c / 0.1 : 1, f = Math.max(0, c - 0.7), up = c > 3.5; p.pose('idle', t, dt); if (c < 2.6) p.R.rotation.x = p.L.rotation.x = -1.1; sw.position.set(0.0, 0.85, 0.46); sw.rotation.z = c < 2.4 ? -(20 + k * 95) * Math.PI / 180 : -(20 + 95 * Math.max(0, 1 - (c - 2.4) * 2.5)) * Math.PI / 180; top.visible = !up && f < 1.2; top.position.set(0.62 + f * 0.5, Math.max(0.3, 1.12 + f * 0.1 - f * f * 3), 0.1 + f * 0.3); top.rotation.z = -f * 2.4; if (c > 3.5) { top.visible = true; top.position.set(0.62, 1.12, 0.1); top.rotation.z = 0; } });
+        head(g, b, 'iai', 2.2, 2.52, -0.45); const bk = lit(g, sign('iai'), 2.2, 0.636, 0, 2.52, -0.68, 0.8); bk.rotation.y = Math.PI;
+      },
       jump(g, b, m) {                                      // 横長のジオラマ。氷が流れて、ペンギンが跳ぶ
         b.add(slab(2.7, 0.86, 1.5, 0.08, 0.04), BL, 0, 0.43, -0.05); m.add(slab(2.74, 0.05, 1.54, 0.03, 0.02), GD, 0, 0.87, -0.05); b.add(slab(1.5, 0.12, 0.5, 0.05, 0.03), DK, 0, 0.84, 0.72, 0.25); m.add(cyl(0.17, 0.05, 28), ST, 0, 0.92, 0.74, 0.25); b.add(cyl(0.13, 0.09, 28), RD, 0, 0.96, 0.75, 0.25);
         for (const s of [-1, 1]) b.add(slab(0.1, 1.15, 1.3, 0.04, 0.03), WD, s * 1.3, 1.45, -0.1); b.add(slab(2.7, 0.12, 1.4, 0.05, 0.03), DK, 0, 2.06, -0.1); b.add(box(2.5, 0.03, 1.1), lin(0x14506b), 0, 0.92, -0.12); b.add(box(2.6, 1.1, 0.05), DK, 0, 1.45, -0.72);
@@ -332,9 +342,13 @@ const Hall3D = (() => {
     /* お客のペンギン：台から台へ歩いて、しばらく遊ぶ */
     const guests = [[0x22304e, 0xc4391f], [0x3a2f4e, 0xe0a93a], [0x22304e, 0x2f7f86], [0x4a3428, 0x3f8a5c], [0x2f4a5a, 0xe8872e], [0x3a3f4e, 0x7a5a92]].slice(0, Stage.small ? 3 : 6).map(([body, color], i) => {
       const p = Figures.penguin({ body, color }), s = PLAY[(i * 5 + 1) % PLAY.length], [x, z] = front(s, 0.75, i % 2 ? 0.75 : -0.75);
-      p.root.scale.setScalar(0.4 + i * 0.02); scene.add(p.root); return { p, x, z, yaw: s.ry + Math.PI, path: [], wait: 4 + i * 5, s, side: i % 2 ? 0.75 : -0.75, look: 'watch', ph: i };
+      p.root.scale.setScalar(0.4 + i * 0.02); scene.add(p.root); const h = new THREE.Mesh(box(1.9, 2.7, 1.9), new THREE.MeshBasicMaterial()); h.visible = false; h.position.y = 1.35; h.userData.guest = i; p.root.add(h); hits.push(h); return { p, i, x, z, yaw: s.ry + Math.PI, path: [], wait: 4 + i * 5, s, side: i % 2 ? 0.75 : -0.75, look: 'watch', ph: i };
     });
     function guestTick(n, t, dt) {
+      if (talk && talk.n === n || chase === n) {                // 話しているとき・話しかけに来るのを待っているとき：こちらを向く
+        const a = Math.atan2(me.x - n.x, me.z - n.z); n.yaw += Math.atan2(Math.sin(a - n.yaw), Math.cos(a - n.yaw)) * Math.min(1, dt * 7); n.p.root.rotation.z = talk ? Math.sin(t * 2.6) * 0.03 : 0; n.p.pose(talk && talk.mood && t < talk.until ? talk.mood : 'idle', t, dt); if (talk && !talk.until) talk.until = t + 1.5; if (talk) n.p.head.rotation.x += (-0.12 - n.p.head.rotation.x) * Math.min(1, dt * 14);
+        n.p.root.position.set(n.x, 0, n.z); n.p.root.rotation.y = n.yaw; return;
+      }
       if (n.path.length) {
         const [gx, gz] = n.path[0], dx = gx - n.x, dz = gz - n.z, L = Math.hypot(dx, dz), v = 0.85 * dt;
         const hold = Math.hypot(me.x - n.x, me.z - n.z) < 0.9 && dx * (me.x - n.x) + dz * (me.z - n.z) > 0;   // 自分が前にいるときは、待つ
@@ -374,10 +388,15 @@ const Hall3D = (() => {
   function move(dt) {
     me.moving = false;
     if (zoom) { me.vx = me.vz = 0; return; }
+    if (talk) {                                                 // 話しているあいだは、相手を見る。歩き出したら、おわり
+      if (key.f || key.s) { onLeave(); } else {
+        const [x, y, z] = talk.eye(), dx = x - me.x, dz = z - me.z, a = Math.atan2(-dx, -dz), q = Math.min(1, dt * 6); me.vx = me.vz = 0; me.yaw += Math.atan2(Math.sin(a - me.yaw), Math.cos(a - me.yaw)) * q; me.pitch += (Math.atan2(y - EYE, Math.hypot(dx, dz)) - 0.2 - me.pitch) * q; return;
+      }
+    }
     me.yaw += key.t * 2.0 * dt;
     let vx = 0, vz = 0, sp = 1;
     const go = key.f || key.s;
-    if (go) { me.path = []; me.goal = null; }
+    if (go) { me.path = []; me.goal = null; chase = null; }
     if (!me.path.length) {                                      // キーとスティック：なめらかに歩き出し、なめらかに止まる
       const L = Math.hypot(key.f, key.s) || 1, s = Math.sin(me.yaw), c = Math.cos(me.yaw);
       const top = !go ? 0 : key.tilt ? 4.6 * Math.pow(key.tilt, 1.35) : key.run ? 5 : 3.1;      // スティックは、倒した分だけ速い
@@ -388,7 +407,7 @@ const Hall3D = (() => {
     } else {
       me.vx = me.vz = 0;
       const [gx, gz] = me.path[0], dx = gx - me.x, dz = gz - me.z, L = Math.hypot(dx, dz); sp = 3.6;
-      if (L <= sp * dt + 0.02) { me.x = gx; me.z = gz; me.path.shift(); if (!me.path.length && me.goal) { const id = me.goal; me.goal = null; enter(id); } return; }
+      if (L <= sp * dt + 0.02) { me.x = gx; me.z = gz; me.path.shift(); if (!me.path.length && me.goal) { const id = me.goal; me.goal = null; enter(id); } else if (!me.path.length && chase) { const n = chase; chase = null; onTalk(n); } return; }
       vx = dx / L; vz = dz / L;
       if (!me.look) {                                         // 歩くあいだに見回したら、向きはまかせる
         const a = Math.atan2(-dx, -dz); me.yaw += Math.atan2(Math.sin(a - me.yaw), Math.cos(a - me.yaw)) * Math.min(1, dt * 5);
@@ -399,7 +418,7 @@ const Hall3D = (() => {
     if (free(nx, me.z, r)) { me.x = nx; me.moving = true; } else me.vx = 0; if (free(me.x, nz, r)) { me.z = nz; me.moving = true; } else me.vz = 0;
     if (me.moving) { const o = me.step; me.step += Math.hypot(vx, vz) * sp * dt * 0.72; if (Math.floor(o * 2) !== Math.floor(me.step * 2)) Sfx.step(); }
   }
-  function enter(id) { if (!zoom && by[id]) { me.path = []; me.goal = null; back = 0; zoom = { id, t: Stage.calm ? 1 : 0 }; } }
+  function enter(id) { if (!zoom && by[id]) { if (talk) onLeave(); chase = null; me.path = []; me.goal = null; back = 0; zoom = { id, t: Stage.calm ? 1 : 0 }; } }
   // 目の前の台（近くて、だいたい前を向いているもの）
   function facing() {
     if (zoom) return null;
@@ -413,23 +432,46 @@ const Hall3D = (() => {
     return best;
   }
 
+  /* ───── ペンギンと話す ───── */
+  // 目の前にいるお客（近くて、だいたい前を向いているもの）
+  function guestNear() {
+    if (zoom || !V) return null; let best = null, bs = 0;
+    for (const n of V.guests) { const dx = n.x - me.x, dz = n.z - me.z, L = Math.hypot(dx, dz) || 0.01, dot = (-Math.sin(me.yaw) * dx - Math.cos(me.yaw) * dz) / L, k = L < 2.4 && dot > 0.72 ? dot / (0.4 + L) : 0; if (k > bs) { bs = k; best = n; } }
+    return best;
+  }
+  // n のところまで歩いて、話しかける。もう近くなら、その場で
+  function meet(n) {
+    if (zoom) return; me.look = false; me.goal = null; const dx = me.x - n.x, dz = me.z - n.z, L = Math.hypot(dx, dz) || 0.01;
+    if (L < 2.4) { me.path = []; chase = null; onTalk(n); return; }
+    me.path = route([me.x, me.z], [n.x + (dx / L) * 1.35, n.z + (dz / L) * 1.35]); chase = n; if (!me.path.length) { chase = null; onTalk(n); }
+  }
+  // 話しはじめる。n: お客 / id: 台にいるペンギン
+  function talkTo(n, id) {
+    me.path = []; me.goal = null; chase = null; const s = by[id];
+    talk = n ? { n, eye: () => [n.x, 0.95, n.z] } : { eye: () => [s.x, 1.2, s.z] };
+  }
+
   // 画面の形に合わせた、上下の画角。横長すぎても縦長すぎても、左右の見え方がなるべく変わらないように
   const deg = (v) => (Math.atan(v) * 360) / Math.PI;
   const fov = (a) => (a >= 1 ? Math.min(64, deg(1.111 / a)) : Math.max(74, Math.min(88, deg(0.603 / a))));
 
   return {
-    SPOTS, ROOM, me, key, facing, enter,
-    init(o) { def = { host: '#hallBox', w: o.w, h: o.h, build }; onEnter = o.enter; stage = Stage.define(def); },
+    SPOTS, ROOM, me, key, facing, enter, guestNear, meet, talkTo,
+    mood(m) { if (talk) { talk.mood = m; talk.until = 0; } },
+    endTalk() { if (!talk) return; if (talk.n) talk.n.wait = Math.max(talk.n.wait, 3); talk = null; },
+    init(o) { def = { host: '#hallBox', w: o.w, h: o.h, build }; onEnter = o.enter; onTalk = o.talk; onLeave = o.leave; stage = Stage.define(def); },
     shape(w, h) { def.w = w; def.h = h; if (stage.view) { stage.view.camera.aspect = w / h; stage.view.camera.fov = fov(w / h); stage.view.camera.updateProjectionMatrix(); } },
-    show() { zoom = null; return stage.show(); },
+    show() { zoom = null; chase = null; return stage.show(); },
     hide() { key.f = key.s = key.t = key.tilt = me.vx = me.vz = 0; key.run = false; me.path = []; me.goal = null; stage.hide(); },
     get ok() { return !!stage && stage.ok; },
     // 台から戻る：その台の前に立って、台を見ている
     from(id) { const v = by[me.via], s = v && v.like === id ? v : by[id]; if (!s) return; [me.x, me.z] = front(s); me.yaw = s.ry; me.pitch = -0.05; me.last = s.id; back = Stage.calm ? 0 : 1; },
-    goTo(id) { const s = by[id]; if (!s || zoom) return; const n = facing(); if (n && n.id === id) { enter(id); return; } me.look = false; me.path = route([me.x, me.z], front(s)); me.goal = id; if (!me.path.length) enter(id); },
+    goTo(id) { const s = by[id]; if (!s || zoom) return; chase = null; const n = facing(); if (n && n.id === id) { enter(id); return; } me.look = false; me.path = route([me.x, me.z], front(s)); me.goal = id; if (!me.path.length) enter(id); },
     tap(e) {
       const h = stage.hit(e, [...V.hits, V.ground]);
       if (!h || zoom) return !!zoom;
+      if (h.object.userData.guest !== undefined) { this.meet(V.guests[h.object.userData.guest]); return true; }
+      chase = null;
       if (h.object.userData.id) this.goTo(h.object.userData.id);
       else { me.look = false; me.goal = null; me.path = route([me.x, me.z], [h.point.x, h.point.z]); }
       return true;

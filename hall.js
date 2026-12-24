@@ -12,7 +12,17 @@
   const shape = () => (full() ? [box.clientWidth, box.clientHeight] : portrait() ? [360, 450] : [960, 540]);
   let shown = false, timer = 0, last = null, amb = 0;
 
-  Hall3D.init({ w: shape()[0], h: shape()[1], enter: (id) => { if (window.App && App.current === 'hall') App.select(id); } });
+  Hall3D.init({ w: shape()[0], h: shape()[1], enter: (id) => { if (window.App && App.current === 'hall') App.select(id); }, talk: (n) => talkTo(n), leave: () => Talk.close() });
+
+  /* ───── ペンギンと話す ───── */
+  let who = null;                                              // 目の前の、話せる相手 { n: お客 } / { id: 台にいるペンギン }
+  const talkBtn = $('#hallTalk'), nameOf = (w) => (w.n ? Talk.guest(w.n.i) : Talk.staff(w.id)).name;
+  function talkTo(n, id) {
+    if (!shown || Talk.on || !Hall3D.ok) return; unlock(); held.clear(); drop(); Hall3D.talkTo(n, id); prompt.hidden = talkBtn.hidden = true;
+    Talk.open(n ? Talk.guest(n.i).id : id, { play: n ? n.s.name : '', going: !!n && n.path.length > 0, mood: Hall3D.mood, go: (g) => Hall3D.goTo(g), end: () => { Hall3D.endTalk(); last = who = null; } });
+  }
+  const chatHere = () => { if (who) talkTo(who.n, who.id); };
+  talkBtn.addEventListener('click', () => { if (swiped) { swiped = false; return; } chatHere(); });
 
   /* ───── 見回す・押す ─────
    * 指：スティックのほかは、どこからでもスワイプで見回す（右へなぞると右を向く）。押すと、そこへ歩く。
@@ -34,7 +44,7 @@
     drag = null; box.classList.toggle('locked', on);
   });
   box.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.hall-pad') || drag) return;
+    if (e.target.closest('.hall-pad, .hall-say') || drag) return;
     const mouse = e.pointerType === 'mouse', onButton = !!e.target.closest('button');
     swiped = false;
     if (mouse && (e.button !== 0 || onButton)) return;
@@ -51,6 +61,7 @@
   box.addEventListener('pointerup', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag; drag = null; swiped = d.far;
+    if (Talk.on) { if (!d.far) Talk.next(); return; }          // 話しているあいだに画面を押したら、言葉を最後まで出す
     if (locked()) {
       const r = box.getBoundingClientRect();
       if (Hall3D.ok && !Hall3D.tap({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })) { const s = Hall3D.facing(); if (s) Hall3D.enter(s.id); }
@@ -59,7 +70,7 @@
     else walkTo(e);
   });
   /* 指でなぞったり長押ししたりしても、文字の選択・コピーの吹き出し・拡大鏡を出さない（「遊ぶ」は、押したことが伝わるよう残す） */
-  box.addEventListener('touchstart', (e) => { if (e.cancelable && !e.target.closest('#hallGo')) e.preventDefault(); }, { passive: false });
+  box.addEventListener('touchstart', (e) => { if (e.cancelable && !e.target.closest('#hallGo, #hallTalk, .hall-say')) e.preventDefault(); }, { passive: false });
   box.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   box.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('selectstart', (e) => { if (shown && !(e.target instanceof Element && e.target.closest('input, textarea'))) e.preventDefault(); });
@@ -74,8 +85,10 @@
     if (!shown || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     const k = e.key.toLowerCase();
     K.run = e.shiftKey;
+    if (Talk.on) { if (k === 'escape') { e.preventDefault(); Talk.close(); return; } if (/^[1-3]$/.test(k)) { e.preventDefault(); Talk.answer(k - 1); return; } if ((k === 'e' || k === ' ' || k === 't') && !e.repeat) { e.preventDefault(); Talk.next(); return; } if (k === 'enter') return; if (MAP[k]) Talk.close(); }
     if (MAP[k]) { e.preventDefault(); held.add(MAP[k]); sync(); return; }
-    if ((k === 'e' || k === 'enter') && !e.repeat && !(k === 'enter' && e.target.closest && e.target.closest('button'))) { const s = Hall3D.facing(); if (s) { e.preventDefault(); Hall3D.enter(s.id); } }
+    if (k === 't' && !e.repeat && who) { e.preventDefault(); chatHere(); return; }
+    if ((k === 'e' || k === 'enter') && !e.repeat && !(k === 'enter' && e.target.closest && e.target.closest('button'))) { const s = Hall3D.facing(); if (s) { e.preventDefault(); Hall3D.enter(s.id); } else if (who) { e.preventDefault(); chatHere(); } }
   });
   window.addEventListener('keyup', (e) => { K.run = e.shiftKey; const k = MAP[e.key.toLowerCase()]; if (k) { held.delete(k); sync(); } });
   window.addEventListener('blur', () => { held.clear(); drop(); });
@@ -128,7 +141,10 @@
   /* ───── 目の前の台の案内と、近くの台の音 ───── */
   function tick() {
     if (!Hall3D.ok) { fallback(); return; }
-    const s = Hall3D.facing();
+    if (Talk.on) { drawMap(); return; }
+    const s = Hall3D.facing(), n = Hall3D.guestNear(), w = n ? { n } : s && Talk.staff(s.id) ? { id: s.id } : null;
+    if (!w !== !who || (w && (w.n !== who.n || w.id !== who.id))) { talkBtn.hidden = !w; if (w) $('#hallWho').textContent = nameOf(w); }
+    who = w; talkBtn.classList.toggle('up', !!s);
     if (s !== last) { last = s; prompt.hidden = !s; if (s) { $('#hallName').textContent = s.name; Sfx.ball(); } }
     drawMap();
     if (++amb % 9 === 0) {
@@ -156,12 +172,12 @@
 
   registerGame('hall', {
     show() {
-      shown = true; last = null; prompt.hidden = true; fit(false);
+      shown = true; last = who = null; prompt.hidden = talkBtn.hidden = true; fit(false);
       if (!Hall3D.show()) { fallback(); return; }
       Hall3D.shape(...shape());
       clearInterval(timer); timer = setInterval(tick, 100); tick();
     },
-    hide() { shown = false; unlock(); held.clear(); drop(); drag = null; clearInterval(timer); Hall3D.hide(); },
+    hide() { shown = false; Talk.close(); unlock(); held.clear(); drop(); drag = null; clearInterval(timer); Hall3D.hide(); },
     from: (id) => Hall3D.from(id),
   });
 })();
