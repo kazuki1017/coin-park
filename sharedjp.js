@@ -87,7 +87,7 @@ const SharedJP = (() => {
   }
 
   window.addEventListener('pagehide', save);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render);
+  if (document.readyState !== 'complete') document.addEventListener('DOMContentLoaded', render);
   else render();
 
   return {

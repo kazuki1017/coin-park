@@ -419,8 +419,8 @@ const Progress = (() => {
   registerGame('quest', { show: render, hide() {} });
   Wallet.onChange((coins, delta, tag) => { checkAch(); recordCoin(delta, tag); });
   window.addEventListener('pagehide', () => { persist(); histSave(); });
-  document.addEventListener('DOMContentLoaded', () => { render(); });
-  if (document.readyState !== 'loading') render();
+  if (document.readyState !== 'complete') document.addEventListener('DOMContentLoaded', () => { render(); });
+  else render();
 
   return {
     get level() { return s.level; },

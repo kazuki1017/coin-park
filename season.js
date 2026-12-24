@@ -32,7 +32,7 @@ const Season = (() => {
     bar.append(b, s);
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render);
+  if (document.readyState !== 'complete') document.addEventListener('DOMContentLoaded', render);
   else render();
 
   return {
