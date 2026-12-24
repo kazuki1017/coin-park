@@ -35,6 +35,7 @@ const Hall3D = (() => {
     { id: 'stack', name: 'つみ氷', x: 14.9, z: 1.5, ry: 0, w: 2.6, d: 1.7, h: 3.1 },
     { id: 'daruma', name: 'だるま落とし', x: 9.5, z: 5.2, ry: -Math.PI / 2, w: 2.4, d: 1.6, h: 3.0 },
     { id: 'iai', name: '居合斬り', x: 14.6, z: 5.6, ry: -Math.PI / 2, w: 2.6, d: 1.7, h: 2.9 },
+    { id: 'yuki', name: '雪合戦', x: -14.6, z: 5.6, ry: Math.PI / 2, w: 2.6, d: 1.7, h: 2.9 },
     // like: 同じゲームの、2台目の島
     { id: 'slot2', like: 'slot', name: 'ペンギンスロット', x: -10.8, z: -5.2, ry: -Math.PI / 2, w: 3.2, d: 1.5, h: 2.6 },
     { id: 'zukan2', like: 'zukan', name: '図鑑・ガチャ', x: 10.3, z: -5.2, ry: Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
@@ -296,6 +297,15 @@ const Hall3D = (() => {
         const sw = new THREE.Group(); Stage.bin().add(cyl(0.026, 0.24, 8), 0x2b2320).add(cyl(0.065, 0.02, 12), 0x8a6a34, 0, 0.13, 0).mesh(pt, sw); Stage.bin().add(box(0.035, 0.72, 0.014), 0xc9cbc6, 0, 0.5, 0).mesh(Craft.mat('tin'), sw); g.add(sw);
         ticks.push((t, dt) => { const c = t % 4.2, k = c < 0.1 ? c / 0.1 : 1, f = Math.max(0, c - 0.7), up = c > 3.5; p.pose('idle', t, dt); if (c < 2.6) p.R.rotation.x = p.L.rotation.x = -1.1; sw.position.set(0.0, 0.85, 0.46); sw.rotation.z = c < 2.4 ? -(20 + k * 95) * Math.PI / 180 : -(20 + 95 * Math.max(0, 1 - (c - 2.4) * 2.5)) * Math.PI / 180; top.visible = !up && f < 1.2; top.position.set(0.62 + f * 0.5, Math.max(0.3, 1.12 + f * 0.1 - f * f * 3), 0.1 + f * 0.3); top.rotation.z = -f * 2.4; if (c > 3.5) { top.visible = true; top.position.set(0.62, 1.12, 0.1); top.rotation.z = 0; } });
         head(g, b, 'iai', 2.2, 2.52, -0.45); const bk = lit(g, sign('iai'), 2.2, 0.636, 0, 2.52, -0.68, 0.8); bk.rotation.y = Math.PI;
+      },
+      yuki(g, b) {                                        // 雪の壁をはさんで、投げ合う
+        const pt = Craft.mat('paint'), sn = Craft.mat('snow'), W = Stage.bin(), S = Stage.bin(); W.add(slab(2.5, 0.2, 1.6, 0.04, 0.02), 0x6b4a30, 0, 0.1, 0); for (const s of [-1, 1]) W.add(cyl(0.05, 2.6, 8), 0x4a3428, s * 1.18, 1.3, -0.62); W.mesh(Craft.mat('wood'), g); S.add(slab(2.4, 0.06, 1.5, 0.04, 0.02), 0xe4e2d8, 0, 0.22, 0);
+        for (const s of [-1, 1]) for (let j = 0; j < 2; j++) for (let i = 0; i < 3 - j; i++) S.add(slab(0.2, 0.17, 0.27, 0.03, 0.02), (i + j) % 2 ? 0xeeebe0 : 0xd0d8d7, s * 0.4, 0.33 + j * 0.17, 0.12 + (i - (2 - j) / 2) * 0.28); for (let i = 0; i < 4; i++) S.add(ball(0.07, 12, 8), 0xf2f0e8, -1.02 + (i % 2) * 0.14, 0.31 + (i > 2 ? 0.1 : 0), 0.5 + Math.floor(i / 2) * 0.12); S.mesh(sn, g);
+        const cap = (p, c, c2) => { const n = Stage.bin(); n.add(Stage.lathe([[0.7, 0.1], [0.72, 0.24], [0.6, 0.5], [0.38, 0.68], [0.001, 0.76]], 20), c).add(cyl(0.735, 0.2, 20), c2, 0, 0.16, 0).add(ball(0.17, 12, 8), c2, 0, 0.84, 0).mesh(Craft.mat('cloth', { size: 1 }), p.head); };
+        const pair = [[-1, 0x2a3550, 0xe8ddc2, 0xa83a26], [1, 0x4a5a52, 0xb23a26, 0xe8ddc2]].map(([s, body, c, c2]) => { const p = Figures.penguin({ body, color: c2 }); Craft.hariko(p.root); cap(p, c, c2); p.root.scale.setScalar(0.44); p.root.position.set(s * 0.8, 0.25, 0.12); p.root.rotation.y = -s * 1.15; g.add(p.root); return { s, p }; });
+        const ballM = Stage.bin().add(ball(0.075, 14, 10), 0xf2f0e8).mesh(sn, g);
+        ticks.push((t, dt) => { const c = t % 3, from = c < 1.5 ? -1 : 1, u = c % 1.5, k = (u - 0.45) / 0.5; for (const { s, p } of pair) { const me = s === from, up = me ? (u < 1.0 ? 1 : 0) : u < 0.55 ? 1 : u > 1.3 ? 1 : 0; p.pose('idle', t + s, dt); p.root.position.y += ((up ? 0.25 : 0.02) - p.root.position.y) * Math.min(1, dt * 14); if (me) p.R.rotation.x = u < 0.45 ? -2.7 * Math.min(1, u / 0.2) : -2.7 + Math.min(1, (u - 0.45) / 0.12) * 2.2; } ballM.visible = k > 0 && k < 1; ballM.position.set(from * (0.62 - k * 1.05), 0.98 + Math.sin(k * Math.PI) * 0.3 - k * 0.34, 0.24); });
+        head(g, b, 'yuki', 2.2, 2.52, -0.45); const bk = lit(g, sign('yuki'), 2.2, 0.636, 0, 2.52, -0.68, 0.8); bk.rotation.y = Math.PI;
       },
       jump(g, b, m) {                                      // 横長のジオラマ。氷が流れて、ペンギンが跳ぶ
         b.add(slab(2.7, 0.86, 1.5, 0.08, 0.04), BL, 0, 0.43, -0.05); m.add(slab(2.74, 0.05, 1.54, 0.03, 0.02), GD, 0, 0.87, -0.05); b.add(slab(1.5, 0.12, 0.5, 0.05, 0.03), DK, 0, 0.84, 0.72, 0.25); m.add(cyl(0.17, 0.05, 28), ST, 0, 0.92, 0.74, 0.25); b.add(cyl(0.13, 0.09, 28), RD, 0, 0.96, 0.75, 0.25);
