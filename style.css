@@ -1101,8 +1101,8 @@ body.chal #addCoins { display: none; }
 .jr-bar u { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; border-radius: 2px; background: #ff6a4a; } .jr-bar u[hidden] { display: none; }
 .dock .jr-bar { top: 62px; height: 14px; }
 @media (max-aspect-ratio: 1/1) { .dock .jr-bar { top: 48px; height: 10px; } }
-@media (min-aspect-ratio: 1/1) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active, #game-iai.active, #game-yuki.active) #toasts { top: 156px; } }
-@media (min-aspect-ratio: 1/1) and (max-height: 520px) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active, #game-iai.active, #game-yuki.active) #toasts { top: auto; bottom: 8px; } }
+@media (min-aspect-ratio: 1/1) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active, #game-iai.active, #game-yuki.active, #game-arm.active, #game-cups.active, #game-fuse.active, #game-baccarat.active) #toasts { top: 156px; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active, #game-iai.active, #game-yuki.active, #game-arm.active, #game-cups.active, #game-fuse.active, #game-baccarat.active) #toasts { top: auto; bottom: 8px; } }
 
 /* ───── スコアを競う台：絵の上の帳面 ───── */
 .ar-board { position: absolute; left: 10px; top: 10px; width: 156px; padding: 7px 10px 8px; background: #ece0c2; color: #2b1a10; border-left: 5px solid #a83a26; font-weight: 700; font-size: .8rem; line-height: 1.55; text-align: left; transform: rotate(-.8deg); }
@@ -1164,3 +1164,27 @@ body.chal #addCoins { display: none; }
 @media not all and (pointer: coarse) { .hall-tip .tc { display: none; } }
 @media (max-width: 420px) { .hall-tip { font-size: .82rem; padding: 9px 12px; } }
 .m-bottom .ghost { min-height: 38px; min-width: 84px; }
+
+/* ───── 地下メダル場と、VIPルーム ───── */
+.hall-fade { position: absolute; inset: 0; z-index: 4; background: #0d0908; opacity: 0; pointer-events: none; transition: opacity .26s ease-out; } .hall-fade.on { opacity: 1; }
+.fu-x { position: absolute; left: 50%; top: 5%; transform: translateX(-50%); font-size: clamp(44px, 11vmin, 92px); line-height: 1.1; font-weight: 900; font-variant-numeric: tabular-nums; color: #f3ecd8; -webkit-text-stroke: 9px #2b1a14; paint-order: stroke fill; }
+.fu-x[hidden] { display: none; } .fu-x.warm { color: #ffc24a; } .fu-x.hot { color: #ff7a48; } .fu-x.win { color: #ffe08a; } .fu-x.bad { color: #a39a90; }
+.fu-auto { flex-wrap: wrap; gap: 6px; } .fu-auto .seg { min-width: 0; padding: 9px 12px; }
+.fu-log { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 520px; min-height: 26px; margin: 8px auto; font-size: .78rem; color: #d8c5a0; }
+.fu-log i { padding: 3px 7px; border-radius: 2px; background: #120a06; color: #c9b793; font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; } .fu-log i.y { color: #ffc24a; } .fu-log i.g { background: #a83a26; color: #fff2d8; }
+.cu-swap { flex: 1 1 100%; } .cu-lad { grid-template-columns: repeat(6, 1fr) !important; }
+.am-bar { position: absolute; left: 50%; bottom: 4%; display: flex; justify-content: space-between; width: min(74%, 420px); padding: 3px 10px 9px; transform: translateX(-50%); background: linear-gradient(90deg, #2f7f86 0 14%, #ece0c2 14% 86%, #a83a26 86%); color: #fff6e0; font-size: .82rem; border: 3px solid #2b1a10; }
+.am-bar[hidden] { display: none; } .bt-hud .am-bar b { position: static; } .am-bar i { position: absolute; top: -7px; bottom: -3px; width: 10px; margin-left: -5px; background: #2b1a10; } .am-bar u { position: absolute; left: 0; bottom: 0; height: 5px; background: #d2a02f; }
+.am-sign { left: 24%; top: 26%; }
+.bc-side { display: grid; grid-template-columns: 1fr .8fr 1fr; gap: 6px; max-width: 520px; margin: 12px auto 4px; }
+.bc-c { display: grid; gap: 1px; min-width: 0; padding: 11px 4px; border: 0; border-radius: 4px; background: #27476b; color: #fff6e0; font-size: 1.05rem; font-weight: 900; box-shadow: 0 3px 0 #1b0f09; } .bc-c small { font-size: .78rem; opacity: .85; } .bc-c.t { background: #7a5b1e; } .bc-c.b { background: #8a2a22; }
+.bc-c.on { box-shadow: 0 0 0 3px #ffd46a, 0 3px 0 3px #1b0f09; } .bc-c.win { box-shadow: 0 0 0 3px #fff, 0 0 14px #ffd46a; } .bc-c:disabled { opacity: 1; } .bc-c:disabled:not(.on):not(.win) { filter: brightness(.7); }
+.bc-log i.p { background: #27476b; color: #fff; } .bc-log i.b { background: #8a2a22; color: #fff; } .bc-log i.t { background: #7a5b1e; color: #fff; }
+.game.vip > .lead::before { content: "VIP　高い賭け金の台"; display: inline-block; margin-right: 8px; padding: 2px 8px; background: #7a2230; color: #f0cf86; font-weight: 900; }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) { .fu-auto .seg { padding: 7px 8px; font-size: .74rem; } .fu-log { margin: 4px auto; font-size: .68rem; } .bc-c { padding: 7px 4px; } }
+
+/* 持ち金のけたが多くても、右端の「音」が切れないように詰める。10万枚からは「+10,000枚」を引っ込める（一覧のメニューからは押せる） */
+.wallet .coin-icon { flex: none; }
+@media (min-aspect-ratio: 1/1) { .dock .top .wallet.rich #addCoins { display: none; } }
+@media (min-aspect-ratio: 1/1) and (max-width: 1500px) { .dock .top .wallet { gap: 5px; padding: 6px 7px; } .dock .top .wallet .count { font-size: 1rem; letter-spacing: 0; } .dock .top .wallet .ghost { padding: 5px 6px; font-size: .66rem; } }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) { .dock .top .wallet { gap: 3px; padding: 6px 5px; } .dock .top .wallet.digits5 #addCoins { display: none; } }

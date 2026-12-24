@@ -12,14 +12,28 @@
   const shape = () => (full() ? [box.clientWidth, box.clientHeight] : portrait() ? [360, 450] : [960, 540]);
   let shown = false, timer = 0, last = null, amb = 0;
 
-  Hall3D.init({ w: shape()[0], h: shape()[1], enter: (id) => { if (window.App && App.current === 'hall') App.select(id); }, talk: (n) => talkTo(n), leave: () => Talk.close() });
+  Hall3D.init({ w: shape()[0], h: shape()[1], enter: (id, high) => { if (window.App && App.current === 'hall') { App.select(id); if (high && App.current === id) { Booth.high = id; Games[id].hide(); Games[id].show(); } } }, talk: (n) => talkTo(n), leave: () => Talk.close(), door: go });
+
+  /* ───── 別のフロアへ。VIPルームは、持ち金が足りないと、用心棒に止められる ───── */
+  const fade = Booth.mk('div', 'hall-fade'); box.append(fade);
+  function go(s) {
+    if (!shown) return;
+    if (s.door === 'vip' && !Booth.vip.ok()) { Hall3D.stay(s.id); Sfx.thud(0.6, 0.6); talkTo(null, 'vip', `ごめんね。この先は、${Booth.vip.need.toLocaleString('ja-JP')}枚もってる人だけなんだ。きみは、いま${Wallet.get().toLocaleString('ja-JP')}枚だね。`); return; }
+    fade.classList.add('on'); Sfx.gate(); held.clear(); drop();
+    setTimeout(() => {
+      if (!shown) { fade.classList.remove('on'); return; }
+      last = who = null; prompt.hidden = talkBtn.hidden = true; hideTip(); Hall3D.travel(s.door, s.at); place(); setTimeout(() => fade.classList.remove('on'), 60);
+      if (s.door === 'vip') { Progress.event('vipIn'); Sfx.gold(); }
+    }, Stage.calm ? 0 : 280);
+  }
+  const place = () => { $('#floorName').textContent = Hall3D.area.name; };
 
   /* ───── ペンギンと話す ───── */
   let who = null;                                              // 目の前の、話せる相手 { n: お客 } / { id: 台にいるペンギン }
   const talkBtn = $('#hallTalk'), nameOf = (w) => (w.n ? Talk.guest(w.n.i) : Talk.staff(w.id)).name;
-  function talkTo(n, id) {
+  function talkTo(n, id, first) {
     if (!shown || Talk.on || !Hall3D.ok) return; unlock(); held.clear(); drop(); Hall3D.talkTo(n, id); prompt.hidden = talkBtn.hidden = true;
-    Talk.open(n ? Talk.guest(n.i).id : id, { play: n ? n.s.name : '', going: !!n && n.path.length > 0, mood: Hall3D.mood, go: (g) => Hall3D.goTo(g), end: () => { Hall3D.endTalk(); last = who = null; } });
+    Talk.open(n ? Talk.guest(n.i).id : id, { play: n ? n.s.name : '', going: !!n && n.path.length > 0, mood: Hall3D.mood, first, go: (g) => Hall3D.goTo(g), end: () => { Hall3D.endTalk(); last = who = null; } });
   }
   const chatHere = () => { if (who) talkTo(who.n, who.id); };
   talkBtn.addEventListener('click', () => { if (swiped) { swiped = false; return; } chatHere(); });
@@ -124,15 +138,14 @@
   prompt.addEventListener('click', () => { if (swiped) { swiped = false; return; } if (last) Hall3D.enter(last.id); });
 
   /* ───── 案内図 ───── */
-  const S = 124 / (Hall3D.ROOM.x * 2), X = (v) => 66 + v * S, Z = (v) => 52 + (v - (Hall3D.ROOM.z0 + Hall3D.ROOM.z1) / 2) * S;
   function drawMap() {
-    const c = mctx, m = Hall3D.me;
+    const c = mctx, m = Hall3D.me, A = Hall3D.area, w0 = A.x1 - A.x0, d0 = A.z1 - A.z0, S = Math.min(124 / w0, 96 / d0), X = (v) => 66 + (v - (A.x0 + A.x1) / 2) * S, Z = (v) => 52 + (v - (A.z0 + A.z1) / 2) * S;
     c.clearRect(0, 0, 132, 104);
     c.fillStyle = 'rgba(18,10,6,.82)'; c.fillRect(0, 0, 132, 104);
-    c.strokeStyle = '#c79a45'; c.lineWidth = 1.5; c.strokeRect(X(-Hall3D.ROOM.x), Z(Hall3D.ROOM.z0), Hall3D.ROOM.x * 2 * S, (Hall3D.ROOM.z1 - Hall3D.ROOM.z0) * S);
+    c.strokeStyle = '#c79a45'; c.lineWidth = 1.5; c.strokeRect(X(A.x0), Z(A.z0), w0 * S, d0 * S);
     for (const s of Hall3D.SPOTS) {
       const t = Math.abs(Math.sin(s.ry)) > 0.5, w = (t ? s.d : s.w) * S, d = (t ? s.w : s.d) * S;
-      c.fillStyle = last && last.id === s.id ? '#ffd46a' : '#a5442c'; c.fillRect(X(s.x) - w / 2, Z(s.z) - d / 2, w, d);
+      c.fillStyle = last && last.id === s.id ? '#ffd46a' : s.door ? '#4fb3a4' : '#a5442c'; c.fillRect(X(s.x) - w / 2, Z(s.z) - d / 2, w, d);
     }
     c.fillStyle = '#7fb8c8'; for (const g of Hall3D.guests) { c.beginPath(); c.arc(X(g.x), Z(g.z), 2, 0, 7); c.fill(); }
     c.save(); c.translate(X(m.x), Z(m.z)); c.rotate(-m.yaw); c.fillStyle = '#fff6dc'; c.beginPath(); c.moveTo(0, -6); c.lineTo(4, 4.5); c.lineTo(0, 2.4); c.lineTo(-4, 4.5); c.fill(); c.restore();
@@ -155,11 +168,12 @@
     const s = Hall3D.facing(), n = Hall3D.guestNear(), w = n ? { n } : s && Talk.staff(s.id) ? { id: s.id } : null;
     if (!w !== !who || (w && (w.n !== who.n || w.id !== who.id))) { talkBtn.hidden = !w; if (w) $('#hallWho').textContent = nameOf(w); }
     who = w; talkBtn.classList.toggle('up', !!s);
-    if (s !== last) { last = s; prompt.hidden = !s; if (s) { $('#hallName').textContent = s.name; Sfx.ball(); } }
+    if (s !== last) { last = s; prompt.hidden = !s; if (s) { $('#hallName').textContent = s.name; $('#hallVerb').textContent = s.verb || '遊ぶ'; Sfx.ball(); } }
     drawMap();
     if (++amb % 9 === 0) {
-      const m = Hall3D.me, vol = (id) => { const p = Hall3D.SPOTS.find((q) => q.id === id); return Math.max(0, 1 - Math.hypot(p.x - m.x, p.z - m.z) / 7); };
-      const a = vol('pusher'), b = vol('slot'), c = vol('bingo');
+      const m = Hall3D.me, vol = (id) => { const p = Hall3D.SPOTS.find((q) => q.id === id || q.like === id); return !p ? 0 : Math.max(0, 1 - Math.hypot(p.x - m.x, p.z - m.z) / 7); };
+      const a = vol('pusher'), b = vol('slot'), c = vol('bingo'), d = Hall3D.area.id;
+      if (d === 'under' && Math.random() < 0.1) Sfx.wood(0.12, 0.6 + Math.random() * 0.5); else if (d === 'vip' && Math.random() < 0.16) Sfx.clink(0.1, 1.2, 0, true);
       if (a > 0.1 && Math.random() < 0.7) Sfx.clink(a * 0.16, 0.9 + Math.random() * 0.5, Math.random() * 0.4, true);
       if (b > 0.25 && Math.random() < 0.12) Sfx.lamp();
       if (c > 0.25 && Math.random() < 0.3) Sfx.ball();
@@ -182,9 +196,9 @@
 
   registerGame('hall', {
     show() {
-      shown = true; last = who = null; prompt.hidden = talkBtn.hidden = true; fit(false);
+      shown = true; Booth.high = ''; last = who = null; prompt.hidden = talkBtn.hidden = true; fit(false);
       if (!Hall3D.show()) { fallback(); return; }
-      Hall3D.shape(...shape());
+      Hall3D.shape(...shape()); place();
       clearInterval(timer); timer = setInterval(tick, 100); tick(); showTip();
     },
     hide() { shown = false; hideTip(); Talk.close(); unlock(); held.clear(); drop(); drag = null; clearInterval(timer); Hall3D.hide(); },

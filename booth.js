@@ -22,7 +22,13 @@ const Booth = (() => {
     const stats = mk('div', 'stats');
     for (const [k, t] of [['in', '投入'], ['won', '獲得'], ['net', '収支'], ['best', '最高']]) { const d = mk('div', '', t + ' '); out[k] = mk('b', '', '0'); d.append(out[k]); stats.append(d); }
     const how = mk('details', 'howto'), ul = mk('ul'); how.append(mk('summary', '', o.sum || '遊び方'), ul); for (const r of o.rules) ul.append(mk('li', '', r));
-    const chips = o.bets.map((n) => { const c = btn('chip', num(n)); c.addEventListener('click', () => { if (busy) return; b.bet = n; store.set(`coinpark.bet.${id}`, n); refresh(); if (o.onBet) o.onBet(); }); return [n, c]; });
+    // o.high: VIPルームの台から入ったときの、高い賭け金
+    let high = false; const keyOf = () => `coinpark.bet.${id}${high ? '.vip' : ''}`;
+    const chips = [...o.bets.map((n) => [n, false]), ...(o.high || []).map((n) => [n, true])].map(([n, hi]) => { const c = btn('chip', num(n)); c.hidden = hi; c.addEventListener('click', () => { if (busy) return; b.bet = n; store.set(keyOf(), n); refresh(); if (o.onBet) o.onBet(); }); return [n, c, hi]; });
+    function tier(on) {
+      on = !!(on && o.high); if (on === high || busy) return; high = on; sec.classList.toggle('vip', on); for (const c of chips) c[1].hidden = c[2] !== on;
+      const l = on ? o.high : o.bets, v = Number(store.get(keyOf(), 0)); b.bet = l.includes(v) ? v : l[0]; if (o.onTier) o.onTier(); refresh();
+    }
     const betRow = row('bets', 'ベット', ...chips.map((c) => c[1]));
     sec.append(mk('p', 'lead', o.lead), box, ...(o.panel || []), betRow, row('controls', '', go, ...(o.swap ? [o.swap] : []), ...(o.keys || [])), msg, stats, how);
     $('main').append(sec);
@@ -32,7 +38,7 @@ const Booth = (() => {
     const cost = () => (o.cost ? o.cost() : b.bet);
     function refresh() {
       for (const [n, c] of chips) { c.classList.toggle('active', n === b.bet); c.setAttribute('aria-pressed', String(n === b.bet)); c.disabled = busy; }
-      go.textContent = busy && b.label ? b.label : o.text ? o.text() : `${o.go}（${num(cost())}）`;
+      go.textContent = busy && b.label ? b.label : o.text ? o.text(b) : `${o.go}（${num(cost())}）`;
       if (o.swap) { go.hidden = busy; o.swap.hidden = !busy; }
       go.disabled = off || (busy ? !b.live : cost() < 1 || Wallet.get() < cost());
       for (const k of ['in', 'won', 'best']) out[k].textContent = num(st[k]);
@@ -51,7 +57,7 @@ const Booth = (() => {
       // 賭ける。足りなければ false
       stake(n = cost()) {
         if (!Wallet.spend(n)) { b.say('コインが足りません。', 'lose'); return false; }
-        b.cost = n; st.in += n; SharedJP.bet(n, id); Progress.addXp(2); Progress.event(id + 'Play'); refresh();
+        b.cost = n; st.in += n; SharedJP.bet(n, id, high || o.vip ? 0.03 : 0.2); Progress.addXp(2); Progress.event(id + 'Play'); refresh();
         return true;
       },
       // 払う。total: 戻る枚数の合計
@@ -108,7 +114,7 @@ const Booth = (() => {
         return s;
       },
     });
-    registerGame(id, { show() { off = !stage.show(); refresh(); }, hide() { if (o.release) o.release(); stage.hide(); }, ...(o.api || {}) });
+    registerGame(id, { show() { off = !stage.show(); tier(api.high === id); refresh(); }, hide() { if (o.release) o.release(); stage.hide(); }, ...(o.vip ? { vip: true } : {}), ...(o.api || {}) });
     return b;
   }
 
@@ -145,5 +151,7 @@ const Booth = (() => {
   const vinyl = (o = {}) => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.55, ...o });
   const ice = (o = {}) => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.16, clearcoat: 1, envMapIntensity: 1, emissive: Stage.lin(0x1f5f78), emissiveIntensity: 0.22, ...o });
 
-  return { open, mk, btn, row, num, hall, marquee, sky, vinyl, ice };
+  // high: VIPルームの台から入った台の id。フロアに戻ると、空にする（hall.js） / vip: VIPルームに入れる持ち金
+  const api = { open, mk, btn, row, num, hall, marquee, sky, vinyl, ice, high: '', vip: { need: 10000, ok: () => Wallet.get() >= 10000 || Hall3D.area.id === 'vip' } };
+  return api;
 })();

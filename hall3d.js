@@ -41,24 +41,35 @@ const Hall3D = (() => {
     { id: 'zukan2', like: 'zukan', name: '図鑑・ガチャ', x: 10.3, z: -5.2, ry: Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
     { id: 'rank', name: 'ランキング', x: -6.4, z: 8.7, ry: Math.PI, w: 3.4, d: 0.5, h: 2.6 },
     { id: 'quest', name: 'ミッション受付', x: 6.4, z: 8.0, ry: Math.PI, w: 3.4, d: 1.7, h: 2.6 },
+    { id: 'down', name: '地下メダル場', x: 12.7, z: -12.6, ry: 0, w: 2.4, d: 0.8, h: 3.0, door: 'under', at: 'up', verb: '降りる' },
   ];
-  const PLAY = SPOTS.filter((s) => s.id !== 'rank' && s.id !== 'quest');        // お客が遊びに行く台
-  const by = Object.fromEntries(SPOTS.map((s) => [s.id, s]));
   const front = (s, m = 1.6, side = 0) => { const f = [Math.sin(s.ry), Math.cos(s.ry)], k = s.d / 2 + m; return [s.x + f[0] * k + f[1] * side, s.z + f[1] * k - f[0] * side]; };
 
   /* ───── ぶつかる所と、道さがし（0.5m のます目） ───── */
   const PROPS = [[18.0, -12.2, 1.9, 0.75], [-10.4, 7.9, 1.0, 0.45], [10.4, 7.9, 1.0, 0.45], [-2.9, 8.5, 0.3, 0.3], [2.9, 8.5, 0.3, 0.3]];       // 自動販売機・ベンチ・植木（中心と、半分の大きさ）
-  const boxes = [...PROPS, ...SPOTS.map((s) => { const turn = Math.abs(Math.sin(s.ry)) > 0.5; return [s.x, s.z, (turn ? s.d : s.w) / 2, (turn ? s.w : s.d) / 2]; })];
-  const free = (x, z, r = R) => Math.abs(x) < ROOM.x - r && z > ROOM.z0 + r && z < ROOM.z1 - r && !boxes.some((b) => Math.abs(x - b[0]) < b[2] + r && Math.abs(z - b[1]) < b[3] + r);
-  const G = 0.5, NX = WX / G, NZ = WZ / G, cx = (i) => -ROOM.x + (i + 0.5) * G, cz = (j) => ROOM.z0 + (j + 0.5) * G;
-  const open = Array.from({ length: NX * NZ }, (_, k) => free(cx(k % NX), cz(Math.floor(k / NX))));
+
+  /* フロアは3つ（hall: 1階 / under: 地下メダル場 / vip: VIPルーム）。地下とVIPの部屋と台は under3d.js。
+     A: いま居るフロア。台の id は、全部のフロアで重ならない */
+  const AREAS = { hall: { id: 'hall', name: 'フロア', x0: -ROOM.x, x1: ROOM.x, z0: ROOM.z0, z1: ROOM.z1, spots: SPOTS, props: PROPS }, ...Under3D.areas };
+  let A = AREAS.hall;
+  const by = {}, G = 0.5;
+  const free = (x, z, r = R) => x > A.x0 + r && x < A.x1 - r && z > A.z0 + r && z < A.z1 - r && !A.boxes.some((b) => Math.abs(x - b[0]) < b[2] + r && Math.abs(z - b[1]) < b[3] + r);
+  const cx = (i) => A.x0 + (i + 0.5) * G, cz = (j) => A.z0 + (j + 0.5) * G;
+  for (const a of Object.values(AREAS)) {
+    A = a; a.NX = (a.x1 - a.x0) / G; a.NZ = (a.z1 - a.z0) / G; a.play = a.spots.filter((s) => !s.door && s.id !== 'rank' && s.id !== 'quest');      // play: お客が遊びに行く台
+    a.boxes = [...a.props, ...a.spots.map((s) => { const turn = Math.abs(Math.sin(s.ry)) > 0.5; return [s.x, s.z, (turn ? s.d : s.w) / 2, (turn ? s.w : s.d) / 2]; })];
+    a.open = Array.from({ length: a.NX * a.NZ }, (_, k) => free(cx(k % a.NX), cz(Math.floor(k / a.NX))));
+    for (const s of a.spots) { s.area = a.id; by[s.id] = s; }
+  }
+  A = AREAS.hall;
   function near(x, z) {                                    // いちばん近い、立てるます目
-    let best = -1, bd = 1e9;
+    const { open, NX } = A; let best = -1, bd = 1e9;
     for (let k = 0; k < open.length; k++) if (open[k]) { const d = (cx(k % NX) - x) ** 2 + (cz(Math.floor(k / NX)) - z) ** 2; if (d < bd) { bd = d; best = k; } }
     return best;
   }
   const clear = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12); for (let i = 0; i <= n; i++) if (!free(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, R - 0.04)) return false; return true; };
   function route(from, to) {
+    const { open, NX, NZ } = A;
     const goal = free(to[0], to[1]) ? to : (() => { const k = near(to[0], to[1]); return [cx(k % NX), cz(Math.floor(k / NX))]; })();
     if (clear(from, goal)) return [goal];
     const s = near(...from), e = near(...goal), prev = new Int32Array(open.length).fill(-1), q = [s];
@@ -84,59 +95,18 @@ const Hall3D = (() => {
   /* ───── 自分の位置 ───── */
   const me = { x: 0, z: 7.4, yaw: 0, pitch: -0.05, path: [], goal: null, step: 0, fx: 0, fz: 0, vx: 0, vz: 0 };
   const key = { f: 0, s: 0, t: 0, tilt: 0, run: false };
-  let stage = null, V = null, zoom = null, back = 0, onEnter = () => {}, onTalk = () => {}, onLeave = () => {}, def = null;
+  let stage = null, V = null, zoom = null, back = 0, onEnter = () => {}, onTalk = () => {}, onLeave = () => {}, onDoor = () => {}, def = null;
   let talk = null, chase = null;                                // 話している相手 / 話しかけに歩いている相手
 
   /* ───── 絵 ───── */
   const sign = (id) => paint(720, 208, (x) => { x.scale(2, 2); Decor.signs[id](x, 360, 104); });
   const panel = (s, a, b, size = 66) => paint(720, 208, (x, w, h) => { x.fillStyle = a; x.fillRect(0, 0, w, h); x.strokeStyle = INK.gold; x.lineWidth = 8; x.strokeRect(12, 12, w - 24, h - 24); Stage.letters(x, s, w / 2, h * 0.54, size * 1.5, INK.cream, INK.brown, b); });
 
-  function build() {
-    const scene = new THREE.Scene(); scene.background = lin(0x120b0a); scene.environment = Stage.env('hall'); scene.fog = new THREE.Fog(lin(0x2a1712), 20, 52);
-    const camera = new THREE.PerspectiveCamera(64, def.w / def.h, 0.05, 60); camera.rotation.order = 'YXZ';
-    const { slab, box, cyl, ball, lathe, mat } = Stage, rnd = seeded(41);
+  /* ───── 台の模型。g の正面が +z。ticks: 動きを足す先 ───── */
+  function kit(ticks, rnd) {
+    const { slab, box, cyl, ball, lathe, mat } = Stage;
     const WD = lin(0x6a4026), DK = lin(0x2b1a10), RD = lin(0xb83018), GD = lin(0xc79a45), CR = lin(0xe9dfc6), TL = lin(0x1f5c58), ST = lin(0xc2bfb8), BL = lin(0x27476b);
-    const plasM = mat.plastic(), metM = mat.metal(), glass = mat.glass({ side: THREE.DoubleSide, opacity: 0.13 }), ticks = [];
-
-    scene.add(new THREE.HemisphereLight(lin(0xffeed6), lin(0x7a4a34), 1.0));
-    Stage.sun(scene, { pos: [3, 16, 5], at: [0, 0, 0], r: 23, far: 50, k: 1.0, color: 0xfff0d8, nb: 0.03 });
-    [[0xffb468, 0, 2.9, 3.4], [0x79c8ff, -8, 3.0, -8.4], [0xff8a5a, 8, 3.0, -8.6], [0xffcf90, 0, 3.1, -8.4]].forEach(([c, x, y, z]) => Stage.lamp(scene, c, 0.8, 8, x, y - 0.5, z + 0.9));
-
-    /* 部屋 */
-    const floorT = paint(560, 560, Decor.carpet); floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(12, 8);
-    Stage.plane(WX, WZ, mat.print(floorT, { roughness: 0.95 }), scene, 0, 0, MZ, -Math.PI / 2);
-    const wallT = paint(1024, 512, (x, w, h) => {
-      x.fillStyle = '#5a2b22'; x.fillRect(0, 0, w, h);
-      [INK.cream, INK.red, INK.gold, '#2f7f86'].forEach((c, i) => { x.fillStyle = c; x.fillRect(0, h * 0.34 + i * 19, w, 15); });
-      x.save(); x.beginPath(); x.rect(0, h * 0.66, w, h); x.clip(); x.translate(0, h * 0.66); Stage.wood(x, w, h * 0.34, 23, '#4a2a17'); x.restore(); x.fillStyle = '#c79a45'; x.fillRect(0, h * 0.655, w, 6);
-    }); wallT.wrapS = THREE.RepeatWrapping; wallT.repeat.set(5, 1);
-    const wm = mat.print(wallT, { roughness: 0.85 });
-    Stage.plane(WX, 4, wm, scene, 0, 2, ROOM.z0); Stage.plane(WX, 4, wm, scene, 0, 2, ROOM.z1, 0, Math.PI);
-    Stage.plane(WZ, 4, wm, scene, -ROOM.x, 2, MZ, 0, Math.PI / 2); Stage.plane(WZ, 4, wm, scene, ROOM.x, 2, MZ, 0, -Math.PI / 2);
-    Stage.plane(WX, WZ, new THREE.MeshBasicMaterial({ map: paint(512, 512, (x, w, h) => { x.fillStyle = '#4a352a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#33231b'; x.lineWidth = 3; for (let i = 0; i <= 12; i++) { x.beginPath(); x.moveTo((i * w) / 12, 0); x.lineTo((i * w) / 12, h); x.moveTo(0, (i * h) / 12); x.lineTo(w, (i * h) / 12); x.stroke(); } }) }), scene, 0, 4, MZ, Math.PI / 2);
-    const tubes = Stage.bin(); for (const x of [-17.5, -12.5, -7.5, -2.5, 2.5, 7.5, 12.5, 17.5]) for (const z of [-9.5, -4.5, 0, 4.5]) tubes.add(box(0.3, 0.06, 2.4), 0xffffff, x, 3.95, z);
-    const tm = new THREE.Mesh(tubes.geo(), new THREE.MeshBasicMaterial({ color: lin(0xfff0d2).multiplyScalar(1.5), toneMapped: false })); scene.add(tm);
-    // 入口のガラス戸と、マット
-    Stage.plane(3.2, 2.7, mat.lit(paint(512, 432, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1b2f55'); g.addColorStop(1, '#5a4a6a'); x.fillStyle = g; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.8})`; x.beginPath(); x.arc(rnd() * w, rnd() * h, 1 + rnd() * 2.4, 0, TAU); x.fill(); } x.fillStyle = '#c9c4ba'; for (const a of [0, w / 2 - 7, w - 14]) x.fillRect(a, 0, 14, h); x.fillRect(0, 0, w, 14); }), 0.7), scene, 0, 1.36, ROOM.z1 - 0.02, 0, Math.PI);
-    Stage.plane(1.3, 0.38, mat.lit(paint(520, 152, (x, w, h) => { x.fillStyle = '#1f6b4a'; x.fillRect(0, 0, w, h); x.font = `900 88px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f4ecda'; x.fillText('出入口', w / 2, h * 0.54); }), 0.8), scene, 0, 2.98, ROOM.z1 - 0.03, 0, Math.PI);
-    Stage.plane(3, 1.3, mat.print(paint(600, 260, (x, w, h) => { x.fillStyle = '#7d1b10'; x.fillRect(0, 0, w, h); x.strokeStyle = INK.gold; x.lineWidth = 10; x.strokeRect(14, 14, w - 28, h - 28); Stage.letters(x, 'COIN PARK', w / 2, h / 2, 84, INK.cream, null, INK.brown); }), { roughness: 0.95 }), scene, 0, 0.012, 7.9, -Math.PI / 2);
-    // 天井からの、共通ジャックポットの表示
-    const jp = Stage.screen(1024, 256, (x, w, h, n) => { x.fillStyle = '#120a06'; x.fillRect(0, 0, w, h); x.strokeStyle = INK.gold; x.lineWidth = 12; x.strokeRect(8, 8, w - 16, h - 16); x.font = `900 46px ${FONT}`; x.textAlign = 'center'; x.fillStyle = INK.gold; x.fillText('PARK JACKPOT', w / 2, 66); const s = String(n).padStart(7, ' '); Stage.seg(x, s, w / 2 - s.length * 47, 98, 60, 118, '#ff6a3a', '#2c130b'); });
-    for (const s of [0, 1]) { const p = Stage.plane(3, 0.75, mat.lit(jp.tex, 0.9), scene, 0, 3.42, 3.3 + (s ? -0.07 : 0.07), 0, s * Math.PI); p.receiveShadow = false; }
-    { const b = Stage.bin(); b.add(slab(3.14, 0.88, 0.12, 0.06, 0.03), DK, 0, 3.42, 3.3); for (const s of [-1, 1]) b.add(cyl(0.02, 0.3, 8), ST, s * 1.2, 3.9, 3.3); b.mesh(plasM, scene); }
-
-    // 壁のポスターと、天井ぎわの電球
-    const poster = (a, b, id, s1, s2) => paint(360, 500, (x, w, h) => {
-      x.fillStyle = a; x.fillRect(0, 0, w, h); x.fillStyle = b; for (let i = 0; i < 16; i += 2) { const p = (i / 16) * TAU, q = ((i + 1) / 16) * TAU; x.beginPath(); x.moveTo(w / 2, h * 0.42); x.lineTo(w / 2 + Math.cos(p) * 600, h * 0.42 + Math.sin(p) * 600); x.lineTo(w / 2 + Math.cos(q) * 600, h * 0.42 + Math.sin(q) * 600); x.fill(); }
-      x.save(); x.translate(w / 2, h * 0.42); Slot3D.sym(x, id, 240); x.restore(); x.fillStyle = INK.brown; x.fillRect(0, h * 0.72, w, h);
-      Stage.letters(x, s1, w / 2, h * 0.81, 48, INK.cream, null, INK.red); x.font = `900 27px ${FONT}`; x.fillStyle = INK.gold; x.fillText(s2, w / 2, h * 0.92); x.strokeStyle = INK.cream; x.lineWidth = 12; x.strokeRect(6, 6, w - 12, h - 12);
-    });
-    [['#1f5c58', '#2f7f86', 'peng', '足もと注意', 'ペンギンが通ります', -ROOM.x + 0.03, -2.75, 1], ['#8f2415', '#b5321a', 'seven', '7がそろう日', 'スロットは左のかべ', -ROOM.x + 0.03, 2.3, 1], ['#27476b', '#35608c', 'berg', '氷山クルーン', 'つめたくて、あつい', ROOM.x - 0.03, -2.75, -1], ['#7d5a22', '#96702f', 'fish', '本日の入荷', '流氷亭でどうぞ', ROOM.x - 0.03, 2.3, -1]]
-      .forEach(([a, b, id, s1, s2, x, z, s]) => Stage.plane(1.05, 1.46, mat.print(poster(a, b, id, s1, s2), { roughness: 0.4 }), scene, x, 1.95, z, 0, s * Math.PI / 2));
-    [[-4.6, 'peng', '#8f2415', '#a93420', '拾ったメダルは', '受付へ'], [4.6, 'shell', '#1f5c58', '#2a706a', '図鑑 20種', 'ガチャは右のかべ']].forEach(([x, id, a, b, s1, s2]) => Stage.plane(1.05, 1.46, mat.print(poster(a, b, id, s1, s2), { roughness: 0.4 }), scene, x, 1.95, ROOM.z0 + 0.03));
-    { const L = []; for (let x = -20.2; x <= 20.3; x += 0.6) L.push([x, 3.72, ROOM.z0 + 0.1], [x, 3.72, ROOM.z1 - 0.1]); for (let z = -12.6; z <= 8.6; z += 0.6) L.push([-ROOM.x + 0.1, 3.72, z], [ROOM.x - 0.1, 3.72, z]); const bb = Stage.bulbs(scene, L, 0.05); ticks.push((t) => bb.tick(t)); }
-
-    /* 台：g の正面が +z */
+    const plasM = mat.plastic(), metM = mat.metal(), glass = mat.glass({ side: THREE.DoubleSide, opacity: 0.13 });
     const stool = (b, m, x, z) => { m.add(cyl(0.035, 0.5, 10), ST, x, 0.26, z); m.add(cyl(0.2, 0.03, 20), ST, x, 0.02, z); b.add(cyl(0.2, 0.09, 22), RD, x, 0.54, z); };
     const lit = (g, tex, w, h, x, y, z, k = 0.75, rx = 0) => { const p = Stage.plane(w, h, mat.lit(tex, k), g, x, y, z, rx); p.receiveShadow = false; return p; };
     const head = (g, b, id, w, y, z) => { const h = w * 0.289; b.add(slab(w + 0.14, h + 0.14, 0.18, 0.05, 0.03), DK, 0, y, z - 0.11); lit(g, sign(id), w, h, 0, y, z, 0.85); };
@@ -334,6 +304,51 @@ const Hall3D = (() => {
         const p = Figures.penguin({ body: 0x2f5f5a, color: 0xe8a92b }); p.root.scale.setScalar(0.52); p.root.position.set(0, 0.2, -0.3); g.add(p.root); ticks.push((t, dt) => p.pose(t % 11 < 1.6 ? 'win' : 'idle', t, dt));
       },
     };
+    return { slab, box, cyl, ball, lathe, mat, WD, DK, RD, GD, CR, TL, ST, BL, plasM, metM, glass, stool, lit, head, hop, MODEL };
+  }
+
+  function build() {
+    const scene = new THREE.Scene(); scene.background = lin(0x120b0a); scene.environment = Stage.env('hall'); scene.fog = new THREE.Fog(lin(0x2a1712), 20, 52);
+    const camera = new THREE.PerspectiveCamera(64, def.w / def.h, 0.05, 60); camera.rotation.order = 'YXZ';
+    const ticks = [], rnd = seeded(41), K = kit(ticks, rnd), { slab, box, cyl, ball, mat, DK, ST, TL, RD, plasM, lit } = K;
+    scene.add(new THREE.HemisphereLight(lin(0xffeed6), lin(0x7a4a34), 1.0));
+    Stage.sun(scene, { pos: [3, 16, 5], at: [0, 0, 0], r: 23, far: 50, k: 1.0, color: 0xfff0d8, nb: 0.03 });
+    [[0xffb468, 0, 2.9, 3.4], [0x79c8ff, -8, 3.0, -8.4], [0xff8a5a, 8, 3.0, -8.6], [0xffcf90, 0, 3.1, -8.4]].forEach(([c, x, y, z]) => Stage.lamp(scene, c, 0.8, 8, x, y - 0.5, z + 0.9));
+
+    /* 部屋 */
+    const floorT = paint(560, 560, Decor.carpet); floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(12, 8);
+    Stage.plane(WX, WZ, mat.print(floorT, { roughness: 0.95 }), scene, 0, 0, MZ, -Math.PI / 2);
+    const wallT = paint(1024, 512, (x, w, h) => {
+      x.fillStyle = '#5a2b22'; x.fillRect(0, 0, w, h);
+      [INK.cream, INK.red, INK.gold, '#2f7f86'].forEach((c, i) => { x.fillStyle = c; x.fillRect(0, h * 0.34 + i * 19, w, 15); });
+      x.save(); x.beginPath(); x.rect(0, h * 0.66, w, h); x.clip(); x.translate(0, h * 0.66); Stage.wood(x, w, h * 0.34, 23, '#4a2a17'); x.restore(); x.fillStyle = '#c79a45'; x.fillRect(0, h * 0.655, w, 6);
+    }); wallT.wrapS = THREE.RepeatWrapping; wallT.repeat.set(5, 1);
+    const wm = mat.print(wallT, { roughness: 0.85 });
+    Stage.plane(WX, 4, wm, scene, 0, 2, ROOM.z0); Stage.plane(WX, 4, wm, scene, 0, 2, ROOM.z1, 0, Math.PI);
+    Stage.plane(WZ, 4, wm, scene, -ROOM.x, 2, MZ, 0, Math.PI / 2); Stage.plane(WZ, 4, wm, scene, ROOM.x, 2, MZ, 0, -Math.PI / 2);
+    Stage.plane(WX, WZ, new THREE.MeshBasicMaterial({ map: paint(512, 512, (x, w, h) => { x.fillStyle = '#4a352a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#33231b'; x.lineWidth = 3; for (let i = 0; i <= 12; i++) { x.beginPath(); x.moveTo((i * w) / 12, 0); x.lineTo((i * w) / 12, h); x.moveTo(0, (i * h) / 12); x.lineTo(w, (i * h) / 12); x.stroke(); } }) }), scene, 0, 4, MZ, Math.PI / 2);
+    const tubes = Stage.bin(); for (const x of [-17.5, -12.5, -7.5, -2.5, 2.5, 7.5, 12.5, 17.5]) for (const z of [-9.5, -4.5, 0, 4.5]) tubes.add(box(0.3, 0.06, 2.4), 0xffffff, x, 3.95, z);
+    const tm = new THREE.Mesh(tubes.geo(), new THREE.MeshBasicMaterial({ color: lin(0xfff0d2).multiplyScalar(1.5), toneMapped: false })); scene.add(tm);
+    // 入口のガラス戸と、マット
+    Stage.plane(3.2, 2.7, mat.lit(paint(512, 432, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1b2f55'); g.addColorStop(1, '#5a4a6a'); x.fillStyle = g; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.8})`; x.beginPath(); x.arc(rnd() * w, rnd() * h, 1 + rnd() * 2.4, 0, TAU); x.fill(); } x.fillStyle = '#c9c4ba'; for (const a of [0, w / 2 - 7, w - 14]) x.fillRect(a, 0, 14, h); x.fillRect(0, 0, w, 14); }), 0.7), scene, 0, 1.36, ROOM.z1 - 0.02, 0, Math.PI);
+    Stage.plane(1.3, 0.38, mat.lit(paint(520, 152, (x, w, h) => { x.fillStyle = '#1f6b4a'; x.fillRect(0, 0, w, h); x.font = `900 88px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f4ecda'; x.fillText('出入口', w / 2, h * 0.54); }), 0.8), scene, 0, 2.98, ROOM.z1 - 0.03, 0, Math.PI);
+    Stage.plane(3, 1.3, mat.print(paint(600, 260, (x, w, h) => { x.fillStyle = '#7d1b10'; x.fillRect(0, 0, w, h); x.strokeStyle = INK.gold; x.lineWidth = 10; x.strokeRect(14, 14, w - 28, h - 28); Stage.letters(x, 'COIN PARK', w / 2, h / 2, 84, INK.cream, null, INK.brown); }), { roughness: 0.95 }), scene, 0, 0.012, 7.9, -Math.PI / 2);
+    // 天井からの、共通ジャックポットの表示
+    const jp = Stage.screen(1024, 256, (x, w, h, n) => { x.fillStyle = '#120a06'; x.fillRect(0, 0, w, h); x.strokeStyle = INK.gold; x.lineWidth = 12; x.strokeRect(8, 8, w - 16, h - 16); x.font = `900 46px ${FONT}`; x.textAlign = 'center'; x.fillStyle = INK.gold; x.fillText('PARK JACKPOT', w / 2, 66); const s = String(n).padStart(7, ' '); Stage.seg(x, s, w / 2 - s.length * 47, 98, 60, 118, '#ff6a3a', '#2c130b'); });
+    for (const s of [0, 1]) { const p = Stage.plane(3, 0.75, mat.lit(jp.tex, 0.9), scene, 0, 3.42, 3.3 + (s ? -0.07 : 0.07), 0, s * Math.PI); p.receiveShadow = false; }
+    { const b = Stage.bin(); b.add(slab(3.14, 0.88, 0.12, 0.06, 0.03), DK, 0, 3.42, 3.3); for (const s of [-1, 1]) b.add(cyl(0.02, 0.3, 8), ST, s * 1.2, 3.9, 3.3); b.mesh(plasM, scene); }
+
+    // 壁のポスターと、天井ぎわの電球
+    const poster = (a, b, id, s1, s2) => paint(360, 500, (x, w, h) => {
+      x.fillStyle = a; x.fillRect(0, 0, w, h); x.fillStyle = b; for (let i = 0; i < 16; i += 2) { const p = (i / 16) * TAU, q = ((i + 1) / 16) * TAU; x.beginPath(); x.moveTo(w / 2, h * 0.42); x.lineTo(w / 2 + Math.cos(p) * 600, h * 0.42 + Math.sin(p) * 600); x.lineTo(w / 2 + Math.cos(q) * 600, h * 0.42 + Math.sin(q) * 600); x.fill(); }
+      x.save(); x.translate(w / 2, h * 0.42); Slot3D.sym(x, id, 240); x.restore(); x.fillStyle = INK.brown; x.fillRect(0, h * 0.72, w, h);
+      Stage.letters(x, s1, w / 2, h * 0.81, 48, INK.cream, null, INK.red); x.font = `900 27px ${FONT}`; x.fillStyle = INK.gold; x.fillText(s2, w / 2, h * 0.92); x.strokeStyle = INK.cream; x.lineWidth = 12; x.strokeRect(6, 6, w - 12, h - 12);
+    });
+    [['#1f5c58', '#2f7f86', 'peng', '足もと注意', 'ペンギンが通ります', -ROOM.x + 0.03, -2.75, 1], ['#8f2415', '#b5321a', 'seven', '7がそろう日', 'スロットは左のかべ', -ROOM.x + 0.03, 2.3, 1], ['#27476b', '#35608c', 'berg', '氷山クルーン', 'つめたくて、あつい', ROOM.x - 0.03, -2.75, -1], ['#7d5a22', '#96702f', 'fish', '本日の入荷', '流氷亭でどうぞ', ROOM.x - 0.03, 2.3, -1]]
+      .forEach(([a, b, id, s1, s2, x, z, s]) => Stage.plane(1.05, 1.46, mat.print(poster(a, b, id, s1, s2), { roughness: 0.4 }), scene, x, 1.95, z, 0, s * Math.PI / 2));
+    [[-4.6, 'peng', '#8f2415', '#a93420', '拾ったメダルは', '受付へ'], [4.6, 'shell', '#1f5c58', '#2a706a', '図鑑 20種', 'ガチャは右のかべ']].forEach(([x, id, a, b, s1, s2]) => Stage.plane(1.05, 1.46, mat.print(poster(a, b, id, s1, s2), { roughness: 0.4 }), scene, x, 1.95, ROOM.z0 + 0.03));
+    { const L = []; for (let x = -20.2; x <= 20.3; x += 0.6) L.push([x, 3.72, ROOM.z0 + 0.1], [x, 3.72, ROOM.z1 - 0.1]); for (let z = -12.6; z <= 8.6; z += 0.6) L.push([-ROOM.x + 0.1, 3.72, z], [ROOM.x - 0.1, 3.72, z]); const bb = Stage.bulbs(scene, L, 0.05); ticks.push((t) => bb.tick(t)); }
+
     /* 自動販売機・ベンチ・植木 */
     {
       const b = Stage.bin(), can = paint(256, 380, (x, w, h) => { x.fillStyle = '#f3efe2'; x.fillRect(0, 0, w, h); for (let i = 0; i < 18; i++) { const px = 28 + (i % 6) * 40, py = 34 + Math.floor(i / 6) * 96; x.fillStyle = [INK.red, '#2f7f86', INK.gold, '#3f8a5c', '#27476b', '#7a5a92'][(i * 5) % 6]; x.fillRect(px - 13, py, 26, 58); x.fillStyle = '#f7f1df'; x.fillRect(px - 13, py + 20, 26, 12); x.fillStyle = '#2b1a10'; x.fillRect(px - 13, py + 66, 26, 9); } x.fillStyle = INK.brown; x.fillRect(0, 316, w, 64); Stage.letters(x, 'つめた〜い', w / 2, 350, 34, INK.cream, null, '#27476b'); });
@@ -341,18 +356,30 @@ const Hall3D = (() => {
       for (const s of [-1, 1]) { b.add(slab(1.9, 0.12, 0.55, 0.05, 0.03), TL, s * 10.4, 0.46, 7.9); b.add(slab(1.9, 0.5, 0.1, 0.05, 0.03), TL, s * 10.4, 0.82, 8.2, -0.12); for (const q of [-1, 1]) b.add(box(0.08, 0.42, 0.5), DK, s * 10.4 + q * 0.75, 0.21, 7.9); b.add(cyl(0.26, 0.46, 20, 0.19), RD, s * 2.9, 0.23, 8.5); for (let i = 0; i < 13; i++) { const a = i * 2.4; b.add(ball(0.12, 8, 6), i % 2 ? lin(0x2f6e4c) : lin(0x3f8a5c), s * 2.9 + Math.cos(a) * 0.17, 0.62 + i * 0.055, 8.5 + Math.sin(a) * 0.17, 0.5, a, 0.4, [0.5, 2.1, 0.9]); } }
       b.mesh(plasM, scene);
     }
-    const hits = SPOTS.map((s) => {
+    let jpT = 0; ticks.push((t) => { if (t > jpT) { jpT = t + 0.5; jp.set($('#pjpAmt').textContent.replace(/\D/g, '')); } });
+    const people = [[0x22304e, 0xc4391f], [0x3a2f4e, 0xe0a93a], [0x22304e, 0x2f7f86], [0x4a3428, 0x3f8a5c], [0x2f4a5a, 0xe8872e], [0x3a3f4e, 0x7a5a92]].slice(0, Stage.small ? 3 : 6).map(([body, color]) => ({ body, color }));
+    return finish({ scene, camera, K, MODEL: { ...K.MODEL, down: Under3D.down(K, ticks) }, ticks, people });
+  }
+  // 地下とVIPルーム
+  function buildUnder() {
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, def.w / def.h, 0.05, 60), ticks = [], K = kit(ticks, seeded(41)); camera.rotation.order = 'YXZ';
+    return finish({ scene, camera, K, ticks, ...Under3D.build(A, scene, K, ticks) });
+  }
+
+  // 台・床・お客を置いて、カメラを動かす。どのフロアも同じ
+  function finish({ scene, camera, K, MODEL, ticks, people, exposure = 1.1 }) {
+    const hits = A.spots.map((s) => {
       const g = new THREE.Group(), b = Stage.bin(), m = Stage.bin(); g.position.set(s.x, 0, s.z); g.rotation.y = s.ry; scene.add(g);
-      m.add(box(0.01, 0.01, 0.01), ST); MODEL[s.like || s.id](g, b, m); b.mesh(plasM, g); m.mesh(metM, g);
-      const h = new THREE.Mesh(box(s.w, s.h, s.d), new THREE.MeshBasicMaterial()); h.visible = false; h.position.y = s.h / 2; h.userData.id = s.id; g.add(h); return h;
+      m.add(Stage.box(0.01, 0.01, 0.01), K.ST); b.add(Stage.box(0.01, 0.01, 0.01), K.ST); (MODEL[s.id] || MODEL[s.like])(g, b, m); b.mesh(K.plasM, g); m.mesh(K.metM, g);
+      const h = new THREE.Mesh(Stage.box(s.w, s.h, s.d), new THREE.MeshBasicMaterial()); h.visible = false; h.position.y = s.h / 2; h.userData.id = s.id; g.add(h); return h;
     });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(WX, WZ), new THREE.MeshBasicMaterial()); ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, MZ); ground.visible = false; ground.userData.floor = true; scene.add(ground);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(A.x1 - A.x0, A.z1 - A.z0), new THREE.MeshBasicMaterial()); ground.rotation.x = -Math.PI / 2; ground.position.set((A.x0 + A.x1) / 2, 0, (A.z0 + A.z1) / 2); ground.visible = false; ground.userData.floor = true; scene.add(ground);
     const mark = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 36), new THREE.MeshBasicMaterial({ color: lin(0xffd46a), transparent: true, depthWrite: false })); mark.rotation.x = -Math.PI / 2; mark.position.y = 0.02; scene.add(mark);
 
     /* お客のペンギン：台から台へ歩いて、しばらく遊ぶ */
-    const guests = [[0x22304e, 0xc4391f], [0x3a2f4e, 0xe0a93a], [0x22304e, 0x2f7f86], [0x4a3428, 0x3f8a5c], [0x2f4a5a, 0xe8872e], [0x3a3f4e, 0x7a5a92]].slice(0, Stage.small ? 3 : 6).map(([body, color], i) => {
-      const p = Figures.penguin({ body, color }), s = PLAY[(i * 5 + 1) % PLAY.length], [x, z] = front(s, 0.75, i % 2 ? 0.75 : -0.75);
-      p.root.scale.setScalar(0.4 + i * 0.02); scene.add(p.root); const h = new THREE.Mesh(box(1.9, 2.7, 1.9), new THREE.MeshBasicMaterial()); h.visible = false; h.position.y = 1.35; h.userData.guest = i; p.root.add(h); hits.push(h); return { p, i, x, z, yaw: s.ry + Math.PI, path: [], wait: 4 + i * 5, s, side: i % 2 ? 0.75 : -0.75, look: 'watch', ph: i };
+    const PLAY = A.play, guests = people.map((o, k) => {
+      const i = o.i === undefined ? k : o.i, p = Figures.penguin(o), s = PLAY[(k * (PLAY.length > 6 ? 5 : 1) + 1) % PLAY.length], [x, z] = front(s, 0.75, k % 2 ? 0.75 : -0.75); if (o.wear) Ura.dress(p, o.wear);
+      p.root.scale.setScalar(0.4 + k * 0.02); scene.add(p.root); const h = new THREE.Mesh(Stage.box(1.9, 2.7, 1.9), new THREE.MeshBasicMaterial()); h.visible = false; h.position.y = 1.35; h.userData.guest = k; p.root.add(h); hits.push(h); return { p, i, x, z, yaw: s.ry + Math.PI, path: [], wait: 4 + k * 5, s, side: k % 2 ? 0.75 : -0.75, look: 'watch', ph: k };
     });
     function guestTick(n, t, dt) {
       if (talk && talk.n === n || chase === n) {                // 話しているとき・話しかけに来るのを待っているとき：こちらを向く
@@ -372,22 +399,21 @@ const Hall3D = (() => {
       n.p.root.position.set(n.x, 0, n.z); n.p.root.rotation.y = n.yaw;
     }
 
-    V = { hits, ground, guests };
-    let jpT = 0, bob = 0;
+    V = A.V = { hits, ground, guests };
+    let bob = 0;
     return {
-      scene, camera, exposure: 1.1, shade: 2,
+      scene, camera, exposure, shade: 2,
       update(dt, t) {
         move(dt);
         for (const f of ticks) f(t, dt);
         for (const n of guests) guestTick(n, t, dt);
-        if (t > jpT) { jpT = t + 0.5; jp.set($('#pjpAmt').textContent.replace(/\D/g, '')); }
         const g = me.path.length ? me.path[me.path.length - 1] : null; mark.visible = !!g; if (g) { mark.position.set(g[0], 0.02, g[1]); mark.scale.setScalar(1 + Math.sin(t * 6) * 0.12); }
         bob += ((me.moving && !Stage.calm ? 1 : 0) - bob) * Math.min(1, dt * 8);
         let x = me.x, z = me.z, y = EYE + Math.sin(me.step * TAU) * 0.022 * bob, yaw = me.yaw, pitch = me.pitch;
         if (zoom || back > 0) {                               // 台へ寄る・台から離れる
           const s = by[zoom ? zoom.id : back.id || me.last], k = zoom ? Stage.ease.inOut(Math.min(1, (zoom.t += dt / 0.75))) : Stage.ease.inOut(Math.max(0, (back -= dt / 0.6)));
           if (s) { const c = front(s, 0.22); x += (c[0] - x) * k; z += (c[1] - z) * k; y += (1.42 - y) * k; yaw += Math.atan2(Math.sin(s.ry - yaw), Math.cos(s.ry - yaw)) * k; pitch *= 1 - k; }
-          if (zoom && zoom.t >= 1) { const s2 = by[zoom.id], id = s2.like || s2.id; me.via = s2.id; zoom = null; setTimeout(() => onEnter(id), 0); }
+          if (zoom && zoom.t >= 1) { const s2 = by[zoom.id], id = s2.like || s2.id; me.via = s2.id; zoom = null; setTimeout(() => (s2.door ? onDoor(s2) : onEnter(id, !!s2.vip)), 0); }
         }
         camera.position.set(x, y, z); camera.rotation.set(pitch, yaw, 0);
       },
@@ -428,12 +454,12 @@ const Hall3D = (() => {
     if (free(nx, me.z, r)) { me.x = nx; me.moving = true; } else me.vx = 0; if (free(me.x, nz, r)) { me.z = nz; me.moving = true; } else me.vz = 0;
     if (me.moving) { const o = me.step; me.step += Math.hypot(vx, vz) * sp * dt * 0.72; if (Math.floor(o * 2) !== Math.floor(me.step * 2)) Sfx.step(); }
   }
-  function enter(id) { if (!zoom && by[id]) { if (talk) onLeave(); chase = null; me.path = []; me.goal = null; back = 0; zoom = { id, t: Stage.calm ? 1 : 0 }; } }
+  function enter(id) { if (!zoom && by[id] && by[id].area === A.id) { if (talk) onLeave(); chase = null; me.path = []; me.goal = null; back = 0; zoom = { id, t: Stage.calm ? 1 : 0 }; } }
   // 目の前の台（近くて、だいたい前を向いているもの）
   function facing() {
     if (zoom) return null;
     let best = null, bs = 0;
-    for (const s of SPOTS) {
+    for (const s of A.spots) {
       const turn = Math.abs(Math.sin(s.ry)) > 0.5, hw = (turn ? s.d : s.w) / 2, hd = (turn ? s.w : s.d) / 2;
       const px = Math.max(s.x - hw, Math.min(s.x + hw, me.x)) - me.x, pz = Math.max(s.z - hd, Math.min(s.z + hd, me.z)) - me.z, L = Math.hypot(px, pz) || 0.01;
       const dot = (-Math.sin(me.yaw) * px - Math.cos(me.yaw) * pz) / L, k = L < 2.1 && dot > 0.45 ? dot / (0.6 + L) : 0;
@@ -458,25 +484,34 @@ const Hall3D = (() => {
   // 話しはじめる。n: お客 / id: 台にいるペンギン
   function talkTo(n, id) {
     me.path = []; me.goal = null; chase = null; const s = by[id];
-    talk = n ? { n, eye: () => [n.x, 0.95, n.z] } : { eye: () => [s.x, 1.2, s.z] };
+    talk = n ? { n, eye: () => [n.x, 0.95, n.z] } : { eye: () => s.face || [s.x, 1.2, s.z] };
   }
 
   // 画面の形に合わせた、上下の画角。横長すぎても縦長すぎても、左右の見え方がなるべく変わらないように
   const deg = (v) => (Math.atan(v) * 360) / Math.PI;
   const fov = (a) => (a >= 1 ? Math.min(64, deg(1.111 / a)) : Math.max(74, Math.min(88, deg(0.603 / a))));
 
+  const to = (id) => { A = AREAS[id]; stage = A.stage; def = A.def; V = A.V || null; };
+
   return {
-    SPOTS, ROOM, me, key, facing, enter, guestNear, meet, talkTo,
+    get SPOTS() { return A.spots; }, get area() { return A; }, areas: AREAS, me, key, facing, enter, guestNear, meet, talkTo,
     mood(m) { if (talk) { talk.mood = m; talk.until = 0; } },
     endTalk() { if (!talk) return; if (talk.n) talk.n.wait = Math.max(talk.n.wait, 3); talk = null; },
-    init(o) { def = { host: '#hallBox', w: o.w, h: o.h, build }; onEnter = o.enter; onTalk = o.talk; onLeave = o.leave; stage = Stage.define(def); },
-    shape(w, h) { def.w = w; def.h = h; if (stage.view) { stage.view.camera.aspect = w / h; stage.view.camera.fov = fov(w / h); stage.view.camera.updateProjectionMatrix(); } },
+    init(o) {
+      for (const a of Object.values(AREAS)) { a.def = { host: '#hallBox', w: o.w, h: o.h, build: a.id === 'hall' ? build : buildUnder }; a.stage = Stage.define(a.def); }
+      onEnter = o.enter; onTalk = o.talk; onLeave = o.leave; onDoor = o.door; to('hall');
+    },
+    shape(w, h) { for (const a of Object.values(AREAS)) { a.def.w = w; a.def.h = h; if (a.stage.view) { const c = a.stage.view.camera; c.aspect = w / h; c.fov = fov(w / h); c.updateProjectionMatrix(); } } },
     show() { zoom = null; chase = null; return stage.show(); },
+    // 扉の前で止められた：その場に戻る
+    stay(id) { me.last = id; back = 0; },
+    // ほかのフロアへ。at: 出てくる扉
+    travel(id, at) { stage.hide(); to(id); const s = by[at]; [me.x, me.z] = front(s, 0.9); me.yaw = s.ry + Math.PI; me.pitch = -0.05; me.path = []; me.goal = null; me.vx = me.vz = back = 0; const { w, h } = def, ok = this.show(); this.shape(w, h); return ok; },
     hide() { key.f = key.s = key.t = key.tilt = me.vx = me.vz = 0; key.run = false; me.path = []; me.goal = null; stage.hide(); },
     get ok() { return !!stage && stage.ok; },
     // 台から戻る：その台の前に立って、台を見ている
-    from(id) { const v = by[me.via], s = v && v.like === id ? v : by[id]; if (!s) return; [me.x, me.z] = front(s); me.yaw = s.ry; me.pitch = -0.05; me.last = s.id; back = Stage.calm ? 0 : 1; },
-    goTo(id) { const s = by[id]; if (!s || zoom) return; chase = null; const n = facing(); if (n && n.id === id) { enter(id); return; } me.look = false; me.path = route([me.x, me.z], front(s)); me.goal = id; if (!me.path.length) enter(id); },
+    from(id) { const v = by[me.via], s = v && (v.like === id || v.id === id) ? v : by[id] || Object.values(by).find((q) => q.like === id); me.via = null; if (!s) return; if (s.area !== A.id) { stage.hide(); to(s.area); } [me.x, me.z] = front(s); me.yaw = s.ry; me.pitch = -0.05; me.last = s.id; back = Stage.calm ? 0 : 1; },
+    goTo(id) { const s = A.spots.find((q) => q.id === id || q.like === id) || by[id]; if (!s || zoom) return; if (s.area !== A.id) { onEnter(id, false); return; } id = s.id; chase = null; const n = facing(); if (n && n.id === id) { enter(id); return; } me.look = false; me.path = route([me.x, me.z], front(s)); me.goal = id; if (!me.path.length) enter(id); },
     tap(e) {
       const h = stage.hit(e, [...V.hits, V.ground]);
       if (!h || zoom) return !!zoom;

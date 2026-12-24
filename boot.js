@@ -5,8 +5,13 @@
   const muteBtn = $('#mute');
   let current = null;
 
-  function select(name, fromBack) {
+  function select(name, fromBack, again) {
     if (!Games[name] || name === current) return;
+    if (Games[name].vip && !again && !Booth.vip.ok()) {               // VIPルームの台は、持ち金が足りないと開けない
+      Toast.show(`${Ranking.labels[name]}は、${Booth.vip.need.toLocaleString('ja-JP')}枚から遊べます`); openList(false);
+      if (current) { if (fromBack) try { history.replaceState(history.state, '', `#${current}`); } catch { /* 無視 */ } return; }
+      name = 'hall';
+    }
     const before = current;
     if (current) Games[current].hide();
     if (name === 'hall' && current) Games.hall.from(current);         // 遊んでいた台の前に戻る
@@ -156,7 +161,7 @@
   document.addEventListener('visibilitychange', () => {
     if (!current) return;
     if (document.hidden) Games[current].hide();
-    else { const n = current; current = null; select(n); }
+    else { const n = current; current = null; select(n, false, true); }
   });
 
   const initial = location.hash.slice(1);

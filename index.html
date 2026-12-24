@@ -8,7 +8,7 @@
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・氷山クルーン・ボール抽選・ペンギンダービー・コイントス・コインキャッチが遊べるコインゲームサイト。図鑑・ミッション・期間限定イベントも。">
 <script src="guard.js?v=20261222p"></script>
-<link rel="stylesheet" href="style.css?v=20261225c">
+<link rel="stylesheet" href="style.css?v=20261225d">
 </head>
 <body>
 
@@ -82,6 +82,11 @@
   <button class="tab" role="tab" data-game="roulette">オーロラルーレット</button>
   <button class="tab" role="tab" data-game="poker">ペンギンポーカー</button>
   <button class="tab" role="tab" data-game="cave">氷の洞くつ</button>
+  <p class="tab-h" role="presentation">地下とVIPルーム</p>
+  <button class="tab" role="tab" data-game="fuse">導火線</button>
+  <button class="tab" role="tab" data-game="cups">カップ当て</button>
+  <button class="tab" role="tab" data-game="arm">腕ずもう</button>
+  <button class="tab" role="tab" data-game="baccarat">バカラ</button>
 </nav>
 
 <main>
@@ -89,7 +94,7 @@
   <section class="game" id="game-hall">
     <div class="canvas-box hall-box" id="hallBox" aria-label="ゲームセンターのフロア。歩いて台を選ぶ">
       <canvas class="over hall-map" id="hallMap" aria-hidden="true"></canvas>
-      <button class="primary" id="hallGo" hidden><span id="hallName"></span>　遊ぶ<span class="ekey">（E）</span></button>
+      <button class="primary" id="hallGo" hidden><span id="hallName"></span>　<span id="hallVerb">遊ぶ</span><span class="ekey">（E）</span></button>
       <button class="ghost" id="hallTalk" hidden><span id="hallWho"></span>と話す<span class="ekey">（T）</span></button>
       <span class="hall-aim" aria-hidden="true"></span>
       <p class="hall-tip" id="hallTip" hidden><span class="tc">行きたい台や床を押すと、歩いていきます</span><span class="kb">クリックで見回す　WASD・矢印で歩く　E で遊ぶ</span></p>
@@ -664,65 +669,71 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script defer src="main.js?v=20261225c"></script>
-<script defer src="season.js?v=20261225c"></script>
-<script defer src="progress.js?v=20261225c"></script>
-<script defer src="sharedjp.js?v=20261225c"></script>
-<script defer src="ranking.js?v=20261225c"></script>
+<script defer src="main.js?v=20261225d"></script>
+<script defer src="season.js?v=20261225d"></script>
+<script defer src="progress.js?v=20261225d"></script>
+<script defer src="sharedjp.js?v=20261225d"></script>
+<script defer src="ranking.js?v=20261225d"></script>
 <script defer src="three.min.js?v=20261224a"></script>
-<script defer src="finish3d.js?v=20261225c"></script>
-<script defer src="pusher3d.js?v=20261225c"></script>
-<script defer src="stage3d.js?v=20261225c"></script>
-<script defer src="figures3d.js?v=20261225c"></script>
-<script defer src="slot3d.js?v=20261225c"></script>
-<script defer src="dice3d.js?v=20261225c"></script>
-<script defer src="toss3d.js?v=20261225c"></script>
-<script defer src="catch3d.js?v=20261225c"></script>
-<script defer src="bingo3d.js?v=20261225c"></script>
-<script defer src="gacha3d.js?v=20261225c"></script>
-<script defer src="horse3d.js?v=20261225c"></script>
-<script defer src="sushi3d.js?v=20261225c"></script>
-<script defer src="toss.js?v=20261225c"></script>
-<script defer src="catch.js?v=20261225c"></script>
-<script defer src="pusher.js?v=20261225c"></script>
-<script defer src="doubleup.js?v=20261225c"></script>
-<script defer src="jpchallenge.js?v=20261225c"></script>
-<script defer src="hyozan-core.js?v=20261225c"></script>
-<script defer src="hyozan-phys.js?v=20261225c"></script>
-<script defer src="hyozan3d.js?v=20261225c"></script>
-<script defer src="hyozan-sfx.js?v=20261225c"></script>
-<script defer src="hyozan.js?v=20261225c"></script>
-<script defer src="bingo.js?v=20261225c"></script>
-<script defer src="horse.js?v=20261225c"></script>
-<script defer src="slot.js?v=20261225c"></script>
-<script defer src="dice.js?v=20261225c"></script>
-<script defer src="sushi.js?v=20261225c"></script>
-<script defer src="booth.js?v=20261225c"></script>
-<script defer src="seal.js?v=20261225c"></script>
-<script defer src="crane.js?v=20261225c"></script>
-<script defer src="roulette.js?v=20261225c"></script>
-<script defer src="poker.js?v=20261225c"></script>
-<script defer src="smart.js?v=20261225c"></script>
-<script defer src="fish.js?v=20261225c"></script>
-<script defer src="hockey.js?v=20261225c"></script>
-<script defer src="cave.js?v=20261225c"></script>
-<script defer src="jump.js?v=20261225c"></script>
-<script defer src="craft.js?v=20261225c"></script>
-<script defer src="arcade.js?v=20261225c"></script>
-<script defer src="stack.js?v=20261225c"></script>
-<script defer src="daruma.js?v=20261225c"></script>
-<script defer src="shoot.js?v=20261225c"></script>
-<script defer src="curl.js?v=20261225c"></script>
-<script defer src="mochi.js?v=20261225c"></script>
-<script defer src="iai.js?v=20261225c"></script>
-<script defer src="yuki.js?v=20261225c"></script>
-<script defer src="collection.js?v=20261225c"></script>
-<script defer src="wheel.js?v=20261225c"></script>
-<script defer src="decor.js?v=20261225c"></script>
-<script defer src="hall3d.js?v=20261225c"></script>
-<script defer src="talk.js?v=20261225c"></script>
-<script defer src="hall.js?v=20261225c"></script>
-<script defer src="deck.js?v=20261225c"></script>
-<script defer src="boot.js?v=20261225c"></script>
+<script defer src="finish3d.js?v=20261225d"></script>
+<script defer src="pusher3d.js?v=20261225d"></script>
+<script defer src="stage3d.js?v=20261225d"></script>
+<script defer src="figures3d.js?v=20261225d"></script>
+<script defer src="slot3d.js?v=20261225d"></script>
+<script defer src="dice3d.js?v=20261225d"></script>
+<script defer src="toss3d.js?v=20261225d"></script>
+<script defer src="catch3d.js?v=20261225d"></script>
+<script defer src="bingo3d.js?v=20261225d"></script>
+<script defer src="gacha3d.js?v=20261225d"></script>
+<script defer src="horse3d.js?v=20261225d"></script>
+<script defer src="sushi3d.js?v=20261225d"></script>
+<script defer src="toss.js?v=20261225d"></script>
+<script defer src="catch.js?v=20261225d"></script>
+<script defer src="pusher.js?v=20261225d"></script>
+<script defer src="doubleup.js?v=20261225d"></script>
+<script defer src="jpchallenge.js?v=20261225d"></script>
+<script defer src="hyozan-core.js?v=20261225d"></script>
+<script defer src="hyozan-phys.js?v=20261225d"></script>
+<script defer src="hyozan3d.js?v=20261225d"></script>
+<script defer src="hyozan-sfx.js?v=20261225d"></script>
+<script defer src="hyozan.js?v=20261225d"></script>
+<script defer src="bingo.js?v=20261225d"></script>
+<script defer src="horse.js?v=20261225d"></script>
+<script defer src="slot.js?v=20261225d"></script>
+<script defer src="dice.js?v=20261225d"></script>
+<script defer src="sushi.js?v=20261225d"></script>
+<script defer src="booth.js?v=20261225d"></script>
+<script defer src="seal.js?v=20261225d"></script>
+<script defer src="crane.js?v=20261225d"></script>
+<script defer src="roulette.js?v=20261225d"></script>
+<script defer src="poker.js?v=20261225d"></script>
+<script defer src="smart.js?v=20261225d"></script>
+<script defer src="fish.js?v=20261225d"></script>
+<script defer src="hockey.js?v=20261225d"></script>
+<script defer src="cave.js?v=20261225d"></script>
+<script defer src="jump.js?v=20261225d"></script>
+<script defer src="craft.js?v=20261225d"></script>
+<script defer src="arcade.js?v=20261225d"></script>
+<script defer src="stack.js?v=20261225d"></script>
+<script defer src="daruma.js?v=20261225d"></script>
+<script defer src="shoot.js?v=20261225d"></script>
+<script defer src="curl.js?v=20261225d"></script>
+<script defer src="mochi.js?v=20261225d"></script>
+<script defer src="iai.js?v=20261225d"></script>
+<script defer src="yuki.js?v=20261225d"></script>
+<script defer src="ura.js?v=20261225d"></script>
+<script defer src="fuse.js?v=20261225d"></script>
+<script defer src="cups.js?v=20261225d"></script>
+<script defer src="arm.js?v=20261225d"></script>
+<script defer src="baccarat.js?v=20261225d"></script>
+<script defer src="collection.js?v=20261225d"></script>
+<script defer src="wheel.js?v=20261225d"></script>
+<script defer src="decor.js?v=20261225d"></script>
+<script defer src="under3d.js?v=20261225d"></script>
+<script defer src="hall3d.js?v=20261225d"></script>
+<script defer src="talk.js?v=20261225d"></script>
+<script defer src="hall.js?v=20261225d"></script>
+<script defer src="deck.js?v=20261225d"></script>
+<script defer src="boot.js?v=20261225d"></script>
 </body>
 </html>

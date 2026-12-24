@@ -23,7 +23,7 @@
   const undo = Booth.btn('seg', '1つ戻す'), wipe = Booth.btn('seg', '全部消す');
   const b = Booth.open('roulette', {
     lead: '数字、色、奇数・偶数に、チップを置いて回す。',
-    w: 360, h: 300, bets: [10, 50, 100, 500], go: '回す', cost: () => total() || sum(last), text: () => (total() ? `回す（${Booth.num(total())}）` : sum(last) ? `前と同じ賭けで回す（${Booth.num(sum(last))}）` : '数字や色を選ぶ'), hello: '枚数を選んで、数字や色を押す。', start, keys: [undo, wipe], panel: [grid, side],
+    w: 360, h: 300, bets: [10, 50, 100, 500], high: [1000, 5000, 10000, 50000], onTier: () => { bets = {}; last = {}; ops = []; clearWin(); render(); }, go: '回す', cost: () => total() || sum(last), text: () => (total() ? `回す（${Booth.num(total())}）` : sum(last) ? `前と同じ賭けで回す（${Booth.num(sum(last))}）` : '数字や色を選ぶ'), hello: '枚数を選んで、数字や色を押す。', start, keys: [undo, wipe], panel: [grid, side],
     rules: ['ベットの枚数を選んでから、マスを押すと、その枚数のチップが置かれます。何か所でも置けます。', 'ポケットは25。1〜24と、星（★）です。色は、青・緑・紫が8つずつ。', '配当（置いた枚数に対する倍率）：数字・★ ×23 ／ 色 ×2.8 ／ 1–8・9–16・17–24 ×2.8 ／ 奇数・偶数 ×1.9。', '★に入ると、★に置いたチップだけが当たりです。', 'どのポケットにも同じ確率で入ります。還元率は、置く場所により90〜92%です。'],
     build,
   });

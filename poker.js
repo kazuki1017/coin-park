@@ -21,7 +21,7 @@
   const keep = [0, 1, 2, 3, 4].map((i) => { const e = Booth.btn('seg', '残す'); e.addEventListener('click', () => toggle(i)); return e; }), keepRow = Booth.row('pk-keep', '残すカード', ...keep);
   const b = Booth.open('poker', {
     lead: '5枚のうち、残すカードを選んで、1回だけ取りかえる。J以上のワンペアから配当。',
-    w: 360, h: 290, bets: [10, 50, 100, 500], go: '配る', hello: 'ベットを決めて、配る。', start, panel: [keepRow, table],
+    w: 360, h: 290, bets: [10, 50, 100, 500], high: [1000, 5000, 10000, 50000], go: '配る', hello: 'ベットを決めて、配る。', start, panel: [keepRow, table],
     rules: ['配られた5枚から、残すカードを押します（1〜5キーでも選べます）。「取りかえる」で、残りが新しい札になります。', 'マークは、魚・貝・氷山・星。数字は、Aから13（K）まで、1枚ずつあります。', 'ワンペアは、J・Q・K・A だけが配当の対象です。', 'A は、いちばん下（A-2-3-4-5）にも、いちばん上（10-J-Q-K-A）にも使えます。', '山は、毎回52枚を混ぜ直します。還元率は、残し方が最善のとき約95%です。'],
     build,
   });
@@ -136,5 +136,5 @@
     if (hi.filter(Boolean).length > 2) return r.map((v) => v > 10); return hi;
   }
   Games.poker.sim = (n = 200000) => { let w = 0; for (let i = 0; i < n; i++) { const d = shuffle(), h = d.splice(0, 5), k = plan(h); for (let j = 0; j < 5; j++) if (!k[j]) h[j] = d.pop(); const q = rank(h); if (q >= 0) w += PAY[q][1]; } return w / n; };
-  Games.poker.rank = rank;
+  Games.poker.rank = rank; Games.poker.face = face;      // 札の絵は、バカラでも使う
 })();

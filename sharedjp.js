@@ -23,7 +23,7 @@ const SharedJP = (() => {
     lastAmt: Math.max(0, Math.floor(num(raw && raw.lastAmt))),
   };
 
-  const NAMES = { pusher: 'コインプッシャー', hyozan: '氷山クルーン', toss: 'コイントス', bingo: 'ボール抽選', horse: 'ペンギンダービー', slot: 'ペンギンスロット', dice: 'チンチロ', sushi: '流氷亭', seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走', stack: 'つみ氷', daruma: 'だるま落とし', shoot: '射的', curl: 'やかんカーリング', mochi: 'もちつき', iai: '居合斬り', yuki: '雪合戦' };
+  const NAMES = { pusher: 'コインプッシャー', hyozan: '氷山クルーン', toss: 'コイントス', bingo: 'ボール抽選', horse: 'ペンギンダービー', slot: 'ペンギンスロット', dice: 'チンチロ', sushi: '流氷亭', seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走', stack: 'つみ氷', daruma: 'だるま落とし', shoot: '射的', curl: 'やかんカーリング', mochi: 'もちつき', iai: '居合斬り', yuki: '雪合戦', fuse: '導火線', cups: 'カップ当て', arm: '腕ずもう', baccarat: 'バカラ' };
 
   const amtEl = () => $('#pjpAmt');
   const noteEl = () => $('#pjpNote');
@@ -77,12 +77,12 @@ const SharedJP = (() => {
   }
 
   /* 各ゲームが、ベットに成功したあとに呼ぶ（n: ベットしたコイン数） */
-  function bet(n, game = '') {
+  function bet(n, game = '', top = MAX_P) {               // top: 1回の当選確率の上限（高い賭け金の台は、低くする）
     if (!(n > 0)) return;
     s.pot = Math.min(MAX_POT, s.pot + n * RATE);
     lazyRender();
     lazySave();
-    const p = Math.min(MAX_P, n * P0 * Season.pjpBoost());
+    const p = Math.min(top, n * P0 * Season.pjpBoost());
     if (Math.random() < p) win(game);
   }
 

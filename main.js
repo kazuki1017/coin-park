@@ -723,7 +723,7 @@ const Wallet = (() => {
   if (chal) document.body.classList.add('chal');
   let raf = 0;
 
-  const render = () => { el.textContent = Math.round(shown).toLocaleString('ja-JP'); };
+  const render = () => { el.textContent = Math.round(shown).toLocaleString('ja-JP'); el.parentNode.classList.toggle('rich', shown >= 100000); el.parentNode.classList.toggle('digits5', shown >= 10000); };
 
   function tween() {
     cancelAnimationFrame(raf);
