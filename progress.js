@@ -34,6 +34,9 @@ const Progress = (() => {
     { id: 'hockey1', ev: 'hockeyWin', mode: 'sum', target: 1, reward: 60, text: 'エアホッケーで1回勝つ' },
     { id: 'cave3', ev: 'caveWin', mode: 'sum', target: 3, reward: 60, text: '氷の洞くつから3回持ち帰る' },
     { id: 'jump3', ev: 'jumpPlay', mode: 'sum', target: 3, reward: 60, text: '流氷ジャンプ走を3回走る' },
+    { id: 'score5', ev: 'scorePlay', mode: 'sum', target: 5, reward: 60, text: '腕前の台（つみ氷・だるま・射的・やかん・もち）で5回遊ぶ' },
+    { id: 'mochi2', ev: 'mochiPlay', mode: 'sum', target: 2, reward: 50, text: 'もちつきを2回遊ぶ' },
+    { id: 'curl2', ev: 'curlPlay', mode: 'sum', target: 2, reward: 50, text: 'やかんカーリングを2回遊ぶ' },
     { id: 'jump300', ev: 'jumpDist', mode: 'max', target: 300, reward: 60, text: '流氷ジャンプ走で300m進む' },
   ];
 
@@ -73,11 +76,12 @@ const Progress = (() => {
     { id: 'crane1', text: '初景品', desc: '氷上クレーンで1回とる', test: (s) => s.total.craneWin >= 1 },
     { id: 'hockey3', text: 'ホッケー3勝', desc: 'エアホッケーで3回勝つ', test: (s) => s.total.hockeyWin >= 3 },
     { id: 'jumpgoal', text: '流氷完走', desc: '流氷ジャンプ走で500mを走りきる', test: (s) => s.total.jumpGoal >= 1 },
+    { id: 'scoretop', text: '店の一番', desc: '腕前の台のどれかで、記録の1位になる', test: (s) => s.total.scoreTop >= 1 },
     { id: 'tour', text: 'フロア一周', desc: '新しい台を8種類とも遊ぶ', test: (s) => ['seal', 'crane', 'roulette', 'poker', 'smart', 'fish', 'hockey', 'cave'].every((g) => s.total[g + 'Play'] >= 1) },
   ];
   const ACH_REWARD = 50;
 
-  const TOTAL_KEYS = ['drop', 'won', 'fever', 'jpEntry', 'jackpot', 'bigCoin', 'tossWin', 'catchPlay', 'catchPts', 'blizzard', 'hyoPlay', 'bingoPlay', 'bingoWin', 'racePlay', 'raceWin', 'pjpWin', 'gachaPull', 'slotPlay', 'slotWin', 'dicePlay', 'diceWin', 'sushiPlay', 'sushiWin', 'sealPlay', 'sealWin', 'cranePlay', 'craneWin', 'roulettePlay', 'rouletteWin', 'pokerPlay', 'pokerWin', 'smartPlay', 'smartWin', 'fishPlay', 'fishWin', 'hockeyPlay', 'hockeyWin', 'cavePlay', 'caveWin', 'jumpPlay', 'jumpWin', 'jumpGoal'];
+  const TOTAL_KEYS = ['drop', 'won', 'fever', 'jpEntry', 'jackpot', 'bigCoin', 'tossWin', 'catchPlay', 'catchPts', 'blizzard', 'hyoPlay', 'bingoPlay', 'bingoWin', 'racePlay', 'raceWin', 'pjpWin', 'gachaPull', 'slotPlay', 'slotWin', 'dicePlay', 'diceWin', 'sushiPlay', 'sushiWin', 'sealPlay', 'sealWin', 'cranePlay', 'craneWin', 'roulettePlay', 'rouletteWin', 'pokerPlay', 'pokerWin', 'smartPlay', 'smartWin', 'fishPlay', 'fishWin', 'hockeyPlay', 'hockeyWin', 'cavePlay', 'caveWin', 'jumpPlay', 'jumpWin', 'jumpGoal', 'scoreTop'];
   const REC_KEYS = ['combo', 'streak', 'catch', 'payout', 'rush', 'bingoLines', 'longshot'];
 
   const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -232,7 +236,7 @@ const Progress = (() => {
   const GAME_LABEL = {
     pusher: 'コインプッシャー', hyozan: '氷山クルーン', bingo: 'ボール抽選', horse: 'ペンギンダービー',
     slot: 'ペンギンスロット', dice: 'チンチロ', sushi: '流氷亭', toss: 'コイントス', catch: 'コインキャッチ', pjp: '共通ジャックポット',
-    seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走',
+    seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走', stack: 'つみ氷', daruma: 'だるま落とし', shoot: '射的', curl: 'やかんカーリング', mochi: 'もちつき',
   };
   const DAYS_SHOWN = 14;
   const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;

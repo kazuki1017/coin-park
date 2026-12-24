@@ -1101,5 +1101,21 @@ body.chal #addCoins { display: none; }
 .jr-bar u { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; border-radius: 2px; background: #ff6a4a; } .jr-bar u[hidden] { display: none; }
 .dock .jr-bar { top: 62px; height: 14px; }
 @media (max-aspect-ratio: 1/1) { .dock .jr-bar { top: 48px; height: 10px; } }
-@media (min-aspect-ratio: 1/1) { .dock:has(#game-jump.active) #toasts { top: 156px; } }
-@media (min-aspect-ratio: 1/1) and (max-height: 520px) { .dock:has(#game-jump.active) #toasts { top: auto; bottom: 8px; } }
+@media (min-aspect-ratio: 1/1) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active) #toasts { top: 156px; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active) #toasts { top: auto; bottom: 8px; } }
+
+/* ───── スコアを競う台：絵の上の帳面 ───── */
+.ar-board { position: absolute; left: 10px; top: 10px; width: 156px; padding: 7px 10px 8px; background: #ece0c2; color: #2b1a10; border-left: 5px solid #a83a26; font-weight: 700; font-size: .8rem; line-height: 1.55; text-align: left; transform: rotate(-.8deg); }
+.ar-board[hidden] { display: none; }
+.ar-board b { display: block; border-bottom: 1px solid #8a6c50; }
+.ar-board ol { margin: 3px 0 0; padding: 0; list-style: none; counter-reset: n; }
+.ar-board li { display: flex; gap: 6px; counter-increment: n; } .ar-board li::before { content: counter(n); width: 1em; color: #8a5a3a; }
+.ar-board li span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .ar-board li i { font-style: normal; font-variant-numeric: tabular-nums; } .ar-board li.me { color: #a83a26; }
+.dock .ar-board { font-size: .95rem; width: 190px; }
+.rk-name { margin: 0 0 8px; font-size: .85rem; } .rk-name input { width: 9em; padding: 7px 9px; border: 1px solid #8a6c50; border-radius: 2px; background: #ece0c2; color: #2b1a10; font: inherit; font-weight: 700; }
+@media (max-width: 480px), (max-height: 480px) { .dock .ar-board, .ar-board { font-size: .7rem; width: 128px; padding: 4px 7px 5px; line-height: 1.4; } }
+.ar-bar { position: absolute; left: 50%; bottom: 14px; width: 56%; height: 12px; transform: translateX(-50%); background: #2b1a10; border: 2px solid #ece0c2; }
+.ar-bar[hidden] { display: none; } .ar-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #d2a02f; } .ar-bar.low i { background: #c8452c; }
+.ar-bar.pow { width: 66%; height: 18px; opacity: .55; } .ar-bar.pow.on { opacity: 1; } .ar-bar u { position: absolute; top: 0; bottom: 0; background: #a83a26; } .ar-bar.pow i { background: rgba(236,224,194,.88); mix-blend-mode: normal; bottom: 7px; }
+.ar-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1 1 100%; } .ar-two[hidden] { display: none; } .ar-two .primary { min-width: 0; padding: 16px 8px; font-size: 1.05rem; } .dock .deck .ar-two .primary { min-height: 58px; }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) { .ar-bar, .ar-bar.pow { left: 71%; width: 42%; } }

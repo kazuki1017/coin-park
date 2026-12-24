@@ -111,7 +111,7 @@
   prompt.addEventListener('click', () => { if (swiped) { swiped = false; return; } if (last) Hall3D.enter(last.id); });
 
   /* ───── 案内図 ───── */
-  const S = 3.95, X = (v) => 66 + v * S, Z = (v) => 52 + (v - (Hall3D.ROOM.z0 + Hall3D.ROOM.z1) / 2) * S;
+  const S = 124 / (Hall3D.ROOM.x * 2), X = (v) => 66 + v * S, Z = (v) => 52 + (v - (Hall3D.ROOM.z0 + Hall3D.ROOM.z1) / 2) * S;
   function drawMap() {
     const c = mctx, m = Hall3D.me;
     c.clearRect(0, 0, 132, 104);

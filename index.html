@@ -8,7 +8,7 @@
 <title>COIN PARK - コインゲーム広場</title>
 <meta name="description" content="コインプッシャー・氷山クルーン・ボール抽選・ペンギンダービー・コイントス・コインキャッチが遊べるコインゲームサイト。図鑑・ミッション・期間限定イベントも。">
 <script src="guard.js?v=20261222p"></script>
-<link rel="stylesheet" href="style.css?v=20261224y">
+<link rel="stylesheet" href="style.css?v=20261224z">
 </head>
 <body>
 
@@ -66,6 +66,11 @@
   <button class="tab" role="tab" data-game="hockey">エアホッケー</button>
   <button class="tab" role="tab" data-game="cave">氷の洞くつ</button>
   <button class="tab" role="tab" data-game="jump">流氷ジャンプ走</button>
+  <button class="tab" role="tab" data-game="stack">つみ氷</button>
+  <button class="tab" role="tab" data-game="daruma">だるま落とし</button>
+  <button class="tab" role="tab" data-game="shoot">射的</button>
+  <button class="tab" role="tab" data-game="curl">やかんカーリング</button>
+  <button class="tab" role="tab" data-game="mochi">もちつき</button>
   <button class="tab" role="tab" data-game="zukan">図鑑</button>
   <button class="tab" role="tab" data-game="rank">ランキング</button>
   <button class="tab" role="tab" data-game="quest">ミッション</button>
@@ -545,6 +550,11 @@
       <button class="seg" id="rkChalGo">300枚で始める</button>
     </div>
     <ol class="rk-list" id="rkChal"></ol>
+    <h2 class="q-h">スコア　腕前の台</h2>
+    <p class="lead">この端末の中の記録です。名前を変えて交代で遊ぶと、人どうしでも競えます。</p>
+    <p class="rk-name"><label for="rkName">記録に残す名前</label> <input id="rkName" type="text" maxlength="8" autocomplete="off" spellcheck="false"></p>
+    <div class="rk-filter" id="rkScoreTabs" role="group" aria-label="台を選ぶ"></div>
+    <ol class="rk-list" id="rkScore"></ol>
     <p class="lead">以下は、この端末の中だけの自己ベストです（ほかの人との比較はできません）。</p>
     <div class="rk-filter" id="rkFilter" role="group" aria-label="ゲームで絞り込む"></div>
     <h2 class="q-h">一撃　1回の勝負の純増</h2>
@@ -643,55 +653,62 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script defer src="main.js?v=20261224y"></script>
-<script defer src="season.js?v=20261224y"></script>
-<script defer src="progress.js?v=20261224y"></script>
-<script defer src="sharedjp.js?v=20261224y"></script>
-<script defer src="ranking.js?v=20261224y"></script>
+<script defer src="main.js?v=20261224z"></script>
+<script defer src="season.js?v=20261224z"></script>
+<script defer src="progress.js?v=20261224z"></script>
+<script defer src="sharedjp.js?v=20261224z"></script>
+<script defer src="ranking.js?v=20261224z"></script>
 <script defer src="three.min.js?v=20261224a"></script>
-<script defer src="finish3d.js?v=20261224y"></script>
-<script defer src="pusher3d.js?v=20261224y"></script>
-<script defer src="stage3d.js?v=20261224y"></script>
-<script defer src="figures3d.js?v=20261224y"></script>
-<script defer src="slot3d.js?v=20261224y"></script>
-<script defer src="dice3d.js?v=20261224y"></script>
-<script defer src="toss3d.js?v=20261224y"></script>
-<script defer src="catch3d.js?v=20261224y"></script>
-<script defer src="bingo3d.js?v=20261224y"></script>
-<script defer src="gacha3d.js?v=20261224y"></script>
-<script defer src="horse3d.js?v=20261224y"></script>
-<script defer src="sushi3d.js?v=20261224y"></script>
-<script defer src="toss.js?v=20261224y"></script>
-<script defer src="catch.js?v=20261224y"></script>
-<script defer src="pusher.js?v=20261224y"></script>
-<script defer src="doubleup.js?v=20261224y"></script>
-<script defer src="jpchallenge.js?v=20261224y"></script>
-<script defer src="hyozan-core.js?v=20261224y"></script>
-<script defer src="hyozan-phys.js?v=20261224y"></script>
-<script defer src="hyozan3d.js?v=20261224y"></script>
-<script defer src="hyozan-sfx.js?v=20261224y"></script>
-<script defer src="hyozan.js?v=20261224y"></script>
-<script defer src="bingo.js?v=20261224y"></script>
-<script defer src="horse.js?v=20261224y"></script>
-<script defer src="slot.js?v=20261224y"></script>
-<script defer src="dice.js?v=20261224y"></script>
-<script defer src="sushi.js?v=20261224y"></script>
-<script defer src="booth.js?v=20261224y"></script>
-<script defer src="seal.js?v=20261224y"></script>
-<script defer src="crane.js?v=20261224y"></script>
-<script defer src="roulette.js?v=20261224y"></script>
-<script defer src="poker.js?v=20261224y"></script>
-<script defer src="smart.js?v=20261224y"></script>
-<script defer src="fish.js?v=20261224y"></script>
-<script defer src="hockey.js?v=20261224y"></script>
-<script defer src="cave.js?v=20261224y"></script>
-<script defer src="jump.js?v=20261224y"></script>
-<script defer src="collection.js?v=20261224y"></script>
-<script defer src="wheel.js?v=20261224y"></script>
-<script defer src="decor.js?v=20261224y"></script>
-<script defer src="hall3d.js?v=20261224y"></script>
-<script defer src="hall.js?v=20261224y"></script>
-<script defer src="deck.js?v=20261224y"></script>
-<script defer src="boot.js?v=20261224y"></script>
+<script defer src="finish3d.js?v=20261224z"></script>
+<script defer src="pusher3d.js?v=20261224z"></script>
+<script defer src="stage3d.js?v=20261224z"></script>
+<script defer src="figures3d.js?v=20261224z"></script>
+<script defer src="slot3d.js?v=20261224z"></script>
+<script defer src="dice3d.js?v=20261224z"></script>
+<script defer src="toss3d.js?v=20261224z"></script>
+<script defer src="catch3d.js?v=20261224z"></script>
+<script defer src="bingo3d.js?v=20261224z"></script>
+<script defer src="gacha3d.js?v=20261224z"></script>
+<script defer src="horse3d.js?v=20261224z"></script>
+<script defer src="sushi3d.js?v=20261224z"></script>
+<script defer src="toss.js?v=20261224z"></script>
+<script defer src="catch.js?v=20261224z"></script>
+<script defer src="pusher.js?v=20261224z"></script>
+<script defer src="doubleup.js?v=20261224z"></script>
+<script defer src="jpchallenge.js?v=20261224z"></script>
+<script defer src="hyozan-core.js?v=20261224z"></script>
+<script defer src="hyozan-phys.js?v=20261224z"></script>
+<script defer src="hyozan3d.js?v=20261224z"></script>
+<script defer src="hyozan-sfx.js?v=20261224z"></script>
+<script defer src="hyozan.js?v=20261224z"></script>
+<script defer src="bingo.js?v=20261224z"></script>
+<script defer src="horse.js?v=20261224z"></script>
+<script defer src="slot.js?v=20261224z"></script>
+<script defer src="dice.js?v=20261224z"></script>
+<script defer src="sushi.js?v=20261224z"></script>
+<script defer src="booth.js?v=20261224z"></script>
+<script defer src="seal.js?v=20261224z"></script>
+<script defer src="crane.js?v=20261224z"></script>
+<script defer src="roulette.js?v=20261224z"></script>
+<script defer src="poker.js?v=20261224z"></script>
+<script defer src="smart.js?v=20261224z"></script>
+<script defer src="fish.js?v=20261224z"></script>
+<script defer src="hockey.js?v=20261224z"></script>
+<script defer src="cave.js?v=20261224z"></script>
+<script defer src="jump.js?v=20261224z"></script>
+<script defer src="craft.js?v=20261224z"></script>
+<script defer src="arcade.js?v=20261224z"></script>
+<script defer src="stack.js?v=20261224z"></script>
+<script defer src="daruma.js?v=20261224z"></script>
+<script defer src="shoot.js?v=20261224z"></script>
+<script defer src="curl.js?v=20261224z"></script>
+<script defer src="mochi.js?v=20261224z"></script>
+<script defer src="collection.js?v=20261224z"></script>
+<script defer src="wheel.js?v=20261224z"></script>
+<script defer src="decor.js?v=20261224z"></script>
+<script defer src="hall3d.js?v=20261224z"></script>
+<script defer src="hall.js?v=20261224z"></script>
+<script defer src="deck.js?v=20261224z"></script>
+<script defer src="boot.js?v=20261224z"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 
 /*
  * 自己ベスト表（この端末の中だけ）。
+ *   スコア: 腕前の台の、点や段の記録。店の常連の記録（はじめから入っている目標）と並べる
  *   一撃  : 1回の勝負で、ベットを引いた純増がどれだけ大きかったか（ビンゴ1抽選、競馬1レース、氷山クルーン1球、チンチロ1勝負など）
  *   1プレイ: そのゲームのタブを開いてから、離れるまでの、収支の増え方（プッシャーのように、1回の区切りがないゲーム向け）
  * 外部には送らない。ほかの人との比較はできない。
@@ -14,7 +15,7 @@ const Ranking = (() => {
   const LABEL = {
     pusher: 'コインプッシャー', hyozan: '氷山クルーン', bingo: 'ボール抽選', horse: 'ペンギンダービー',
     slot: 'ペンギンスロット', dice: 'チンチロ', sushi: '流氷亭', toss: 'コイントス', catch: 'コインキャッチ',
-    seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走',
+    seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走', stack: 'つみ氷', daruma: 'だるま落とし', shoot: '射的', curl: 'やかんカーリング', mochi: 'もちつき',
   };
 
   const num = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);
@@ -82,6 +83,42 @@ const Ranking = (() => {
     if (delta < 0) visit.bet += -delta;
   });
 
+  /* ───── スコア：腕前を競う台。名前をつけて残すので、同じ端末を回して遊ぶ人どうしでも比べられる ───── */
+  const SKEY = 'coinpark.scores', SKEEP = 10, HOME = {};                 // HOME: 台ごとの、単位と常連の記録
+  const nameOf = (v) => [...String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').trim()].slice(0, 8).join('');
+  const sraw = store.get(SKEY, null) || {};
+  const scores = {};
+  for (const g of Object.keys(LABEL)) { const l = sraw.list && Array.isArray(sraw.list[g]) ? sraw.list[g] : []; scores[g] = l.filter((e) => e && num(e.v) > 0).map((e) => ({ n: nameOf(e.n) || 'あなた', v: num(e.v), ts: num(e.ts), mine: true })).sort((a, b) => b.v - a.v).slice(0, SKEEP); }
+  let who = nameOf(sraw.name) || 'あなた', shown = '';
+  const saveScores = () => store.set(SKEY, { name: who, list: Object.fromEntries(Object.entries(scores).filter((e) => e[1].length).map(([g, l]) => [g, l.map(({ n, v, ts }) => ({ n, v, ts }))])) });
+  function house(g, unit, list) { HOME[g] = { unit, list }; shown = shown || g; buildScores(); }
+  const top = (g, n = SKEEP) => [...scores[g], ...HOME[g].list].sort((a, b) => b.v - a.v || (b.mine ? 1 : 0) - (a.mine ? 1 : 0)).slice(0, n);
+  // 記録する。{ rank: 表の中の順位（10位より下なら 0）, best: 自己ベストか }
+  function score(g, v) {
+    v = num(v); if (!v || !HOME[g]) return { rank: 0, best: false };
+    const e = { n: who, v, ts: Date.now(), mine: true }, best = !scores[g].some((q) => q.v >= v);
+    scores[g].push(e); scores[g].sort((a, b) => b.v - a.v || b.ts - a.ts); scores[g].length = Math.min(SKEEP, scores[g].length);
+    if (scores[g].includes(e)) { fresh.add(e); saveScores(); }
+    shown = g; renderScores();
+    return { rank: top(g).indexOf(e) + 1, best };
+  }
+  function renderScores() {
+    const ol = $('#rkScore'); if (!ol || !HOME[shown]) return;
+    $$('.chip[data-rkscore]').forEach((b) => b.classList.toggle('active', b.dataset.rkscore === shown));
+    ol.replaceChildren(...top(shown).map((e, i) => {
+      const li = h('li', 'rk-row' + (fresh.has(e) ? ' fresh' : '') + (i < 3 ? ` top${i + 1}` : ''));
+      li.append(h('span', 'rk-no', String(i + 1)), h('b', 'rk-amt', `${e.v.toLocaleString('ja-JP')}${HOME[shown].unit}`), h('span', 'rk-game', e.n), h('small', 'rk-sub', e.mine ? fmtDate(e.ts) : '店の常連'));
+      return li;
+    }));
+  }
+  function buildScores() {
+    const box = $('#rkScoreTabs'); if (!box) return;
+    box.replaceChildren(...Object.keys(HOME).map((g) => { const b = h('button', 'chip', LABEL[g]); b.type = 'button'; b.dataset.rkscore = g; b.addEventListener('click', () => { shown = g; renderScores(); }); return b; }));
+    renderScores();
+  }
+  const nameBox = $('#rkName');
+  if (nameBox) { nameBox.value = who; nameBox.addEventListener('change', () => { who = nameOf(nameBox.value) || 'あなた'; nameBox.value = who; saveScores(); }); }
+
   /* ───── 表示 ───── */
   function h(tag, cls, text) {
     const e = document.createElement(tag);
@@ -112,6 +149,7 @@ const Ranking = (() => {
     const a = $('#rkHit');
     if (!a) return;
     renderChal();
+    renderScores();
     fill(a, s.hit);
     fill($('#rkPlay'), s.play);
     $$('.chip[data-rkgame]').forEach((b) => b.classList.toggle('active', (b.dataset.rkgame || '') === filter));
@@ -225,7 +263,9 @@ const Ranking = (() => {
   const clearBtn = $('#rkClear');
   if (clearBtn) {
     clearBtn.addEventListener('click', () => {
-      if (!confirm('一撃と1プレイの記録を、すべて消します。')) return;
+      if (!confirm('スコア・一撃・1プレイの記録を、すべて消します。')) return;
+      for (const g of Object.keys(scores)) scores[g] = [];
+      saveScores();
       s.hit = []; s.play = []; fresh.clear();
       save(); render();
     });
@@ -240,5 +280,5 @@ const Ranking = (() => {
   window.addEventListener('pagehide', () => { leave(); save(); });
   registerGame('rank', { show: render, hide() {} });
 
-  return { hit, enter, leave, labels: LABEL };
+  return { hit, enter, leave, labels: LABEL, house, score, top, unit: (g) => HOME[g].unit };
 })();

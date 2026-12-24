@@ -7,17 +7,17 @@
  */
 const Hall3D = (() => {
   const { INK, FONT, TAU, lin, seeded, paint } = Stage;
-  const ROOM = { x: 16, z0: -13, z1: 9 }, WX = ROOM.x * 2, WZ = ROOM.z1 - ROOM.z0, MZ = (ROOM.z0 + ROOM.z1) / 2, EYE = 1.55, R = 0.34;
+  const ROOM = { x: 20.5, z0: -13, z1: 9 }, WX = ROOM.x * 2, WZ = ROOM.z1 - ROOM.z0, MZ = (ROOM.z0 + ROOM.z1) / 2, EYE = 1.55, R = 0.34;
   // ry: 正面の向き（0 で手前 +z）。w・d: 床をふさぐ大きさ
   const SPOTS = [
     { id: 'pusher', name: 'コインプッシャー', x: 0, z: 1.2, ry: 0, w: 2.8, d: 2.0, h: 2.7 },
     { id: 'horse', name: 'ペンギンダービー', x: 0, z: -11.1, ry: 0, w: 6.0, d: 3.2, h: 3.6 },
     { id: 'hyozan', name: '氷山クルーン', x: -8.0, z: -10.9, ry: 0, w: 2.6, d: 2.6, h: 3.4 },
     { id: 'bingo', name: 'ボール抽選', x: 7.8, z: -11.2, ry: 0, w: 2.6, d: 2.2, h: 3.3 },
-    { id: 'slot', name: 'ペンギンスロット', x: -14.9, z: -5.4, ry: Math.PI / 2, w: 3.2, d: 1.5, h: 2.6 },
-    { id: 'dice', name: 'チンチロ', x: -14.4, z: 4.9, ry: Math.PI / 2, w: 3.0, d: 2.6, h: 2.9 },
-    { id: 'sushi', name: '流氷亭', x: 14.5, z: -5.4, ry: -Math.PI / 2, w: 3.2, d: 2.2, h: 2.9 },
-    { id: 'zukan', name: '図鑑・ガチャ', x: 15.0, z: 4.9, ry: -Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
+    { id: 'slot', name: 'ペンギンスロット', x: -19.5, z: -5.4, ry: Math.PI / 2, w: 3.2, d: 1.5, h: 2.6 },
+    { id: 'dice', name: 'チンチロ', x: -19.0, z: 4.9, ry: Math.PI / 2, w: 3.0, d: 2.6, h: 2.9 },
+    { id: 'sushi', name: '流氷亭', x: 19.1, z: -5.4, ry: -Math.PI / 2, w: 3.2, d: 2.2, h: 2.9 },
+    { id: 'zukan', name: '図鑑・ガチャ', x: 19.6, z: 4.9, ry: -Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
     { id: 'toss', name: 'コイントス', x: -9.9, z: 1.4, ry: 0, w: 1.6, d: 1.6, h: 2.7 },
     { id: 'catch', name: 'メダルキャッチ', x: 9.9, z: 1.4, ry: 0, w: 1.8, d: 1.4, h: 2.7 },
     { id: 'seal', name: 'アザラシたたき', x: -5.2, z: 1.5, ry: 0, w: 2.4, d: 2.0, h: 2.8 },
@@ -26,9 +26,14 @@ const Hall3D = (() => {
     { id: 'poker', name: 'ペンギンポーカー', x: 0, z: -4.9, ry: 0, w: 3.2, d: 2.4, h: 2.8 },
     { id: 'hockey', name: 'エアホッケー', x: 6.2, z: -4.9, ry: 0, w: 2.2, d: 3.4, h: 2.8 },
     { id: 'smart', name: 'スマートボール', x: -13.0, z: -11.4, ry: 0, w: 3.4, d: 2.0, h: 2.8 },
-    { id: 'cave', name: '氷の洞くつ', x: -14.5, z: -0.3, ry: Math.PI / 2, w: 3.2, d: 2.6, h: 3.1 },
-    { id: 'fish', name: '氷穴つり', x: 14.4, z: -0.3, ry: -Math.PI / 2, w: 3.2, d: 2.6, h: 3.0 },
+    { id: 'cave', name: '氷の洞くつ', x: -19.1, z: -0.3, ry: Math.PI / 2, w: 3.2, d: 2.6, h: 3.1 },
+    { id: 'fish', name: '氷穴つり', x: 19.0, z: -0.3, ry: -Math.PI / 2, w: 3.2, d: 2.6, h: 3.0 },
     { id: 'jump', name: '流氷ジャンプ走', x: -9.5, z: 5.2, ry: Math.PI / 2, w: 2.8, d: 1.7, h: 2.8 },
+    { id: 'shoot', name: '射的', x: -14.9, z: -5.0, ry: 0, w: 3.0, d: 1.9, h: 3.0 },
+    { id: 'mochi', name: 'もちつき', x: -14.9, z: 1.5, ry: 0, w: 2.9, d: 1.7, h: 2.8 },
+    { id: 'curl', name: 'やかんカーリング', x: 14.9, z: -5.0, ry: 0, w: 1.9, d: 3.2, h: 2.8 },
+    { id: 'stack', name: 'つみ氷', x: 14.9, z: 1.5, ry: 0, w: 2.6, d: 1.7, h: 3.1 },
+    { id: 'daruma', name: 'だるま落とし', x: 9.5, z: 5.2, ry: -Math.PI / 2, w: 2.4, d: 1.6, h: 3.0 },
     // like: 同じゲームの、2台目の島
     { id: 'slot2', like: 'slot', name: 'ペンギンスロット', x: -10.8, z: -5.2, ry: -Math.PI / 2, w: 3.2, d: 1.5, h: 2.6 },
     { id: 'zukan2', like: 'zukan', name: '図鑑・ガチャ', x: 10.3, z: -5.2, ry: Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
@@ -40,7 +45,7 @@ const Hall3D = (() => {
   const front = (s, m = 1.6, side = 0) => { const f = [Math.sin(s.ry), Math.cos(s.ry)], k = s.d / 2 + m; return [s.x + f[0] * k + f[1] * side, s.z + f[1] * k - f[0] * side]; };
 
   /* ───── ぶつかる所と、道さがし（0.5m のます目） ───── */
-  const PROPS = [[13.4, -12.2, 1.9, 0.75], [-10.4, 7.9, 1.0, 0.45], [10.4, 7.9, 1.0, 0.45], [-2.9, 8.5, 0.3, 0.3], [2.9, 8.5, 0.3, 0.3]];       // 自動販売機・ベンチ・植木（中心と、半分の大きさ）
+  const PROPS = [[18.0, -12.2, 1.9, 0.75], [-10.4, 7.9, 1.0, 0.45], [10.4, 7.9, 1.0, 0.45], [-2.9, 8.5, 0.3, 0.3], [2.9, 8.5, 0.3, 0.3]];       // 自動販売機・ベンチ・植木（中心と、半分の大きさ）
   const boxes = [...PROPS, ...SPOTS.map((s) => { const turn = Math.abs(Math.sin(s.ry)) > 0.5; return [s.x, s.z, (turn ? s.d : s.w) / 2, (turn ? s.w : s.d) / 2]; })];
   const free = (x, z, r = R) => Math.abs(x) < ROOM.x - r && z > ROOM.z0 + r && z < ROOM.z1 - r && !boxes.some((b) => Math.abs(x - b[0]) < b[2] + r && Math.abs(z - b[1]) < b[3] + r);
   const G = 0.5, NX = WX / G, NZ = WZ / G, cx = (i) => -ROOM.x + (i + 0.5) * G, cz = (j) => ROOM.z0 + (j + 0.5) * G;
@@ -91,7 +96,7 @@ const Hall3D = (() => {
     const plasM = mat.plastic(), metM = mat.metal(), glass = mat.glass({ side: THREE.DoubleSide, opacity: 0.13 }), ticks = [];
 
     scene.add(new THREE.HemisphereLight(lin(0xffeed6), lin(0x7a4a34), 1.0));
-    Stage.sun(scene, { pos: [3, 16, 5], at: [0, 0, 0], r: 19, far: 46, k: 1.0, color: 0xfff0d8, nb: 0.03 });
+    Stage.sun(scene, { pos: [3, 16, 5], at: [0, 0, 0], r: 23, far: 50, k: 1.0, color: 0xfff0d8, nb: 0.03 });
     [[0xffb468, 0, 2.9, 3.4], [0x79c8ff, -8, 3.0, -8.4], [0xff8a5a, 8, 3.0, -8.6], [0xffcf90, 0, 3.1, -8.4]].forEach(([c, x, y, z]) => Stage.lamp(scene, c, 0.8, 8, x, y - 0.5, z + 0.9));
 
     /* 部屋 */
@@ -106,7 +111,7 @@ const Hall3D = (() => {
     Stage.plane(WX, 4, wm, scene, 0, 2, ROOM.z0); Stage.plane(WX, 4, wm, scene, 0, 2, ROOM.z1, 0, Math.PI);
     Stage.plane(WZ, 4, wm, scene, -ROOM.x, 2, MZ, 0, Math.PI / 2); Stage.plane(WZ, 4, wm, scene, ROOM.x, 2, MZ, 0, -Math.PI / 2);
     Stage.plane(WX, WZ, new THREE.MeshBasicMaterial({ map: paint(512, 512, (x, w, h) => { x.fillStyle = '#4a352a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#33231b'; x.lineWidth = 3; for (let i = 0; i <= 12; i++) { x.beginPath(); x.moveTo((i * w) / 12, 0); x.lineTo((i * w) / 12, h); x.moveTo(0, (i * h) / 12); x.lineTo(w, (i * h) / 12); x.stroke(); } }) }), scene, 0, 4, MZ, Math.PI / 2);
-    const tubes = Stage.bin(); for (const x of [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5]) for (const z of [-9.5, -4.5, 0, 4.5]) tubes.add(box(0.3, 0.06, 2.4), 0xffffff, x, 3.95, z);
+    const tubes = Stage.bin(); for (const x of [-17.5, -12.5, -7.5, -2.5, 2.5, 7.5, 12.5, 17.5]) for (const z of [-9.5, -4.5, 0, 4.5]) tubes.add(box(0.3, 0.06, 2.4), 0xffffff, x, 3.95, z);
     const tm = new THREE.Mesh(tubes.geo(), new THREE.MeshBasicMaterial({ color: lin(0xfff0d2).multiplyScalar(1.5), toneMapped: false })); scene.add(tm);
     // 入口のガラス戸と、マット
     Stage.plane(3.2, 2.7, mat.lit(paint(512, 432, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1b2f55'); g.addColorStop(1, '#5a4a6a'); x.fillStyle = g; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.8})`; x.beginPath(); x.arc(rnd() * w, rnd() * h, 1 + rnd() * 2.4, 0, TAU); x.fill(); } x.fillStyle = '#c9c4ba'; for (const a of [0, w / 2 - 7, w - 14]) x.fillRect(a, 0, 14, h); x.fillRect(0, 0, w, 14); }), 0.7), scene, 0, 1.36, ROOM.z1 - 0.02, 0, Math.PI);
@@ -123,10 +128,10 @@ const Hall3D = (() => {
       x.save(); x.translate(w / 2, h * 0.42); Slot3D.sym(x, id, 240); x.restore(); x.fillStyle = INK.brown; x.fillRect(0, h * 0.72, w, h);
       Stage.letters(x, s1, w / 2, h * 0.81, 48, INK.cream, null, INK.red); x.font = `900 27px ${FONT}`; x.fillStyle = INK.gold; x.fillText(s2, w / 2, h * 0.92); x.strokeStyle = INK.cream; x.lineWidth = 12; x.strokeRect(6, 6, w - 12, h - 12);
     });
-    [['#1f5c58', '#2f7f86', 'peng', '足もと注意', 'ペンギンが通ります', -15.97, -2.75, 1], ['#8f2415', '#b5321a', 'seven', '7がそろう日', 'スロットは左のかべ', -15.97, 2.3, 1], ['#27476b', '#35608c', 'berg', '氷山クルーン', 'つめたくて、あつい', 15.97, -2.75, -1], ['#7d5a22', '#96702f', 'fish', '本日の入荷', '流氷亭でどうぞ', 15.97, 2.3, -1]]
+    [['#1f5c58', '#2f7f86', 'peng', '足もと注意', 'ペンギンが通ります', -ROOM.x + 0.03, -2.75, 1], ['#8f2415', '#b5321a', 'seven', '7がそろう日', 'スロットは左のかべ', -ROOM.x + 0.03, 2.3, 1], ['#27476b', '#35608c', 'berg', '氷山クルーン', 'つめたくて、あつい', ROOM.x - 0.03, -2.75, -1], ['#7d5a22', '#96702f', 'fish', '本日の入荷', '流氷亭でどうぞ', ROOM.x - 0.03, 2.3, -1]]
       .forEach(([a, b, id, s1, s2, x, z, s]) => Stage.plane(1.05, 1.46, mat.print(poster(a, b, id, s1, s2), { roughness: 0.4 }), scene, x, 1.95, z, 0, s * Math.PI / 2));
     [[-4.6, 'peng', '#8f2415', '#a93420', '拾ったメダルは', '受付へ'], [4.6, 'shell', '#1f5c58', '#2a706a', '図鑑 20種', 'ガチャは右のかべ']].forEach(([x, id, a, b, s1, s2]) => Stage.plane(1.05, 1.46, mat.print(poster(a, b, id, s1, s2), { roughness: 0.4 }), scene, x, 1.95, ROOM.z0 + 0.03));
-    { const L = []; for (let x = -15.6; x <= 15.7; x += 0.6) L.push([x, 3.72, ROOM.z0 + 0.1], [x, 3.72, ROOM.z1 - 0.1]); for (let z = -12.6; z <= 8.6; z += 0.6) L.push([-15.9, 3.72, z], [15.9, 3.72, z]); const bb = Stage.bulbs(scene, L, 0.05); ticks.push((t) => bb.tick(t)); }
+    { const L = []; for (let x = -20.2; x <= 20.3; x += 0.6) L.push([x, 3.72, ROOM.z0 + 0.1], [x, 3.72, ROOM.z1 - 0.1]); for (let z = -12.6; z <= 8.6; z += 0.6) L.push([-ROOM.x + 0.1, 3.72, z], [ROOM.x - 0.1, 3.72, z]); const bb = Stage.bulbs(scene, L, 0.05); ticks.push((t) => bb.tick(t)); }
 
     /* 台：g の正面が +z */
     const stool = (b, m, x, z) => { m.add(cyl(0.035, 0.5, 10), ST, x, 0.26, z); m.add(cyl(0.2, 0.03, 20), ST, x, 0.02, z); b.add(cyl(0.2, 0.09, 22), RD, x, 0.54, z); };
@@ -251,6 +256,37 @@ const Hall3D = (() => {
         for (const s of [-1, 1]) { b.add(cyl(0.03, 1.1, 8), WD, s * 1.12, 0.6, 0.95); const f = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 8), new THREE.MeshBasicMaterial({ color: lin(0xffb04a).multiplyScalar(1.8), toneMapped: false })); f.position.set(s * 1.12, 1.26, 0.95); g.add(f); ticks.push((t) => { f.scale.y = 1 + Math.sin(t * 12 + s) * 0.18; }); } b.add(slab(0.5, 0.28, 0.3, 0.03, 0.02), GD, 0, 0.5, -0.85); m.add(slab(0.54, 0.05, 0.34, 0.02, 0.01), ST, 0, 0.62, -0.85);
         const p = Figures.penguin({ body: 0x22304e, color: 0xe8a92b }); p.root.scale.setScalar(0.3); g.add(p.root); p.root.rotation.y = Math.PI; ticks.push((t, dt) => { const q = (t * 0.7) % 4, r = Math.floor(q), k = Math.min(1, (q - r) * 2.4), c = [0, 1, -1, 0, 0][r], n = [1, -1, 0, 0][r]; p.root.position.set((c + (n - c) * k) * 0.5, 0.2 + r * 0.05 + Math.sin(k * Math.PI) * 0.22, 0.85 - (r + k) * 0.5 + 0.5); p.pose('idle', t, dt); }); head(g, b, 'cave', 2.3, 2.75, 0.75);
       },
+      /* 腕前の5台。つやのない、手作りの屋台ふう */
+      stack(g, b) {                                       // 荷車に積んだ角氷。上の1つが、ゆれている
+        const W = Stage.bin(), I = Stage.bin(); W.add(slab(2.3, 0.12, 1.3, 0.03, 0.02), 0x9a7048, 0, 0.6, 0); for (const s of [-1, 1]) { W.add(slab(2.6, 0.12, 0.12, 0.03, 0.02), 0x5b3c26, 0, 0.5, s * 0.6); W.add(new THREE.TorusGeometry(0.42, 0.05, 8, 26), 0x5b3c26, s * 0.62, 0.44, 0.74); for (let i = 0; i < 6; i++) W.add(cyl(0.022, 0.8, 6), 0x7a5638, s * 0.62, 0.44, 0.74, 0, 0, (i / 6) * Math.PI); W.add(cyl(0.045, 2.3, 8), 0x6b4a30, s * 1.15, 1.75, -0.55); } W.mesh(Craft.mat('wood'), g);
+        const im = Craft.mat('ice'); [[0, 1.0], [0.05, 0.9], [-0.02, 0.84], [0.04, 0.74]].forEach(([x, w], i) => I.add(slab(w, 0.27, 0.7, 0.02, 0.01), 0x9cc6cb, x, 0.8 + i * 0.28, 0)); I.mesh(im, g); const top = Stage.bin().add(slab(0.74, 0.27, 0.7, 0.02, 0.01), 0x9cc6cb).mesh(im, g); ticks.push((t) => top.position.set(Math.sin(t * 1.4) * 0.55, 2.08 + Math.abs(Math.cos(t * 1.4)) * 0.03, 0));
+        head(g, b, 'stack', 2.2, 2.72, 0.05); const bk = lit(g, sign('stack'), 2.2, 0.636, 0, 2.72, -0.17, 0.8); bk.rotation.y = Math.PI;
+      },
+      daruma(g, b) {                                      // 台の上の、だるま落とし
+        const W = Stage.bin(), P = Stage.bin(); W.add(slab(2.2, 0.14, 1.3, 0.05, 0.03), 0x7a4a2c, 0, 0.72, 0); for (const x of [-0.9, 0.9]) for (const z of [-0.45, 0.45]) W.add(box(0.13, 0.7, 0.13), 0x5b3520, x, 0.35, z); for (const s of [-1, 1]) W.add(cyl(0.04, 2.5, 8), 0x5b3520, s * 1.08, 1.4, -0.55); W.mesh(Craft.mat('wood'), g);
+        const CS = [0xd2a02f, 0x4d7a4a, 0x2f5f86, 0xe4d8ba]; CS.forEach((c, i) => P.add(cyl(0.36, 0.21, 30), c, 0, 0.9 + i * 0.215, 0)); P.mesh(Craft.mat('paint'), g);
+        const D = new THREE.Group(), q = Stage.bin(); q.add(lathe([[0.001, 0], [0.26, 0.01], [0.37, 0.12], [0.4, 0.26], [0.35, 0.44], [0.2, 0.62], [0.001, 0.66]], 32), 0xab3320); q.add(ball(1, 20, 14), 0xefe0c2, 0, 0.38, 0.2, 0, 0, 0, [0.24, 0.17, 0.17]); for (const s of [-1, 1]) { q.add(ball(1, 12, 8), 0xf7f0de, s * 0.1, 0.4, 0.34, 0, 0, 0, [0.07, 0.07, 0.03]); q.add(box(0.15, 0.03, 0.02), 0x1c1512, s * 0.11, 0.5, 0.33, 0, 0, s * 0.35); } q.add(ball(0.026, 8, 6), 0x1c1512, -0.1, 0.4, 0.375); q.mesh(Craft.mat('paint'), D); D.position.y = 1.755; g.add(D); ticks.push((t) => { D.rotation.z = Math.sin(t * 2.2) * 0.05; });
+        const h = new THREE.Group(), hb = Stage.bin(); hb.add(cyl(0.025, 0.7, 8), 0xc9a05e, 0, 0.3, 0); hb.add(cyl(0.12, 0.34, 18), 0x9a6a3e, 0, 0.66, 0, 0, 0, Math.PI / 2); hb.mesh(Craft.mat('wood', { axis: 'y' }), h); h.position.set(0.95, 0.84, 0.25); g.add(h); ticks.push((t) => { const k = (t * 0.6) % 1; h.rotation.z = -0.25 + (k < 0.12 ? k / 0.12 : Math.max(0, 1 - (k - 0.12) * 4)) * 0.75; });
+        head(g, b, 'daruma', 2.1, 2.72, 0.0); const bk = lit(g, sign('daruma'), 2.1, 0.607, 0, 2.72, -0.22, 0.8); bk.rotation.y = Math.PI;
+      },
+      shoot(g, b) {                                       // 赤い毛せんの棚に、景品が並ぶ
+        const F = Stage.bin(), W = Stage.bin(), P = Stage.bin(); [[0.95, 0.35], [1.4, -0.05], [1.85, -0.45]].forEach(([y, z]) => { F.add(box(2.7, y, 0.42), 0x7c2a20, 0, y / 2, z); W.add(box(2.7, 0.04, 0.03), 0xc9a05e, 0, y - 0.02, z + 0.22); }); F.mesh(Craft.mat('cloth'), g); W.add(slab(2.9, 0.09, 0.4, 0.03, 0.02), 0x8a5f3a, 0, 0.86, 0.82); for (const s of [-1, 1]) { W.add(cyl(0.05, 2.7, 8), 0x6b4a30, s * 1.42, 1.35, 0.85); W.add(cyl(0.05, 2.7, 8), 0x6b4a30, s * 1.42, 1.35, -0.7); W.add(box(0.09, 0.86, 0.3), 0x6b4a30, s * 1.3, 0.43, 0.82); } W.add(box(3.0, 0.06, 1.7), 0x5b3c26, 0, 2.36, 0.1); W.mesh(Craft.mat('wood'), g);
+        for (const [i, y, z] of [[0, 0.95, 0.35], [1, 1.4, -0.05], [2, 1.85, -0.45]]) for (let k = 0; k < 6; k++) { const x = -1.08 + k * 0.43 + (i % 2) * 0.1, t = (i * 2 + k * 5) % 4; if (t === 0) { P.add(box(0.2, 0.2, 0.1), 0xd2a02f, x, y + 0.1, z); P.add(box(0.205, 0.07, 0.105), 0x6b3a22, x, y + 0.1, z); } else if (t === 1) { P.add(cyl(0.06, 0.2, 14), 0x8fbfae, x, y + 0.1, z); P.add(cyl(0.035, 0.1, 12), 0x8fbfae, x, y + 0.24, z); P.add(cyl(0.04, 0.03, 12), 0x2f5f86, x, y + 0.3, z); } else if (t === 2) { P.add(cyl(0.05, 0.2, 14, 0.065), 0xe4cf9f, x, y + 0.1, z); P.add(ball(0.078, 14, 10), 0xe9d6aa, x, y + 0.26, z); P.add(ball(1, 12, 8), 0x1c1512, x, y + 0.29, z - 0.012, 0, 0, 0, [0.08, 0.058, 0.076]); P.add(cyl(0.066, 0.03, 14), 0xa83a26, x, y + 0.03, z); } else { P.add(ball(1, 14, 10), 0xeee6d2, x, y + 0.09, z, 0, 0, 0, [0.095, 0.1, 0.085]); P.add(ball(0.078, 14, 10), 0xeee6d2, x, y + 0.23, z + 0.01); P.add(cyl(0.076, 0.02, 14), 0xa83a26, x, y + 0.165, z); P.add(ball(1, 8, 6), 0xeee6d2, x + 0.09, y + 0.28, z + 0.03, 0, 0, 0, [0.025, 0.07, 0.03]); for (const s of [-1, 1]) P.add(new THREE.ConeGeometry(0.03, 0.06, 6), 0xeee6d2, x + s * 0.045, y + 0.31, z); } } P.mesh(Craft.mat('paint', { size: 0.4 }), g);
+        const G2 = Stage.bin(); for (const s of [-1, 1]) { G2.add(cyl(0.025, 0.7, 10), 0x4a4d50, s * 0.7, 0.96, 0.8, 0, 0, Math.PI / 2); G2.add(slab(0.42, 0.1, 0.06, 0.02, 0.01), 0x7a4a2c, s * 0.7 + 0.4, 0.94, 0.8, 0, 0, -0.12); } G2.mesh(Craft.mat('paint'), g);
+        head(g, b, 'shoot', 2.3, 2.62, 0.96); const bk = lit(g, sign('shoot'), 2.3, 0.665, 0, 2.62, 0.7, 0.8); bk.rotation.y = Math.PI;
+      },
+      curl(g, b) {                                        // 細長い氷の上を、やかんが滑る
+        const W = Stage.bin(); W.add(box(1.7, 0.7, 3.1), 0x7d5a3a, 0, 0.35, 0); for (const s of [-1, 1]) W.add(slab(0.1, 0.2, 3.1, 0.03, 0.02), 0x9a7048, s * 0.82, 0.78, 0); W.add(slab(1.7, 0.2, 0.1, 0.03, 0.02), 0x9a7048, 0, 0.78, -1.52); for (const s of [-1, 1]) W.add(cyl(0.045, 2.6, 8), 0x5b3c26, s * 0.86, 1.3, -1.4); W.mesh(Craft.mat('wood', { axis: 'z' }), g);
+        Stage.plane(1.56, 3.04, mat.print(paint(312, 608, (x, w, h) => { const q = Craft.seeded(5); Craft.wash(x, 0, 0, w, h, ['#9dbcc2', '#a9c6c9', '#90b1b9'], q, 40); for (const [r, c] of [[112, '#2f5f86'], [82, '#d9e2dc'], [50, '#a83a26'], [18, '#e6e8dc']]) { x.fillStyle = c; x.beginPath(); x.arc(w / 2, 150, r, 0, TAU); x.fill(); } Craft.brush(x, w / 2, 0, w / 2, h, 3, 'rgba(47,95,134,.4)', q, 0.3); Craft.tooth(x, w, h, q); }), { roughness: 0.6 }), g, 0, 0.71, 0, -Math.PI / 2);
+        const k = new THREE.Group(), kb = Stage.bin(), ko = Stage.bin(); kb.add(lathe([[0.001, 0], [0.17, 0], [0.19, 0.03], [0.185, 0.1], [0.14, 0.19], [0.08, 0.225], [0.001, 0.23]], 28), 0xd0a03a); kb.add(Stage.tube([[0.15, 0.08, 0], [0.24, 0.12, 0], [0.28, 0.2, 0], [0.32, 0.22, 0]], 0.028, 12, 8), 0xd0a03a); kb.mesh(Craft.mat('tin'), k); ko.add(ball(0.026, 8, 6), 0x1c1512, 0, 0.255, 0); ko.add(Stage.tube([[-0.14, 0.18, 0], [-0.13, 0.33, 0], [0, 0.4, 0], [0.13, 0.33, 0], [0.14, 0.18, 0]], 0.012, 18, 6), 0x5b3520); ko.mesh(Craft.mat('paint'), k); g.add(k); ticks.push((t) => { const c = (t % 6) / 3.4, q = Math.min(1, c); k.position.set(Math.sin(Math.floor(t / 6) * 2.3) * 0.22 * q, 0.715, 1.3 - 2.06 * (1 - (1 - q) * (1 - q))); k.rotation.y = 0.8 + q * 2.4; });
+        head(g, b, 'curl', 1.9, 2.38, -1.3); const bk = lit(g, sign('curl'), 1.9, 0.549, 0, 2.38, -1.53, 0.8); bk.rotation.y = Math.PI;
+      },
+      mochi(g, b) {                                       // うすと、きね。ペンギンが、ついている
+        const W = Stage.bin(), wy = Craft.mat('wood', { axis: 'y' }); W.add(lathe([[0.001, 0], [0.4, 0], [0.42, 0.04], [0.35, 0.22], [0.39, 0.38], [0.5, 0.62], [0.5, 0.67], [0.42, 0.67], [0.33, 0.52], [0.001, 0.5]], 32), 0xa67c50, 0, 0.1, 0.1); for (const s of [-1, 1]) W.add(cyl(0.05, 2.5, 8), 0x6b4a30, s * 1.36, 1.25, -0.6); W.mesh(wy, g); Stage.bin().add(slab(2.8, 0.1, 1.6, 0.03, 0.02), 0x9a7048, 0, 0.05, 0).mesh(Craft.mat('wood'), g); Stage.bin().add(cyl(0.392, 0.035, 32), 0x3e3a36, 0, 0.47, 0.1).add(ball(1, 26, 14), 0xf0eadb, 0, 0.7, 0.1, 0, 0, 0, [0.4, 0.13, 0.4]).mesh(Craft.mat('snow'), g);
+        const pen = (o, x, ry) => { const p = Figures.penguin(o); Craft.hariko(p.root); p.root.scale.setScalar(0.46); p.root.position.set(x, 0.1, 0.1); p.root.rotation.y = ry; g.add(p.root); return p; }, A = pen({ body: 0x2a3550, band: true, color: 0xb23a26 }, -1.02, 1.2), B = pen({ body: 0x4a3428, color: 0x2f5f86 }, 1.0, -1.2), kn = new THREE.Group(), kb = Stage.bin(); kb.add(cyl(0.028, 1.05, 8), 0xc7a068, 0.4, 0, 0, 0, 0, Math.PI / 2); kb.add(cyl(0.095, 0.5, 16, 0.11), 0xb98a56, 0.86, -0.1, 0); kb.mesh(wy, kn); kn.position.set(-0.86, 1.02, 0.2); g.add(kn);
+        ticks.push((t, dt) => { const c = (t * 0.9) % 1, l = c < 0.1 ? 1 - c / 0.1 : c < 0.2 ? 0 : Math.min(1, (c - 0.2) / 0.35), h = c > 0.4 && c < 0.85 ? 1 : 0; kn.rotation.z = -0.04 + l * 0.85; A.pose('idle', t, dt); B.pose('idle', t, dt); A.tilt.rotation.x = 0.26 - l * 0.36; A.L.rotation.x = A.R.rotation.x = -1.5 - l * 0.4; B.lean = (B.lean || 0) + (h - (B.lean || 0)) * Math.min(1, dt * 12); B.tilt.rotation.x = 0.08 + B.lean * 0.45; B.L.rotation.x = B.R.rotation.x = -0.4 - B.lean * 1.1; });
+        head(g, b, 'mochi', 2.2, 2.42, -0.45); const bk = lit(g, sign('mochi'), 2.2, 0.636, 0, 2.42, -0.68, 0.8); bk.rotation.y = Math.PI;
+      },
       jump(g, b, m) {                                      // 横長のジオラマ。氷が流れて、ペンギンが跳ぶ
         b.add(slab(2.7, 0.86, 1.5, 0.08, 0.04), BL, 0, 0.43, -0.05); m.add(slab(2.74, 0.05, 1.54, 0.03, 0.02), GD, 0, 0.87, -0.05); b.add(slab(1.5, 0.12, 0.5, 0.05, 0.03), DK, 0, 0.84, 0.72, 0.25); m.add(cyl(0.17, 0.05, 28), ST, 0, 0.92, 0.74, 0.25); b.add(cyl(0.13, 0.09, 28), RD, 0, 0.96, 0.75, 0.25);
         for (const s of [-1, 1]) b.add(slab(0.1, 1.15, 1.3, 0.04, 0.03), WD, s * 1.3, 1.45, -0.1); b.add(slab(2.7, 0.12, 1.4, 0.05, 0.03), DK, 0, 2.06, -0.1); b.add(box(2.5, 0.03, 1.1), lin(0x14506b), 0, 0.92, -0.12); b.add(box(2.6, 1.1, 0.05), DK, 0, 1.45, -0.72);
@@ -281,7 +317,7 @@ const Hall3D = (() => {
     /* 自動販売機・ベンチ・植木 */
     {
       const b = Stage.bin(), can = paint(256, 380, (x, w, h) => { x.fillStyle = '#f3efe2'; x.fillRect(0, 0, w, h); for (let i = 0; i < 18; i++) { const px = 28 + (i % 6) * 40, py = 34 + Math.floor(i / 6) * 96; x.fillStyle = [INK.red, '#2f7f86', INK.gold, '#3f8a5c', '#27476b', '#7a5a92'][(i * 5) % 6]; x.fillRect(px - 13, py, 26, 58); x.fillStyle = '#f7f1df'; x.fillRect(px - 13, py + 20, 26, 12); x.fillStyle = '#2b1a10'; x.fillRect(px - 13, py + 66, 26, 9); } x.fillStyle = INK.brown; x.fillRect(0, 316, w, 64); Stage.letters(x, 'つめた〜い', w / 2, 350, 34, INK.cream, null, '#27476b'); });
-      [[12.5, 0x27476b], [14.3, 0xb83018]].forEach(([x, c]) => { b.add(slab(1.15, 2.1, 0.9, 0.06, 0.03), lin(c), x, 1.08, -12.35); lit(scene, can, 0.95, 1.4, x, 1.3, -11.88, 0.75); b.add(box(0.8, 0.22, 0.06), DK, x, 0.32, -11.9); });
+      [[17.1, 0x27476b], [18.9, 0xb83018]].forEach(([x, c]) => { b.add(slab(1.15, 2.1, 0.9, 0.06, 0.03), lin(c), x, 1.08, -12.35); lit(scene, can, 0.95, 1.4, x, 1.3, -11.88, 0.75); b.add(box(0.8, 0.22, 0.06), DK, x, 0.32, -11.9); });
       for (const s of [-1, 1]) { b.add(slab(1.9, 0.12, 0.55, 0.05, 0.03), TL, s * 10.4, 0.46, 7.9); b.add(slab(1.9, 0.5, 0.1, 0.05, 0.03), TL, s * 10.4, 0.82, 8.2, -0.12); for (const q of [-1, 1]) b.add(box(0.08, 0.42, 0.5), DK, s * 10.4 + q * 0.75, 0.21, 7.9); b.add(cyl(0.26, 0.46, 20, 0.19), RD, s * 2.9, 0.23, 8.5); for (let i = 0; i < 13; i++) { const a = i * 2.4; b.add(ball(0.12, 8, 6), i % 2 ? lin(0x2f6e4c) : lin(0x3f8a5c), s * 2.9 + Math.cos(a) * 0.17, 0.62 + i * 0.055, 8.5 + Math.sin(a) * 0.17, 0.5, a, 0.4, [0.5, 2.1, 0.9]); } }
       b.mesh(plasM, scene);
     }
