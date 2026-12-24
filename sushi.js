@@ -124,6 +124,7 @@
     el.Take.hidden = phase !== 'deal';
     el.Sell.textContent = phase === 'auction' ? `売る（${fmt(win * STEPS[step])}）` : '競りに出す';
     el.Fish.hidden = phase !== 'fish';
+    $('#ssStart').hidden = !el.Deal.hidden || !el.Fish.hidden;                // 大きいボタンは、いつも1か所だけ
     el.Bait.textContent = `${Math.min(save.bait, BAIT)} / ${BAIT}`;
     el.Pool.textContent = fmt(save.pool);
     const net = stats.won - stats.ins;
@@ -161,7 +162,7 @@
   function toss() {
     const n = live.length, slow = n >= THROWS - 1 && reaching(), sec = slow ? 1.5 : 0.75;
     if (n === THROWS) { say('おまけ、もう1つ'); Sfx.lamp(); }
-    if (slow) { say('あと1貫'); Sfx.reach(); }
+    if (slow) { say('あと1貫'); Sfx.reach(); Thrill.on(2); }
     Sushi3D.toss(plan[n], sec, slow);
     later(sec * 1000, () => {
       land(plan[n]);
@@ -171,6 +172,7 @@
     });
   }
   function land(i) {
+    Thrill.off();
     live.push(i);
     const id = FLOES[i];
     Sushi3D.land(i);
@@ -273,8 +275,13 @@
   el.Take.addEventListener('click', take);
   el.Sell.addEventListener('click', () => { if (phase === 'deal') auction(); else sell(); });
   $$('[data-sshole]').forEach((b) => b.addEventListener('click', () => fish(Number(b.dataset.sshole))));
+  $('#ssBox').addEventListener('pointerdown', (e) => {   // 釣りの穴は、絵の左・中・右を押しても選べる
+    if (phase !== 'fish') return;
+    const F = Stage.F, r = $('#ssBox').getBoundingClientRect(), x = F ? (e.clientX - F.x) / F.w : (e.clientX - r.left) / r.width;
+    fish(x < 0.38 ? 0 : x > 0.62 ? 2 : 1);
+  });
   window.addEventListener('keydown', (e) => {
-    if (!el.Go.offsetParent || e.repeat || e.target !== document.body || e.key !== ' ') return;
+    if (!el.Msg.offsetParent || e.repeat || e.target !== document.body || e.key !== ' ') return;
     e.preventDefault();
     if (phase === 'idle') start(); else if (phase === 'auction') sell(); else take();
   });

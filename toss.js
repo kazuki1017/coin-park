@@ -53,7 +53,7 @@
 
     busy = true;
     refresh();
-    say('投げた');
+    say('投げた'); Thrill.on(streak > 2 ? 2 : 1);
     Progress.addXp(2);
     const result = Math.random() < 0.5 ? 'front' : 'back';
     const wait = Toss3D.ok ? Toss3D.flip(result === 'back', streak) * 1000 + 60 : 1350;
@@ -68,7 +68,7 @@
     );
 
     setTimeout(() => {
-      const win = result === pick;
+      const win = result === pick; Thrill.off();
       Toss3D.settle(result === 'back');
       const label = result === 'front' ? '表' : '裏';
       if (win) {
@@ -96,11 +96,13 @@
     }, wait);
   }
 
-  $$('.seg[data-pick]').forEach((b) => b.addEventListener('click', () => {
+  function choose(p) {
     if (busy) return;
-    pick = b.dataset.pick;
-    $$('.seg[data-pick]').forEach((x) => x.classList.toggle('active', x === b));
-  }));
+    pick = p;
+    $$('.seg[data-pick]').forEach((x) => { x.classList.toggle('active', x.dataset.pick === p); x.setAttribute('aria-pressed', String(x.dataset.pick === p)); });
+  }
+  $$('.seg[data-pick]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.pick)));
+  window.addEventListener('keydown', (e) => { if (flipBtn.offsetParent && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); choose(e.key === 'ArrowLeft' ? 'front' : 'back'); } });
 
   $$('.chip[data-bet]').forEach((b) => b.addEventListener('click', () => {
     if (busy) return;

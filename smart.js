@@ -36,22 +36,32 @@
   const fire = (p) => ({ x: 4.6, y: 13.2, vx: 0, vy: -(12.6 + p * 6.4) * (0.985 + Math.random() * 0.03), out: false, still: 0, age: 0 });
   const lines = (f) => LINES.filter((l) => l.every((i) => f[i])).length;
 
-  const S = { on: false, left: 0, full: new Array(9).fill(false), q: null, p: 0, hold: false, pt: 0, acc: 0 };
+  const S = { on: false, man: false, last: -1, left: 0, full: new Array(9).fill(false), q: null, p: 0, hold: false, pt: 0, acc: 0 };
   let A = null;
-  const pull = Booth.btn('primary bt-hold', '引く');
+  const pull = Booth.btn('primary bt-hold', '押して引く・はなして打つ'), gauge = Booth.mk('div', 'fs-gauge sm'), bar = Booth.mk('i', 'fs-bar'), pin = Booth.mk('i', 'fs-pin'); gauge.append(bar, pin); gauge.hidden = true;
+  const pow = Booth.mk('div', 'sm-pow'); pow.append(gauge);
   const b = Booth.open('smart', {
     lead: 'ばねを引いて、玉をはじく。9つの穴に入れて、1列そろえる。',
-    w: 360, h: 420, bets: [10, 50, 100, 500], go: '玉を出す', hello: 'ベットを決めて、玉を出す。', start, keys: [pull], release,
-    rules: ['玉は7つ。「引く」を押している間、ばねが引かれ、はなすと玉が飛びます（スペースキーでも）。強さで、落ちる場所が変わります。', '同じ穴に、玉は1つだけ。うまった穴の上は、玉が通りすぎます。', `タテ・ヨコ・ナナメの8本のうち、そろった列の数で配当が決まります：${PAY.slice(1, 6).map((k, i) => `${i + 1}列 ×${k}`).join(' ／ ')}（玉7つでは、5列が最高）。`, '勢いが足りずに戻ってきた玉は、打ち直しです。', '還元率は、強さをでたらめにして打つと約78%。落ちやすい場所をねらって打つと、上がります。'],
+    w: 360, h: 420, bets: [10, 50, 100, 500], go: '玉を出す', hello: 'ベットを決めて、玉を出す。', start, swap: pull, panel: [pow], release,
+    rules: ['玉は7つ。「引く」を押している間、ばねが引かれ、はなすと玉が飛びます（スペースキーでも）。台の絵を下へなぞると、引いた長さで強さを決められます。白い印は、前に打った強さです。強さで、落ちる場所が変わります。', '同じ穴に、玉は1つだけ。うまった穴の上は、玉が通りすぎます。', `タテ・ヨコ・ナナメの8本のうち、そろった列の数で配当が決まります：${PAY.slice(1, 6).map((k, i) => `${i + 1}列 ×${k}`).join(' ／ ')}（玉7つでは、5列が最高）。`, '勢いが足りずに戻ってきた玉は、打ち直しです。', '還元率は、強さをでたらめにして打つと約78%。落ちやすい場所をねらって打つと、上がります。'],
     build, space: false,
   });
-  const btns = () => { pull.disabled = !S.on || !!S.q || S.left < 1; };
+  b.box.style.cursor = 'grab';
+  const btns = () => { gauge.hidden = !S.on; pin.hidden = S.last < 0; pin.style.left = `${S.last * 100}%`; pull.disabled = !S.on || !!S.q || S.left < 1; };
   btns();
   function start() { if (b.busy || !b.stake()) return; Object.assign(S, { on: true, left: BALLS, full: new Array(9).fill(false), q: null, p: 0 }); b.lock(true, '玉をはじく'); btns(); b.say(`のこり ${BALLS}`); Sfx.lever(); }
-  function press() { if (!S.on || S.q || S.left < 1 || S.hold) return; S.hold = true; S.pt = 0; }
-  function release() { if (!S.hold) return; S.hold = false; S.left--; S.q = fire(S.p); S.acc = 0; Sfx.lever(); Sfx.thud(0.3 + S.p * 0.5, 1.3); btns(); }
+  function press() { if (!S.on || S.q || S.left < 1 || S.hold) return; S.hold = true; S.man = false; S.pt = 0; }
+  function release() { if (!S.hold) return; S.hold = false; if (S.man && S.p < 0.03) return; S.last = S.p; S.left--; S.q = fire(S.p); S.acc = 0; Sfx.lever(); Sfx.thud(0.3 + S.p * 0.5, 1.3); btns(); }
   b.hold(pull, press, release); b.key('Space', () => { if (S.on) press(); else if (!b.go.disabled) start(); }, release);
+  // 台を下へなぞって、引く
+  let y0 = 0;
+  b.box.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; press(); if (!S.hold) return; S.man = true; S.p = 0; y0 = e.clientY; try { b.box.setPointerCapture(e.pointerId); } catch { /* 合成した操作 */ } });
+  b.box.addEventListener('pointermove', (e) => { if (S.hold && S.man) S.p = Math.max(0, Math.min(1, (e.clientY - y0) / Math.max(120, (Stage.F ? Stage.F.h : b.box.clientHeight) * 0.32))); });
+  for (const n of ['pointerup', 'pointercancel']) b.box.addEventListener(n, () => { if (S.man) release(); });
+  // あと1つでそろう列があるか
+  const near = () => LINES.some((l) => l.filter((i) => S.full[i]).length === 2);
   function landed(i) {
+    Thrill.off();
     S.q = null;
     if (i === -3) { S.left++; b.say(`勢いが足りない　のこり ${S.left}`); } else if (i >= 0) { const o = lines(S.full); S.full[i] = true; const n = lines(S.full); Sfx.lamp(); Sfx.thud(0.6, 0.8); if (n > o) { Sfx.line(); } b.say(n > o ? `${n}列　のこり ${S.left}` : `のこり ${S.left}`, n > o ? 'win' : ''); } else { Sfx.clunk(0.4); b.say(`のこり ${S.left}`); }
     if (!S.left) finish(); btns();
@@ -99,7 +109,9 @@
     return {
       scene, camera, exposure: 0.95,
       update(dt, t) {
-        if (S.hold) { S.pt += dt; const k = (S.pt / 1.25) % 2; S.p = k < 1 ? k : 2 - k; }
+        if (S.q && S.q.out && !Thrill.level && near()) Thrill.on(1);
+        bar.style.width = `${(S.hold ? S.p : 0) * 100}%`;
+        if (S.hold && !S.man) { S.pt += dt; const k = (S.pt / 1.25) % 2; S.p = k < 1 ? k : 2 - k; }
         if (S.q) { S.acc += dt; let hit = 0; while (S.acc > 1 / 240 && S.q) { S.acc -= 1 / 240; const r = step(S.q, 1 / 240, S.full, (v) => { hit = Math.max(hit, v); }); if (r !== -1) landed(r); } if (hit) Sfx.clink(Math.min(0.5, hit * 0.06), 1.5, 0, true); }
         live.visible = !!S.q; if (S.q) { live.position.set(S.q.x, R, Z(S.q.y)); live.rotation.x += S.q.vy * dt * 2; live.material.color.copy(inh[S.left % 5].material.color); }
         inh.forEach((m, i) => { m.visible = S.full[i]; m.position.set(HOLES[i][0], 0.08, Z(HOLES[i][1])); });

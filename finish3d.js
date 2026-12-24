@@ -4,7 +4,9 @@
  * 3Dの仕上げ。いったん別の面に描いてから、画面に出す。全部の台（Stage・プッシャー・氷山クルーン）で使う。
  *   接地の影：奥行きから、物が触れあう所・すき間を暗くする（半分の解像度）
  *   にじみ：電球や金属の照り返しなど、明るい所だけが、まわりに光をこぼす
- * 重い端末では、段階を 2 → 1（影なし）→ 0（仕上げなしで、直接描く）と下げる。使えない環境では、はじめから直接描く。
+ * 仕上げの段階は 2 → 1（影なし）→ 0（仕上げなしで、直接描く）。使えない環境では、はじめから直接描く。
+ *
+ * 画質の自動調整も、ここで行う。1コマの描画にかかった時間を測り、なめらかに動く画質（STEPS）を、台ごとに選ぶ。選んだ画質は端末に残し、次に開いたときに使う。
  */
 const Finish3D = (() => {
   const VS = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -90,31 +92,107 @@ const Finish3D = (() => {
     };
   }
 
-  // R: WebGLRenderer。render の v: { scene, camera, ao: 影の強さ, glow: にじみの強さ, vig: 四隅の暗さ }
+  /* ───── 画質の段。[描く点の数の上限, 仕上げの段階, 影を描き直す間隔（コマ）] ───── */
+  const STEPS = [[3.2e6, 2, 1], [2.2e6, 2, 1], [1.5e6, 1, 2], [1.05e6, 0, 2], [0.74e6, 0, 3], [0.52e6, 0, 3]];
+  const FIXED = { high: 1, low: 4 }, phone = !!(window.matchMedia && matchMedia('(max-width: 600px)').matches), FIRST = phone ? 3 : 2;
+  let memo = {}, mode = 'auto';
+  try { memo = JSON.parse(localStorage.getItem('coinpark.gfx')) || {}; mode = ['high', 'low'].includes(memo.mode) ? memo.mode : 'auto'; } catch { memo = {}; }
+  const keep = () => { try { localStorage.setItem('coinpark.gfx', JSON.stringify(memo)); } catch { /* 保存できないときは、毎回はじめから */ } };
+  const mid = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+  // 120Hz などの画面では、1コマおきに描く（60コマで足りる）
+  const early = (now, last) => now - last < 9.5;
+
+  /* ───── 1点ごとの計算を軽くする ─────
+   * どの端末でも：映り込みは、近いほうの1段だけを読む（ざらつきは材質ごとに一定なので、見た目はほぼ同じで、読む回数が半分になる）。
+   * 軽い描き方（内蔵 GPU やスマホ）：影のふちの読み取りを16回から4回に、つやの重ね塗りをなしに、丸い形の分割を3分の2にする。 */
+  let lite = null;
+  function tune(gl) {
+    if (lite !== null) return;
+    const C = THREE.ShaderChunk, cut = (k, a, b) => { if (C[k].includes(a)) C[k] = C[k].replace(a, b); else console.warn('tune', k); };
+    cut('cube_uv_reflection_fragment', 'float mipF = fract( mip );', 'mip = floor( mip + 0.5 ); const float mipF = 0.0;');
+    const d = gl.getExtension('WEBGL_debug_renderer_info'), name = d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : '';
+    lite = mode === 'low' || (mode === 'auto' && (memo.lite === 1 || phone || !/NVIDIA|GeForce|RTX|GTX|Radeon (RX|Pro)|Arc\(TM\) [AB]\d/i.test(name)));
+    if (!lite) return;
+    cut('shadowmap_pars_fragment', '#if defined( SHADOWMAP_TYPE_PCF )', `#if 1
+      vec2 q = shadowCoord.xy * shadowMapSize * 0.75 - 0.5, f = fract( q ), px = 1.0 / ( shadowMapSize * 0.75 ), p = ( floor( q ) + 0.5 ) * px;
+      shadow = mix( mix( texture2DCompare( shadowMap, p, shadowCoord.z ), texture2DCompare( shadowMap, p + vec2( px.x, 0.0 ), shadowCoord.z ), f.x ),
+        mix( texture2DCompare( shadowMap, p + vec2( 0.0, px.y ), shadowCoord.z ), texture2DCompare( shadowMap, p + px, shadowCoord.z ), f.x ), f.y );
+      #elif defined( SHADOWMAP_TYPE_PCF )`);
+    const Std = THREE.MeshStandardMaterial;
+    THREE.MeshPhysicalMaterial = function (o = {}) { const p = { ...o }, c = p.clearcoat || 0; delete p.clearcoat; delete p.clearcoatRoughness; if (c > 0.5 && p.roughness !== undefined) p.roughness *= 0.8; return new Std(p); };
+    const less = (n, d2) => { const v = n === undefined ? d2 : n; return v > 14 ? Math.max(12, Math.round(v * 0.66)) : v; };
+    const { SphereGeometry: Sp, LatheGeometry: La, TorusGeometry: To, CylinderGeometry: Cy } = THREE;
+    THREE.SphereGeometry = function (r, a, b, ...z) { return new Sp(r, less(a, 32), less(b, 16), ...z); };
+    THREE.LatheGeometry = function (p, n, ...z) { return new La(p, less(n, 12), ...z); };
+    THREE.TorusGeometry = function (r, t, a, b, ...z) { return new To(r, t, a, less(b, 48), ...z); };
+    THREE.CylinderGeometry = function (a, b, h, n, ...z) { return new Cy(a, b, h, less(n, 32), ...z); };
+  }
+
+  // R: WebGLRenderer。render の v: { shade: 影を描き直す間隔の倍率,  scene, camera, ao: 影の強さ, glow: にじみの強さ, vig: 四隅の暗さ }
   const all = [];
-  function make(R) {
-    const S = { level: window.matchMedia && matchMedia('(max-width: 600px)').matches ? 1 : 2 };
-    let post = null;
+  // resize: 画質が変わったときに呼ぶ（大きさを決め直す）
+  function make(R, resize = () => {}) {
+    const S = { level: STEPS[FIRST][1], step: FIRST, gpu: 0, cpu: 0 };
+    let post = null, key = '', n = 0;
     all.push(S);
-    // 1秒あたり38コマを下回っていたら、仕上げを1段軽くする。軽くしても速くならなければ（原因が別なら）、元に戻して、そのままにする
-    let at = 0, seen = 0, sum = 0, cnt = 0, before = 0, fixed = false;
-    function pace() {
-      const now = performance.now(), dt = (now - at) / 1000; at = now;
-      if (fixed || dt > 0.2 || ++seen < 40) return;          // 開いた直後（形や絵を送っている間）は、数えない
-      sum += dt; if (++cnt < 80) return;
-      const m = sum / cnt; sum = cnt = 0;
-      if (before) { if (m > before * 0.88) { S.level++; fixed = true; } before = 0; } else if (S.level && m > 0.0263) { before = m; S.level--; seen = 20; }
+    tune(R.getContext());
+    const gl = R.getContext(), tm = R.capabilities.isWebGL2 && gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    R.shadowMap.autoUpdate = false;
+    let q = null, asked = false, gs = [], fs = [], bad = {}, before = 0, locked = false, lean = false, at = 0, seen = 0;
+    const clear = () => { gs = []; fs = []; seen = 0; };
+    function to(i, save = true) {
+      S.step = Math.max(0, Math.min(STEPS.length - 1, i)); S.level = STEPS[S.step][1];
+      if (save && key && mode === 'auto') { memo[key] = S.step; keep(); }
+      clear(); resize();
     }
+    // GPU にかかった時間。1コマおきに測り、数コマ後に受け取る
+    function took() {
+      if (!q || !asked || !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return;
+      if (!gl.getParameter(tm.GPU_DISJOINT_EXT)) gs.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+      asked = false;
+    }
+    function pace() {
+      const now = performance.now(), dt = now - at; at = now;
+      if (dt > 250 || ++seen < 20) { if (seen < 20) gs = []; return; }      // 開いた直後（形や絵を送っている間）は、数えない
+      fs.push(dt); if (tm) took();
+      const heavy = mode === 'auto' && !locked && gs.length > 2 && fs.length > 7 && mid(gs) > 24;        // 明らかに重いときは、待たずに下げる
+      if (!heavy && (fs.length < 40 || (tm && gs.length < 8 && fs.length < 160) || mode !== 'auto' || locked)) { if (fs.length > 200) { fs = fs.slice(-100); gs = gs.slice(-60); } return; }
+      const f = mid(fs), g = gs.length > 2 ? mid(gs) : 0, i = S.step; S.gpu = g; S.cpu = f; fs = []; gs = [];
+      lean = g > 0 && g < 12 && f > 24;                                     // 絵ではなく、計算が追いついていない：影の描き直しを減らす
+      if (g) {
+        if (g > 24 && !lite && !memo.lite) { memo.lite = 1; keep(); }      // 次にページを開いたときから、軽い描き方にする
+        if (g > 12) { bad[i] = true; if (i < STEPS.length - 1) to(i + (g > 24 ? 2 : 1)); }
+        else if (g < 7 && f < 19 && i > 0 && !bad[i - 1]) to(i - 1);
+        return;
+      }
+      // 時間を測れない端末：コマの間隔だけで決める。下げても速くならなければ（原因が別なら）、元に戻す
+      if (before) { const o = before; before = 0; if (f > o * 0.9) { locked = true; to(i - 1); return; } }
+      if (f > 22 && i < STEPS.length - 1) { before = f; to(i + 1); }
+    }
+    const first = () => (mode !== 'auto' ? FIXED[mode] : Number.isInteger(memo[key]) ? memo[key] : lite ? 4 : FIRST);
+    S.fix = (i) => { locked = true; to(i, false); };          // 確認用：段を固定する
+    S.R = R; S.times = () => [mid(gs), mid(fs), gs.length];
+    S.redo = () => { bad = {}; locked = false; before = 0; to(first(), false); };
     return {
-      get level() { return S.level; }, set level(v) { S.level = v; fixed = true; },
-      fresh() { seen = sum = cnt = before = 0; },            // 台を開き直したとき
+      get level() { return S.level; }, set level(v) { S.level = v; locked = true; },
+      get px() { return STEPS[S.step][0]; },                 // 描く点の数の上限
+      // 台を開いたとき。id: 台の名前（画質は、台ごとに覚える）。大きさを決めるより先に呼ぶ
+      fresh(id) { if (id !== key) { key = id; bad = {}; before = 0; locked = false; S.step = Math.max(0, Math.min(STEPS.length - 1, first())); S.level = STEPS[S.step][1]; } n = 0; clear(); },
       pace,
       render(v) {
+        S.view = v;
+        const every = (lean ? 3 : STEPS[S.step][2]) * (v.shade || 1); if (n++ % every === 0) R.shadowMap.needsUpdate = true;
         if (S.level && post === null) { try { post = passes(R, S) || false; } catch (e) { console.error(e); post = false; } }
+        const ask = tm && !asked && n % 2 === 0; if (ask) { q = q || gl.createQuery(); gl.beginQuery(tm.TIME_ELAPSED_EXT, q); }
         if (S.level && post) post(v); else R.render(v.scene, v.camera);
+        if (ask) { gl.endQuery(tm.TIME_ELAPSED_EXT); asked = true; }
       },
     };
   }
 
-  return { make, all };                                     // all: 確認用（段階を、外から切り替える）
+  return {
+    make, all, early, get lite() { return !!lite; },                                       // all: 確認用（段階を、外から切り替える）
+    get mode() { return mode; },
+    set mode(m) { mode = m; memo.mode = m; keep(); for (const s of all) s.redo(); },       // 'auto' 自動 / 'high' きれい / 'low' 軽い
+  };
 })();

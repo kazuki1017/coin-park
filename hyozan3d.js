@@ -205,7 +205,7 @@ const Hyozan3D = (() => {
     renderer.toneMappingExposure = 0.82;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    const fin = Finish3D.make(renderer);
+    const fin = Finish3D.make(renderer, () => { dirty = true; }); fin.fresh('hyozan');
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (onLost) onLost(); });
 
     const scene = new THREE.Scene();
@@ -217,7 +217,7 @@ const Hyozan3D = (() => {
       if (k === sized && !dirty) return;
       sized = k; dirty = false;
       const F = on ? Stage.frame(canvas.parentElement, W / H) : null, px = on ? F.W * F.H : W * H;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2, Math.sqrt(3.2e6 / px)) * (on ? 1 : Math.max(1, Math.min(1.6, canvas.clientWidth / W))));      // 枠が W より大きく出るときは、その分だけ細かく描く
+      renderer.setPixelRatio(Math.min(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2) * (on ? 1 : Math.max(1, Math.min(1.6, canvas.clientWidth / W))), Math.sqrt(fin.px / px)));      // 枠が W より大きく出るときは、その分だけ細かく描く
       renderer.setSize(on ? F.W : W, on ? F.H : H, false);
       Stage.aim(camera, F, W / H);
     }

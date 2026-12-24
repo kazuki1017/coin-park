@@ -45,7 +45,10 @@
     if (p < 0) Sfx.lose(); else { Sfx.thud(0.8, 0.9); if (p > 1) Sfx.lamp(); else Sfx.tick(); }
     Haptics.buzz(p < 0 ? [20, 30, 20] : 16);
   }
-  b.box.addEventListener('pointerdown', (e) => { if (!S.on || !A) return; const h = b.hit(e, A.pads); if (h) whack(h.object.userData.i); });
+  b.box.addEventListener('pointerdown', (e) => { if (!S.on || !A) return;
+    const i = b.near(e, S.list.map((h, k) => (h.kind && !h.hit && h.y > 0.3 ? [AT[k][0], 1.5, AT[k][1]] : null)), 0.17); if (i >= 0) { whack(i); return; }        // 少しずれても、出ているアザラシに当たる
+    const h = b.hit(e, A.pads); if (h) whack(h.object.userData.i);
+  });
   b.box.addEventListener('pointermove', (e) => { if (!A || e.pointerType === 'touch') return; const h = b.hit(e, A.pads); if (h) A.aim(h.point.x, h.point.z); });
   for (let n = 1; n <= 9; n++) { const i = (2 - Math.floor((n - 1) / 3)) * 3 + ((n - 1) % 3); b.key('Numpad' + n, () => whack(i)); b.key('Digit' + n, () => whack(i)); }
 

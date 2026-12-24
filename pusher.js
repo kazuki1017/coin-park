@@ -35,7 +35,7 @@
   };
 
   const cv = $('#pusherCv');
-  const ctx = setupCanvas(cv, SW, SH);
+  const layer = Stage.overlay(cv, SW, SH, true), ctx = layer.ctx;      // 光・紙ふぶきは、全画面では、画面いっぱいに描く
   const glCv = $('#pusherGl');
   const dropBtn = $('#dropBtn');
   const autoBtn = $('#autoBtn');
@@ -395,10 +395,10 @@
 
   function confetti(n = 60) {
     if (simulating || reduceMotion) return;
-    const colors = ['#ffd45a', '#ff5fc4', '#7ff3ff', '#7c9cff', '#ffffff'];
-    for (let i = 0; i < n && particles.length < 300; i++) {
+    const colors = ['#ffd45a', '#ff5fc4', '#7ff3ff', '#7c9cff', '#ffffff'], V = layer.view, wide = (V.x1 - V.x0) / SW;
+    for (let i = 0; i < n * wide && particles.length < 300; i++) {
       particles.push({
-        x: Math.random() * SW, y: -10 - Math.random() * 40,
+        x: V.x0 + Math.random() * (V.x1 - V.x0), y: V.y0 - 10 - Math.random() * 40,
         vx: (Math.random() - 0.5) * 60, vy: 40 + Math.random() * 120, g: 160,
         life: 2.4, max: 2.4, size: 4 + Math.random() * 4,
         color: colors[Math.floor(Math.random() * colors.length)],
@@ -1061,7 +1061,7 @@
         p.rot += p.vr * dt;
         p.life -= dt;
       }
-      particles = particles.filter((p) => p.life > 0 && p.y < SH + 20);
+      particles = particles.filter((p) => p.life > 0 && p.y < layer.view.y1 + 20);
     }
 
     if (feverT > 0) {
@@ -1442,9 +1442,11 @@
   }
 
   function draw() {
+    layer.fit();
+    const A = layer.all;
     ctx.save();
     if (view3d) {
-      ctx.clearRect(0, 0, SW, SH);
+      ctx.clearRect(A.x0, A.y0, A.x1 - A.x0, A.y1 - A.y0);
       try {
         view3d.render({
           clock, coins, incoming, inTime: INTIME, front, dropX, slotGlow, feverT, power, flash,
@@ -1503,13 +1505,14 @@
     }
     if (flash > 0) {
       ctx.fillStyle = `rgba(255,255,255,${Math.min(0.5, flash * 0.4)})`;
-      ctx.fillRect(0, 0, SW, SH);
+      ctx.fillRect(A.x0, A.y0, A.x1 - A.x0, A.y1 - A.y0);
     }
     ctx.restore();
   }
 
   function frame(t) {
     raf = requestAnimationFrame(frame);
+    if (Finish3D.early(t, last)) return;
     const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000));
     last = t;
     const t0 = performance.now();

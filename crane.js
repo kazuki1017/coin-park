@@ -16,9 +16,9 @@
   const grip = (d) => (d < 0.45 ? 1 : d > 1.4 ? 0 : 1 - (d - 0.45) / 0.95);          // ずれと、つかむ力（真上から0.45までは満点。1.4で0）
 
   const PAD = [['l', '左', ['ArrowLeft', 'KeyA']], ['r', '右', ['ArrowRight', 'KeyD']], ['u', '奥', ['ArrowUp', 'KeyW']], ['d', '手前', ['ArrowDown', 'KeyS']]];
-  const pad = PAD.map(([k, label]) => { const e = Booth.btn('seg bt-hold', label); Object.assign(e.style, { minWidth: '0', padding: '0', height: '44px', gridArea: k }); return [k, e]; });
+  const pad = PAD.map(([k, label]) => { const e = Booth.btn('seg bt-hold', label); Object.assign(e.style, { minWidth: '0', padding: '0', height: '100%', gridArea: k }); return [k, e]; });
   const cross = Booth.mk('div'); cross.setAttribute('role', 'group'); cross.setAttribute('aria-label', 'アームを動かす');             // 十字の並び：上が奥、下が手前
-  Object.assign(cross.style, { display: 'grid', gridTemplate: '"q u w" 44px "l d r" 44px / 62px 62px 62px', gap: '5px' }); cross.append(...pad.map((q) => q[1]));
+  Object.assign(cross.style, { display: 'grid', gridTemplate: '"q u w" 52px "l d r" 52px / 1fr 1fr 1fr', gap: '6px', width: 'min(100%, 330px)', margin: '4px auto 0' }); cross.append(...pad.map((q) => q[1]));
   const b = Booth.open('crane', {
     lead: '4つのボタン（矢印キー・WASD）でアームを動かして、「つかむ」でおろす。押しつづけるほど速くなります。',
     w: 360, h: 380, bets: [10, 50, 100, 500], go: '入れる', hello: 'ベットを決めて、入れる。', start, keys: [cross], release,
@@ -41,7 +41,7 @@
     if (S.ph !== 'move') return;
     release(); S.ph = 'down'; S.t = 0; aim();
     b.lock(true, 'つかみ中'); b.show('', ''); buttons();
-    b.say(S.take === null ? 'おりる' : `${NAME[S.stock[S.take].id]}をねらって、おりる`); Sfx.reelStop(0);
+    b.say(S.take === null ? 'おりる' : `${NAME[S.stock[S.take].id]}をねらって、おりる`); if (S.take !== null) Thrill.on(1); Sfx.reelStop(0);
   }
 
   // つかめるかどうかは、おりる時に決まる
@@ -54,6 +54,7 @@
     S.snap = S.take === null ? null : [S.stock[S.take].x, S.stock[S.take].z];            // つかむときは、おりながら、景品の真上に寄る
   }
   function end(p) {
+    Thrill.off();
     S.ph = 'home'; S.open = 1;
     if (p) {
       const got = b.pay(b.cost * p.mult);

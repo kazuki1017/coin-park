@@ -30,7 +30,7 @@ const Stage = (() => {
       R.toneMapping = THREE.ACESFilmicToneMapping;
       R.shadowMap.enabled = true;
       R.shadowMap.type = THREE.PCFSoftShadowMap;
-      fin = Finish3D.make(R);
+      fin = Finish3D.make(R, () => { if (cur && !dead) size(cur); });
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; if (cur && cur.host) cur.host.classList.remove('gl'); });
     } catch { R = null; }
     return R;
@@ -253,13 +253,41 @@ const Stage = (() => {
 
   /* ───── 全画面：3Dは画面いっぱいに描き、もとの枠（比 ar）が、操作パネルをよけた空きに収まるように、カメラを合わせる ─────
    * docked() が true の間、枠（host）は画面いっぱい。もとの枠の位置は、CSS の --fx --fy --fw --fh で、重ねる絵にも伝える。 */
-  const docked = () => document.body.classList.contains('dock');
+  const docked = () => document.body.classList.contains('dock'), frames = new WeakMap();
+  /* 3Dの上に重ねる、2Dの絵。描く側の座標は、いつも、もとの枠（w × h）。
+   * wide: 全画面では、画面いっぱいに描ける。枠の外は、マイナスの座標や、w・h より大きい座標になる。
+   *   all: 画面全体の範囲 / view: パネルに隠れない範囲（x0, y0, x1, y1）
+   * 描く前に、毎回 fit() を呼ぶ。大きさが変わったときだけ、細かさを合わせ直す（true を返す） */
+  function overlay(cv, w, h, wide = false) {
+    const ctx = cv.getContext('2d'), base = { x0: 0, y0: 0, x1: w, y1: h }, o = { ctx, all: base, view: base };
+    let key = '';
+    o.fit = () => {
+      const F = docked() ? frames.get(cv.parentElement) : null, dpr = Math.min(window.devicePixelRatio || 1, 2), cw = F ? F.w : cv.clientWidth || w;
+      const k = F ? `${F.W}x${F.H}|${F.x}|${F.y}|${F.w}|${F.vw}x${F.vh}` : `n${cw}`;
+      if (k === key) return false;
+      key = k;
+      if (F && wide) {
+        const q = F.w / w, s = q * Math.min(dpr, Math.sqrt(1.8e6 / (F.W * F.H))), r = s / q;
+        cv.width = Math.round(F.W * r); cv.height = Math.round(F.H * r); cv.style.aspectRatio = 'auto'; cv.classList.add('wide');
+        ctx.setTransform(s, 0, 0, s, F.x * r, F.y * r);
+        o.all = { x0: -F.x / q, y0: -F.y / q, x1: (F.W - F.x) / q, y1: (F.H - F.y) / q };
+        o.view = { x0: o.all.x0, y0: o.all.y0, x1: (F.vw - F.x) / q, y1: (F.vh - F.y) / q };
+        return true;
+      }
+      const s = Math.max(1, Math.min(3, (cw / w) * dpr));
+      cv.width = Math.round(w * s); cv.height = Math.round(h * s); cv.style.aspectRatio = `${w} / ${h}`; cv.classList.remove('wide');
+      ctx.setTransform(s, 0, 0, s, 0, 0); o.all = o.view = base;
+      return true;
+    };
+    return o;
+  }
   function frame(host, ar) {
     const W = window.innerWidth, H = host.clientHeight || window.innerHeight, sec = host.closest('.game'), r = sec ? sec.getBoundingClientRect() : { left: W, top: H }, side = r.left > 1;
     const x0 = 0, y0 = 56, x1 = side ? r.left : W, y1 = side ? H : r.top;
     if (sec) sec.style.setProperty('--dh', `${side ? r.bottom : H - r.top}px`);
     const w = Math.max(60, Math.min(x1 - x0 - 12, (y1 - y0 - 10) * ar)), h = w / ar;
-    const F = { W, H, w, h, x: (x0 + x1 - w) / 2, y: (y0 + y1 - h) / 2 };
+    const F = { W, H, w, h, x: (x0 + x1 - w) / 2, y: (y0 + y1 - h) / 2, vw: x1, vh: y1 };      // vw, vh: パネルに隠れない範囲
+    frames.set(host, F);
     for (const k of ['x', 'y', 'w', 'h']) host.style.setProperty('--f' + k, `${F[k]}px`);
     return F;
   }
@@ -300,18 +328,18 @@ const Stage = (() => {
     if (st.view && st.o.host !== '#hallBox') aim(st.view.camera, st.F, ar);
     if (own) {
       const { W, H } = st.F;
-      R.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(3.2e6 / Math.max(1, W * H))));
+      R.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(fin.px / Math.max(1, W * H))));
       R.setSize(W, H, false); canvas.style.aspectRatio = 'auto';
       return;
     }
     st.host.style.setProperty('--ar', st.o.w / st.o.h);            // 枠の幅を決めるのに使うので、測るより先に
     const w = st.host.clientWidth || st.o.w, h = (w * st.o.h) / st.o.w;
-    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(3.2e6 / Math.max(1, w * h))));   // 全画面でも、描く点は約320万まで
+    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(fin.px / Math.max(1, w * h))));   // 描く点の数は、画質の段（finish3d.js）で決まる
     R.setSize(w, h, false);
     canvas.style.aspectRatio = `${st.o.w} / ${st.o.h}`;
   }
   function paintOnce(st, dt) {
-    const n = Math.max(1, Math.ceil(dt / 0.034));       // 描画が遅い端末でも、動きは実時間どおり（細かく刻んで計算）
+    const n = Math.max(1, Math.ceil(dt / 0.05));       // 描画が遅い端末でも、動きは実時間どおり（細かく刻んで計算）
     for (let i = 0; i < n; i++) { st.t += dt / n; st.view.update(dt / n, st.t); }
     R.toneMappingExposure = st.view.exposure || 0.9;
     fin.render(st.view);
@@ -334,6 +362,7 @@ const Stage = (() => {
   function loop(now) {
     if (!cur) return;
     raf = requestAnimationFrame(loop);
+    if (Finish3D.early(now, last)) return;
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
     if (!dead) { paintOnce(cur, dt); fin.pace(); }
@@ -371,7 +400,7 @@ const Stage = (() => {
         }
         st.host.prepend(canvas);
         st.host.classList.add('gl');
-        cur = st; touch(st); fin.fresh();
+        cur = st; touch(st); fin.fresh(o.host);
         size(st);
         start(st);
         return true;
@@ -403,7 +432,7 @@ const Stage = (() => {
     R.setPixelRatio(1); R.setSize(w, h, false);
     R.setClearColor(0x000000, 0); R.toneMappingExposure = exposure;
     const bg = scene.background; scene.background = null;
-    R.render(scene, camera);
+    R.shadowMap.needsUpdate = true; R.render(scene, camera);
     target.width = w; target.height = h;
     target.getContext('2d').drawImage(canvas, 0, 0, w, h);
     scene.background = bg;
@@ -437,7 +466,7 @@ const Stage = (() => {
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
   return {
-    room, docked, frame, aim, inFrame, get F() { return cur && cur.F; },
+    room, docked, overlay, frame, aim, inFrame, get F() { return cur && cur.F; },
     ...K, calm, small, define, env, bin, slab, box, cyl, ball, lathe, tube, mat, plane, sun, lamp, bulbs, frameSpots,
     medalGeo, medalMat, medalShower, paperShower, snapshot, seg, screen, ease, clamp01,
     get usable() { return !dead && !!renderer(); },

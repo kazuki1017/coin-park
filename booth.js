@@ -14,6 +14,7 @@ const Booth = (() => {
   // o: lead, w, h, bets, go, panel: 絵の下に置く部品, keys: スタートの横に置くボタン, rules: 遊び方, build(b): 3D, best: 最高記録の単位
   function open(id, o) {
     const sec = mk('section', 'game'), box = mk('div', 'canvas-box bt-box'), hud = mk('div', 'over bt-hud'), msg = mk('p', 'msg', o.hello), go = btn('primary');
+    go.dataset.key = ''; if (o.swap) { o.swap.dataset.key = ''; o.swap.hidden = true; }                 // o.swap: 勝負中に、大きいボタンと入れかわるボタン
     sec.id = `game-${id}`; box.id = `${id}Box`; msg.setAttribute('aria-live', 'polite');
     const hl = mk('b', 'bt-l'), hr = mk('b', 'bt-r'); hud.append(hl, hr); hl.hidden = hr.hidden = true;
     box.append(mk('p', 'no3d', 'このブラウザでは3D表示が使えないため、この台は遊べません。'), hud);
@@ -23,7 +24,7 @@ const Booth = (() => {
     const how = mk('details', 'howto'), ul = mk('ul'); how.append(mk('summary', '', o.sum || '遊び方'), ul); for (const r of o.rules) ul.append(mk('li', '', r));
     const chips = o.bets.map((n) => { const c = btn('chip', num(n)); c.addEventListener('click', () => { if (busy) return; b.bet = n; store.set(`coinpark.bet.${id}`, n); refresh(); if (o.onBet) o.onBet(); }); return [n, c]; });
     const betRow = row('bets', 'ベット', ...chips.map((c) => c[1]));
-    sec.append(mk('p', 'lead', o.lead), box, ...(o.panel || []), betRow, row('controls', '', go, ...(o.keys || [])), msg, stats, how);
+    sec.append(mk('p', 'lead', o.lead), box, ...(o.panel || []), betRow, row('controls', '', go, ...(o.swap ? [o.swap] : []), ...(o.keys || [])), msg, stats, how);
     $('main').append(sec);
 
     let busy = false, off = false, timers = [], stage = null;
@@ -31,7 +32,8 @@ const Booth = (() => {
     const cost = () => (o.cost ? o.cost() : b.bet);
     function refresh() {
       for (const [n, c] of chips) { c.classList.toggle('active', n === b.bet); c.setAttribute('aria-pressed', String(n === b.bet)); c.disabled = busy; }
-      go.textContent = busy && b.label ? b.label : `${o.go}（${num(cost())}）`;
+      go.textContent = busy && b.label ? b.label : o.text ? o.text() : `${o.go}（${num(cost())}）`;
+      if (o.swap) { go.hidden = busy; o.swap.hidden = !busy; }
       go.disabled = off || (busy ? !b.live : cost() < 1 || Wallet.get() < cost());
       for (const k of ['in', 'won', 'best']) out[k].textContent = num(st[k]);
       out.net.textContent = num(st.won - st.in);
@@ -68,6 +70,13 @@ const Booth = (() => {
         v.set(x, y, z).project(stage.view.camera);
         const p = Stage.inFrame(v, Stage.F), e = mk('span', 'bt-pop ' + cls, text);
         e.style.left = `${p.x * 100}%`; e.style.top = `${p.y * 100}%`; hud.append(e); setTimeout(() => e.remove(), 900);
+      },
+      // 押した所にいちばん近い点の番号。far: 枠の高さに対する、離れてよい割合。なければ −1
+      near(e, pts, far = 0.14) {
+        if (!stage || !stage.view) return -1;
+        const F = Stage.F, r = box.querySelector('.stage3d').getBoundingClientRect(), max = far * (F ? F.h : r.height); let best = -1, bd = max;
+        pts.forEach((p, i) => { if (!p) return; v.set(...p).project(stage.view.camera); const d = Math.hypot((v.x * 0.5 + 0.5) * r.width + r.left - e.clientX, (0.5 - v.y * 0.5) * r.height + r.top - e.clientY); if (d < bd) { bd = d; best = i; } });
+        return best;
       },
       hit: (e, objs) => (stage ? stage.hit(e, objs) : null),
       // 台を開いている間だけ効く、キー

@@ -165,7 +165,9 @@
     r.drawnSet.add(n);
     if (!Bingo3D.ok) { land(n); return; }
     // ボールが受け台に着いてから、カードに印をつける。リーチの間は、ゆっくり送る
-    const sec = fast ? 0.2 : r.reachNow && r.i > DRAWS - 5 ? 0.95 : 0.55;
+    const hot = !fast && r.reachNow && r.i > DRAWS - 5, last2 = hot && r.i > DRAWS - 2;
+    const sec = fast ? 0.2 : last2 ? 1.5 : hot ? 1 : 0.55;
+    if (hot) { Thrill.on(last2 ? 2 : 1); if (last2) say(r.i === DRAWS ? '最後の1球' : 'あと2球'); }
     if (sec > 0.9) Bingo3D.near();
     Bingo3D.draw(r.i - 1, n, sec);
     timer = setTimeout(() => land(n), sec * 1000);
@@ -200,6 +202,7 @@
   function finish() {
     const r = round;
     if (!r) return;
+    Thrill.off();
     clearTimeout(timer);
     let pay = 0, best = 0, gold = false;
     r.cards.forEach((card) => {

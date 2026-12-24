@@ -147,7 +147,7 @@
 
   function refresh() {
     el.cost.textContent = fmt(bet);
-    el.go.disabled = !!run || Wallet.get() < bet;
+    el.go.disabled = !!run || Wallet.get() < bet; el.go.hidden = !!run;
     $$('.chip[data-hrbet]').forEach((b) => { b.classList.toggle('active', Number(b.dataset.hrbet) === bet); b.disabled = !!run; });
     $$('.seg[data-hrkind]').forEach((b) => { b.classList.toggle('active', b.dataset.hrkind === kind); b.disabled = !!run; });
   }
@@ -361,7 +361,7 @@
     say('ファンファーレ');
     Sfx.fanfare();
     run.timers.push(setTimeout(() => {
-      say('スタート　応援ボタンで、賭けたペンギンを応援');
+      say('スタート　連打で応援（コースを押してもOK）');
       Sfx.gate();
       Sfx.hoof(true);
     }, LEAD * 1000));
@@ -395,12 +395,12 @@
     const L = leaderAt(t);
     if (stage === 2) say(`先頭 ${L.no}番 ${L.name}`);
     else if (stage === 3) say(`最終コーナー　先頭 ${L.no}番 ${L.name}`);
-    else if (stage === 4) say('ゴール前');
+    else if (stage === 4) { say('ゴール前'); Thrill.on(2); }
   }
 
   function settle() {
     if (!run || run.settled) return;
-    run.settled = true;
+    run.settled = true; Thrill.off();
     cancelAnimationFrame(raf);
     const r = run;
     r.timers.forEach(clearTimeout);
@@ -458,9 +458,8 @@
   $$('.seg[data-hrkind]').forEach((b) => b.addEventListener('click', () => { if (!run) { kind = b.dataset.hrkind; refresh(); } }));
   el.go.addEventListener('click', start);
   el.skip.addEventListener('click', settleNow);
-  el.cheer.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    if (!run) return;
+  function cheer() {
+    if (!run || performance.now() < run.t0) return;
     run.cheers++;
     el.cheerN.textContent = String(run.cheers);
     const t = (performance.now() - run.t0) / 1000;
@@ -469,6 +468,13 @@
     if (run.sparks.length > 12) run.sparks.shift();
     Sfx.tick();
     if (run.cheers === CHEER_NEED) { Sfx.power(); Toast.show('応援ボーナス　的中なら配当+10%', 2200); }
+  }
+  el.cheer.addEventListener('pointerdown', (e) => { e.preventDefault(); cheer(); });
+  $('#hrBox').addEventListener('pointerdown', cheer);
+  window.addEventListener('keydown', (e) => {          // 1〜8: ペンギンを選ぶ / スペース: スタート、レース中は応援
+    if (!el.list.offsetParent || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (/^Digit[1-8]$/.test(e.code)) { if (!run) { pick = Number(e.code[5]); board = null; renderList(); refresh(); draw(0); } }
+    else if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); if (run) cheer(); else start(); }
   });
   function applyView() {
     if (view !== 'lane' && !HorseCourse.ok) view = 'lane';

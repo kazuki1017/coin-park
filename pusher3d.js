@@ -385,7 +385,7 @@ const Pusher3D = (() => {
       sized = k; dirty = false;
       const box = canvas.parentElement; F = on ? Stage.frame(box, SW / SH) : null;
       const px = on ? F.W * F.H : SW * SH;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2, Math.sqrt(3.2e6 / px)) * (on ? 1 : Math.max(1, Math.min(1.6, canvas.clientWidth / SW))));      // 枠が SW より大きく出るときは、その分だけ細かく描く
+      renderer.setPixelRatio(Math.min(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2) * (on ? 1 : Math.max(1, Math.min(1.6, canvas.clientWidth / SW))), Math.sqrt(fin.px / px)));      // 枠が SW より大きく出るときは、その分だけ細かく描く
       renderer.setSize(on ? F.W : SW, on ? F.H : SH, false);
       Stage.aim(camera, F, SW / SH);
     };
@@ -396,7 +396,7 @@ const Pusher3D = (() => {
     renderer.toneMappingExposure = 0.82;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    const fin = Finish3D.make(renderer);
+    const fin = Finish3D.make(renderer, () => { dirty = true; }); fin.fresh('pusher');
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1a1410);

@@ -13,7 +13,7 @@
   const b = Booth.open('hockey', {
     lead: 'マレットを動かして、パックをペンギンのゴールへ。先に5点で勝ち。',
     w: 360, h: 400, bets: [10, 50, 100, 500], go: '試合開始', hello: '相手の強さとベットを決めて、試合開始。', start, panel: [Booth.row('', '相手の強さ', ...lv)],
-    rules: ['手前の赤いマレットを、指かマウスで動かします。矢印キーでも動きます。', '先に5点をとるか、60秒たったときに点が多いほうが勝ちです。', '勝つと、よわい ×1.3 ／ ふつう ×1.8 ／ つよい ×3。同点なら、ベットが戻ります。', '自分のマレットは、まん中の線をこえられません。'],
+    rules: ['手前の赤いマレットを、指かマウスで動かします。矢印キーやWASDでも動きます。', '先に5点をとるか、60秒たったときに点が多いほうが勝ちです。', '勝つと、よわい ×1.3 ／ ふつう ×1.8 ／ つよい ×3。同点なら、ベットが戻ります。', '自分のマレットは、まん中の線をこえられません。'],
     build,
   });
   b.box.classList.add('play');
@@ -26,9 +26,10 @@
     b.say(`${S.me} 対 ${S.op}　` + (w ? `勝ち　${Booth.num(got)}枚` : d ? '引き分け　ベットが戻った' : '負け'), w ? 'win' : d ? '' : 'lose'); A.look = w ? 'lose' : 'win'; A.lookT = 3;
     if (w) { A.coins.emit(14 + S.lv * 14, [0, 1, 6], { spread: [6, 0.2, 1], up: 10, out: 3, life: 2.4 }); if (S.lv === 2) A.paper.emit(80, [0, 9, 0], { spread: [10, 1, 10], up: 0, out: 1, life: 4 }); }
   }
-  const point = (e) => { const h = b.hit(e, [A.floor]); if (h) { A1.tx = h.point.x; A1.tz = h.point.z - (e.pointerType === 'touch' ? 0.7 : 0); } };
-  b.box.addEventListener('pointermove', (e) => { if (A) point(e); }); b.box.addEventListener('pointerdown', (e) => { if (A) { point(e); if (S.on) e.preventDefault(); } });
-  for (const [c, k] of [['ArrowLeft', 'l'], ['ArrowRight', 'r'], ['ArrowUp', 'u'], ['ArrowDown', 'd']]) b.key(c, () => { keys[k] = 1; }, () => { keys[k] = 0; });
+  const point = (e) => { const h = b.hit(e, [A.wide]); if (h) { A1.tx = h.point.x; A1.tz = h.point.z - (e.pointerType === 'touch' ? 0.7 : 0); } };
+  window.addEventListener('pointermove', (e) => { if (A && b.on && (S.on || b.box.contains(e.target))) point(e); });      // 台の外へはみ出しても、マレットはついてくる
+  b.box.addEventListener('pointerdown', (e) => { if (A) { point(e); if (S.on) e.preventDefault(); } });
+  for (const [c, k] of [['ArrowLeft', 'l'], ['ArrowRight', 'r'], ['ArrowUp', 'u'], ['ArrowDown', 'd'], ['KeyA', 'l'], ['KeyD', 'r'], ['KeyW', 'u'], ['KeyS', 'd']]) b.key(c, () => { keys[k] = 1; }, () => { keys[k] = 0; });
 
   const lim = (v, a, z) => Math.max(a, Math.min(z, v));
   function drive(m, tx, tz, sp, dt, z0, z1) {
@@ -73,7 +74,7 @@
     const led = Stage.screen(1024, 230, (x, w, h, me, op, t) => { x.fillStyle = '#120a06'; x.fillRect(0, 0, w, h); x.strokeStyle = INK.gold; x.lineWidth = 9; x.strokeRect(8, 8, w - 16, h - 16); x.font = `900 40px ${Stage.FONT}`; x.fillStyle = '#e8d9b4'; x.textAlign = 'center'; x.fillText('あなた', 150, 58); x.fillText('ペンギン', 874, 58); Stage.seg(x, me, 122, 84, 58, 112, '#ff6a3a', '#2c130b'); Stage.seg(x, op, 846, 84, 58, 112, '#5fd0d8', '#0f2528'); Stage.seg(x, String(t).padStart(2, ' '), w / 2 - 66, 70, 58, 112, '#ffd46a', '#2c220b'); });
     Stage.plane(9, 2.02, mat.lit(led.tex, 0.9), scene, 0, 4.6, -12.2, -0.5).receiveShadow = false; const mq = Booth.marquee(scene, 'hockey', 5.4, 0, 6.35, -12.7, -0.45);
     const L = []; for (let z = -8.6; z <= 8.6; z += 0.86) L.push([-5.55, 0.74, z], [5.55, 0.74, z]); const rb = Stage.bulbs(scene, L, 0.1);
-    const coins = Stage.medalShower(scene, 0.36, 60, 0, 26), paper = Stage.paperShower(scene, 0.3, 100, 0, 8); A = { floor, coins, paper, look: 'watch', lookT: 0 };
+    const coins = Stage.medalShower(scene, 0.36, 60, 0, 26), paper = Stage.paperShower(scene, 0.3, 100, 0, 8); const wide = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial()); wide.rotation.x = -Math.PI / 2; wide.visible = false; scene.add(wide); A = { floor, wide, coins, paper, look: 'watch', lookT: 0 };
     return {
       scene, camera, exposure: 0.95,
       update(dt, t) {

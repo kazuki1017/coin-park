@@ -25,9 +25,11 @@
     rules: ['配られた5枚から、残すカードを押します（1〜5キーでも選べます）。「取りかえる」で、残りが新しい札になります。', 'マークは、魚・貝・氷山・星。数字は、Aから13（K）まで、1枚ずつあります。', 'ワンペアは、J・Q・K・A だけが配当の対象です。', 'A は、いちばん下（A-2-3-4-5）にも、いちばん上（10-J-Q-K-A）にも使えます。', '山は、毎回52枚を混ぜ直します。還元率は、残し方が最善のとき約95%です。'],
     build,
   });
-  function render() { keep.forEach((e, i) => { e.disabled = S.ph !== 'pick'; e.classList.toggle('active', !!S.hold[i]); e.setAttribute('aria-pressed', String(!!S.hold[i])); }); }
+  const name = (c) => (c === undefined ? '–' : `${SUIT[Math.floor(c / 13)][1]}${RK[(c % 13) + 1]}`);
+  function render() { keep.forEach((e, i) => { e.replaceChildren(Booth.mk('b', '', S.ph === 'wait' ? '–' : name(S.hand[i])), Booth.mk('small', '', S.hold[i] ? '残す' : '替える')); e.disabled = S.ph !== 'pick'; e.classList.toggle('active', !!S.hold[i]); e.setAttribute('aria-pressed', String(!!S.hold[i])); }); }
   const mark = (k) => rows.forEach((e, i) => e.classList.toggle('on', i === k));
-  function toggle(i) { if (S.ph !== 'pick') return; S.hold[i] ^= 1; Sfx.tick(); render(); }
+  const label = () => { const n = 5 - S.hold.reduce((a, v) => a + v, 0); b.lock(true, n ? `${n}枚を取りかえる` : 'このまま勝負', true); };
+  function toggle(i) { if (S.ph !== 'pick') return; S.hold[i] ^= 1; Sfx.tick(); label(); render(); }
   [0, 1, 2, 3, 4].forEach((i) => b.key('Digit' + (i + 1), () => toggle(i)));
   b.box.addEventListener('pointerdown', (e) => { if (S.ph !== 'pick' || !A) return; const h = b.hit(e, A.meshes); if (h) toggle(h.object.userData.i); });
   function start() {
@@ -35,16 +37,20 @@
       if (!b.stake()) return;
       S.deck = shuffle(); S.hand = S.deck.splice(0, 5); S.hold = [0, 0, 0, 0, 0]; S.ph = 'wait'; mark(-1); b.lock(true, '配っています'); render(); b.say('配る');
       A.clear(); S.hand.forEach((c, i) => A.deal(i, c, 0.25 + i * 0.16));
-      b.after(1.5, () => { S.ph = 'pick'; const k = rank(S.hand); mark(k); b.lock(true, '取りかえる', true); render(); b.say(k < 0 ? '残すカードを選ぶ' : `${PAY[k][0]}　残すカードを選ぶ`); });
+      b.after(1.5, () => { S.ph = 'pick'; const k = rank(S.hand); mark(k); if (k >= 0) S.hold = plan(S.hand).map(Number); label(); render(); b.say(k < 0 ? '残すカードを押す' : `${PAY[k][0]}　そろった札は残してあります`); });
     } else if (S.ph === 'pick') {
       S.ph = 'wait'; b.lock(true, '取りかえ中'); render(); let n = 0;
-      for (let i = 0; i < 5; i++) if (!S.hold[i]) { S.hand[i] = S.deck.pop(); A.swap(i, S.hand[i], 0.12 + n++ * 0.2); }
-      b.after(n ? 0.95 + n * 0.2 : 0.3, finish);
+      // 大きい役まであと1枚のときは、最後の1枚を、ためてめくる
+      const kept = S.hand.filter((_, i) => S.hold[i]), r = kept.map((c) => (c % 13) + 1), same = Math.max(0, ...r.map((v) => r.filter((q) => q === v).length)), out = 5 - kept.length;
+      const hot = kept.length === 4 ? 2 : same > 2 || kept.length === 3 ? 1 : 0, wait = out && hot ? 0.6 + hot * 0.6 : 0;
+      for (let i = 0; i < 5; i++) if (!S.hold[i]) { S.hand[i] = S.deck.pop(); n++; A.swap(i, S.hand[i], 0.12 + (n - 1) * 0.28 + (n === out ? wait : 0)); }
+      if (wait) { Thrill.on(hot); b.say(out === 1 ? '最後の1枚' : 'めくる'); }
+      b.after(n ? 0.95 + n * 0.28 + wait : 0.3, finish);
     }
   }
   function finish() {
     const k = rank(S.hand), got = b.pay(k < 0 ? 0 : b.cost * PAY[k][1]);
-    S.ph = 'bet'; mark(k); S.hold = [0, 0, 0, 0, 0]; b.lock(false); render();
+    Thrill.off(); S.ph = 'bet'; mark(k); S.hold = [0, 0, 0, 0, 0]; b.lock(false); render();
     b.say(k < 0 ? '役なし' : `${PAY[k][0]}　${Booth.num(got)}枚`, k < 0 ? 'lose' : got > b.cost ? 'win' : '');
     A.look = k < 0 ? 'idle' : got > b.cost ? 'lose' : 'watch'; A.lookT = 2.4;
     if (got > b.cost) { A.coins.emit(Math.min(60, 8 + PAY[k][1] * 4), [0, 1, 3.4], { spread: [8, 0.2, 0.6], up: 9, out: 2, life: 2.4 }); if (PAY[k][1] >= 6) A.paper.emit(90, [0, 9, 0], { spread: [12, 1, 6], up: 0, out: 1, life: 4 }); }

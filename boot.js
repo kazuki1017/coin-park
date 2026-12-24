@@ -11,7 +11,7 @@
     if (name === 'hall' && current) Games.hall.from(current);         // 遊んでいた台の前に戻る
     current = name;
     document.body.classList.toggle('in-hall', name === 'hall');
-    openList(false);
+    openList(false); Thrill.off();
     const tab = tabs.find((t) => t.dataset.game === name);
     $('#floorName').textContent = tab ? tab.getAttribute('aria-label') || tab.textContent : 'フロア';
     Ranking.enter(name);
@@ -93,6 +93,11 @@
   const renderLvl = () => lvlBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.sfxlvl) === Sfx.level));
   lvlBtns.forEach((b) => b.addEventListener('click', () => { Sfx.setLevel(Number(b.dataset.sfxlvl)); renderLvl(); Sfx.coin(); }));
   renderLvl();
+
+  const gfx = $$('.chip[data-gfx]');
+  const renderGfx = () => gfx.forEach((b) => { const on = b.dataset.gfx === Finish3D.mode; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+  gfx.forEach((b) => b.addEventListener('click', () => { Finish3D.mode = b.dataset.gfx; renderGfx(); }));
+  renderGfx();
 
   // ページ非表示中はゲームループを止める
   document.addEventListener('visibilitychange', () => {

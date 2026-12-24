@@ -304,7 +304,7 @@ const Hall3D = (() => {
     V = { hits, ground, guests };
     let jpT = 0, bob = 0;
     return {
-      scene, camera, exposure: 1.1,
+      scene, camera, exposure: 1.1, shade: 2,
       update(dt, t) {
         move(dt);
         for (const f of ticks) f(t, dt);

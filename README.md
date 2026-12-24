@@ -72,10 +72,11 @@ python -m http.server 8765
 | `pusher.js`, `pusher3d.js` | コインプッシャー（ルール・物理・3D表示） |
 | `hyozan-core.js`, `hyozan.js`, `hyozan-phys.js`, `hyozan3d.js`, `hyozan-sfx.js` | 氷山クルーン |
 | `stage3d.js`, `figures3d.js`, `decor.js` | 3Dの台の共通部分、ペンギンと図鑑のフィギュア、画面まわりの絵（看板・床・化粧板） |
-| `finish3d.js` | 3Dの仕上げ（接地の影と、明るい所のにじみ。重い端末では自動で軽くする） |
+| `finish3d.js` | 3Dの仕上げ（接地の影と、明るい所のにじみ。描く時間を測って、台ごとに画質を自動で選ぶ。ページの下の「画質」で固定もできる） |
 | `slot3d.js`, `dice3d.js`, `bingo3d.js`, `toss3d.js`, `catch3d.js`, `gacha3d.js` | 各ゲームの台と演出（3D） |
 | `hall.js`, `hall3d.js` | フロア（歩いて台を選ぶ、最初の画面。操作と案内図・3Dの部屋と台） |
 | `sushi.js`, `sushi3d.js` | 流氷亭（ルール・3Dの台） |
+| `deck.js` | 操作パネルの共通の動き（スペースキーと、絵を押したときの大きいボタン）、結果の直前の鼓動の演出 |
 | `booth.js` | 新しい8台の共通の枠（ベット・ボタン・表示・払い出し・時間、台の部品） |
 | `seal.js`, `crane.js`, `roulette.js`, `poker.js`, `smart.js`, `fish.js`, `hockey.js`, `cave.js` | 新しい8台（ルールと3D） |
 | `slot.js`, `dice.js`, `ranking.js` | ペンギンスロット、チンチロ、ランキング |

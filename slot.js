@@ -42,7 +42,7 @@
   const ctx = setupCanvas(cv, W, H);
   const el = {
     lever: $('#slLever'), stops: $$('.sl-stop'), auto: $('#slAuto'), msg: $('#slMsg'), lamp: $('#slLamp'), role: $('#slRole'),
-    in: $('#slIn'), won: $('#slWon'), net: $('#slNet'), best: $('#slBest'), cost: $('#slCost'),
+    in: $('#slIn'), won: $('#slWon'), net: $('#slNet'), best: $('#slBest'),
   };
 
   let bet = 10, auto = false;
@@ -161,7 +161,7 @@
     const done = reels.filter((x) => x.mode === 'done').length;
     if (done === 2) {                                   // 2本そろって、レア絵柄：リーチ目
       const c = reels.filter((x) => x.mode === 'done').map((x) => symAt(reels.indexOf(x), x.f));
-      if (c[0] === c[1] && ['peng', 'berg', 'bar', 'seven'].includes(c[0]) && reels.some((x) => x.mode === 'spin')) { Sfx.reach(); Slot3D.near(true); say('リーチ目'); }
+      if (c[0] === c[1] && ['peng', 'berg', 'bar', 'seven'].includes(c[0]) && reels.some((x) => x.mode === 'spin')) { Sfx.reach(); Slot3D.near(true); say('リーチ目'); Thrill.on(2); }
     }
     if (done === 3) finish();
     refreshButtons();
@@ -212,7 +212,7 @@
   }
 
   function finish() {
-    Sfx.reelSpin(false);
+    Sfx.reelSpin(false); Thrill.off();
     const c = reels.map((r, i) => symAt(i, r.f));
     const aligned = c[0] === c[1] && c[1] === c[2];
     const mult = aligned ? MULT[c[0]] : 0;
@@ -305,9 +305,10 @@
 
   function refreshButtons() {
     const spinning = phase === 'spin';
-    el.lever.disabled = spinning || Wallet.get() < bet;
+    const n = spinning ? reels.findIndex((r) => r.mode === 'spin') : -1;          // 回っている間は、同じボタンで、左から順に止める
+    el.lever.textContent = n >= 0 && !auto ? `${'左中右'[n]}を止める` : spinning ? '回転中' : `レバー（${fmt(bet)}）`;
+    el.lever.disabled = spinning ? n < 0 || auto : Wallet.get() < bet;
     el.stops.forEach((b, i) => { b.disabled = !(spinning && reels[i].mode === 'spin') || auto; });
-    el.cost.textContent = fmt(bet);
     $$('.chip[data-slbet]').forEach((b) => { b.classList.toggle('active', Number(b.dataset.slbet) === bet); b.disabled = spinning; });
   }
 
@@ -319,14 +320,17 @@
     if (on && (phase === 'idle' || phase === 'pay')) autoT = setTimeout(() => { if (auto) start(); }, 300);
   }
 
-  el.lever.addEventListener('click', start);
+  const stopNext = () => { const i = reels.findIndex((r) => r.mode === 'spin'); if (i >= 0 && !auto) stopReel(i); };
+  let eat = false;                                     // 押した瞬間に止めるので、そのあとの click は使わない
+  el.lever.addEventListener('pointerdown', () => { eat = phase === 'spin'; if (eat) stopNext(); });
+  el.lever.addEventListener('click', () => { if (eat) { eat = false; return; } if (phase === 'spin') stopNext(); else start(); });
   el.stops.forEach((b, i) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); stopReel(i); }));
   $$('.chip[data-slbet]').forEach((b) => b.addEventListener('click', () => { if (phase !== 'spin') { bet = Number(b.dataset.slbet); refreshButtons(); } }));
   el.auto.addEventListener('click', () => setAuto(!auto));
   window.addEventListener('keydown', (e) => {          // スペース：レバー → 左 → 中 → 右 の順に
     if (!cv.offsetParent || e.repeat || e.target !== document.body || e.key !== ' ') return;
     e.preventDefault();
-    if (phase === 'spin') { const i = reels.findIndex((r) => r.mode === 'spin'); if (i >= 0 && !auto) stopReel(i); }
+    if (phase === 'spin') stopNext();
     else start();
   });
   Wallet.onChange(refreshButtons);

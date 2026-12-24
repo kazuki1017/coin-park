@@ -208,8 +208,8 @@
     const rect = cv.getBoundingClientRect();
     return ((e.clientX - rect.left) / rect.width) * W;
   }
-  cv.addEventListener('pointermove', (e) => { if (state === 'playing') basketX = pointerToX(e); });
-  cv.addEventListener('pointerdown', (e) => { if (state === 'playing') basketX = pointerToX(e); });
+  // 絵の外へはみ出しても、カップはついてくる
+  for (const n of ['pointermove', 'pointerdown']) window.addEventListener(n, (e) => { if (state === 'playing' && cv.offsetParent) basketX = pointerToX(e); });
 
   window.addEventListener('keydown', (e) => {
     if (!cv.offsetParent) return;

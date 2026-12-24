@@ -6,7 +6,7 @@
  */
 (() => {
   const ROWS = 8, mult = (n) => (n ? Math.floor(0.94 * Math.pow(1.5, n) * 100) / 100 : 0), GX = 2.7, GZ = 3.4, px = (c) => (c - 1) * GX, pz = (r) => -r * GZ;
-  const S = { on: false, row: 0, col: 1, bad: [], mv: 0, from: [0, 0], to: [0, 0], fall: 0, gone: [], next: null, open: false };
+  const S = { on: false, row: 0, col: 1, bad: [], mv: 0, ck: 0, from: [0, 0], to: [0, 0], fall: 0, gone: [], next: null, open: false };
   let A = null;
   const step = [['左', 0], ['まん中', 1], ['右', 2]].map(([n, i]) => { const e = Booth.btn('seg', n); e.addEventListener('click', () => go(i)); return e; }), ladder = Booth.mk('div', 'cv-lad'), rungs = Array.from({ length: ROWS }, (_, i) => { const e = Booth.mk('span', '', `×${mult(i + 1)}`); ladder.append(e); return e; });
   const b = Booth.open('cave', {
@@ -23,7 +23,7 @@
   }
   function go(c) { if (!S.on || S.mv) return; S.next = c; S.mv = 0.001; S.from = [S.row ? px(S.col) : 0, pz(S.row)]; S.to = [px(c), pz(S.row + 1)]; Sfx.step(); render(); }
   function land() {
-    S.mv = 0; S.row++; S.col = S.next; const r = S.row - 1;
+    Thrill.off(); S.ck = 0; S.mv = 0; S.row++; S.col = S.next; const r = S.row - 1;
     if (S.bad[r] === S.col) { S.fall = 0.001; S.gone.push([r, S.col]); S.on = false; Sfx.thud(0.8, 0.7); Sfx.splash(); Haptics.buzz([40, 40, 120]); const n = S.row - 1; S.row = 0; A.reveal(); b.pay(0); b.say(`薄氷だった　${n}段まで`, 'lose'); b.lock(true, '入る'); render(); b.after(2.4, () => { b.lock(false); }); return; }
     Sfx.combo(S.row); Haptics.buzz(12); b.pop(`×${mult(S.row)}`, px(S.col), 3, pz(S.row), S.row > 3 ? 'big' : '');
     if (S.row === ROWS) { S.open = true; take(); return; }
@@ -31,7 +31,7 @@
   }
   function take() { const n = S.row, got = b.pay(b.cost * mult(n)); S.on = false; A.reveal(); A.coins.emit(Math.min(60, 8 + n * 6), [px(S.col), 1, pz(n) + 1], { spread: [3, 0.2, 1], up: 9, out: 3, life: 2.4 }); if (n >= 5) A.paper.emit(80, [0, 7, pz(n)], { spread: [8, 1, 4], up: 0, out: 1, life: 4 }); b.say(`${n}段　×${mult(n)}　${Booth.num(got)}枚`, 'win'); b.lock(true, '入る'); render(); b.after(1.8, () => { b.lock(false); }); }
   [['Digit1', 0], ['Digit2', 1], ['Digit3', 2], ['ArrowLeft', 0], ['ArrowUp', 1], ['ArrowRight', 2]].forEach(([k, i]) => b.key(k, () => go(i)));
-  b.box.addEventListener('pointerdown', (e) => { if (!S.on || S.mv || !A) return; const h = b.hit(e, A.pads[S.row]); if (h) go(h.object.userData.c); });
+  b.box.addEventListener('pointerdown', (e) => { if (!S.on || S.mv || !A) return; const h = b.hit(e, A.pads[S.row]), c = h ? h.object.userData.c : b.near(e, [0, 1, 2].map((q) => [px(q), 0.1, pz(S.row + 1)]), 0.6); if (c >= 0) go(c); });      // 氷から少しずれても、いちばん近い列へ
 
   function build() {
     const { scene, camera } = Booth.hall({ fov: 40, w: 360, h: 330, cam: [0, 6, 9], at: [0, 0.6, -3], r: 16, env: 'snow', bg: 0x071826, sun: [4, 14, 6], k: 0.8, hemi: 0.55 }); scene.fog = new THREE.Fog(Stage.lin(0x0d2c40), 12, 42);
@@ -59,9 +59,13 @@
       scene, camera, exposure: 1.05,
       update(dt, t) {
         let x = S.row ? px(S.col) : 0, z = pz(S.row), y = 0;
-        if (S.mv) { S.mv += dt / 0.42; const k = Math.min(1, S.mv); x = S.from[0] + (S.to[0] - S.from[0]) * k; z = S.from[1] + (S.to[1] - S.from[1]) * k; y = Math.sin(k * Math.PI) * 1.3; pg.root.rotation.y = Math.PI + Math.atan2(S.to[0] - S.from[0], -(S.to[1] - S.from[1])) * -1; if (S.mv >= 1) land(); }
+        if (S.mv) { S.mv += dt / 0.42; const k = Math.min(1, S.mv); x = S.from[0] + (S.to[0] - S.from[0]) * k; z = S.from[1] + (S.to[1] - S.from[1]) * k; y = Math.sin(k * Math.PI) * 1.3; pg.root.rotation.y = Math.PI + Math.atan2(S.to[0] - S.from[0], -(S.to[1] - S.from[1])) * -1; if (S.mv >= 1) {          // のった氷が、きしむ。奥の段ほど、長く待つ
+            const f = floes[S.row][S.next]; if (!S.ck) { Sfx.thud(0.4, 1.1); Sfx.clink(0.25, 0.6, 0.08, true); Thrill.on(S.row > 2 ? 2 : 1); }
+            S.ck += dt; y = 0; pg.root.rotation.z = Math.sin(S.ck * 26) * 0.05; f.creak = Math.sin(S.ck * 30) * 0.05;
+            if (S.ck > 0.4 + S.row * 0.09) { f.creak = 0; pg.root.rotation.z = 0; land(); }
+          } }
         if (S.fall) { S.fall += dt; const [r, c] = S.gone[0]; x = px(c); z = pz(r + 1); y = -Math.min(3.4, S.fall * S.fall * 7); floes[r][c].sink = Math.min(1, S.fall * 1.6); if (S.fall > 2.2) S.fall = 0; }
-        floes.forEach((row, r) => row.forEach((f, c) => { f.m.position.y = Math.sin(t * 1.2 + r * 1.7 + c * 2.1) * 0.05 - f.sink * 1.6; f.m.rotation.x = f.sink * 0.5; f.m.rotation.z = f.sink * 0.4; f.m.material.opacity = 1 - f.sink * 0.8; f.m.material.color.setHex(f.bad ? 0xe08a78 : 0xffffff); }));
+        floes.forEach((row, r) => row.forEach((f, c) => { f.m.position.y = Math.sin(t * 1.2 + r * 1.7 + c * 2.1) * 0.05 - f.sink * 1.6; f.m.rotation.x = f.sink * 0.5; f.m.rotation.z = f.sink * 0.4 + (f.creak || 0); f.m.material.opacity = 1 - f.sink * 0.8; f.m.material.color.setHex(f.bad ? 0xe08a78 : 0xffffff); }));
         pg.root.position.set(x, y + 0.02, z); pg.pose(S.on ? 'idle' : S.open ? 'win' : 'idle', t, dt);
         mark.forEach((m, c) => { m.visible = S.on && !S.mv && S.row < ROWS; m.position.set(px(c), 0.12, pz(S.row + 1)); m.material.opacity = 0.55 + Math.sin(t * 5) * 0.3; });
         fl.forEach((f, i) => { f.scale.set(1, 1 + Math.sin(t * 13 + i * 2) * 0.18, 1); }); cz += (z - cz) * Math.min(1, dt * 3.4); l1.position.z = cz + 1; l2.position.z = cz - 8; lid.rotation.x += ((S.open ? -1.5 : 0) - lid.rotation.x) * Math.min(1, dt * 5);

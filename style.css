@@ -412,12 +412,13 @@ canvas[hidden] { display: none; }
 .hy-lv { padding: 5px 14px; border-color: #ffb08a; color: #ffb08a; }
 .hy-sw[aria-checked="true"] { background: #7a2418; border-color: #ff7a55; color: #fff; }
 .hy-sw[aria-checked="true"] i { background: #ffb08a; transform: translateX(0); }
-.hy-stage.tense { animation: hyTense .5s ease-in-out infinite alternate; }
-.hy-stage.rcont { animation: hyCont 1s ease-out 1; }
-.hy-stage.rend { animation: hyEnd 1s ease-out 1; }
-@keyframes hyCont { 0% { box-shadow: inset 0 0 0 3px #2fd6b0, 0 0 0 2px #0a1c36, inset 0 0 40px 8px rgba(47,214,176,.3); } 100% { box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36, inset 0 0 0 0 rgba(47,214,176,0); } }
-@keyframes hyEnd { 0% { box-shadow: inset 0 0 0 3px #b8503a, 0 0 0 2px #0a1c36, inset 0 0 40px 8px rgba(184,80,58,.28); } 100% { box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36, inset 0 0 0 0 rgba(226,74,44,0); } }
-@keyframes hyTense { from { box-shadow: inset 0 0 0 2px #7fd0ff, 0 0 0 2px #0a1c36, inset 0 0 30px 4px rgba(255,216,77,0); } to { box-shadow: inset 0 0 0 2px #ffd84d, 0 0 0 2px #0a1c36, inset 0 0 30px 4px rgba(255,216,77,.35); } }
+/* 光るふちは、絵の上に重ねた1枚の、濃さだけを動かす（影そのものを動かすと、全画面で重い） */
+.hy-stage::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; opacity: 0; pointer-events: none; }
+.hy-stage.tense::after { box-shadow: inset 0 0 0 4px #ffd84d, inset 0 0 60px 6px rgba(255,216,77,.4); animation: hyTense .5s ease-in-out infinite alternate; }
+.hy-stage.rcont::after { box-shadow: inset 0 0 0 6px #2fd6b0, inset 0 0 90px 14px rgba(47,214,176,.45); animation: hyEdge 1s ease-out 1; }
+.hy-stage.rend::after { box-shadow: inset 0 0 0 6px #b8503a, inset 0 0 90px 14px rgba(184,80,58,.45); animation: hyEdge 1s ease-out 1; }
+@keyframes hyEdge { from { opacity: 1; } to { opacity: 0; } }
+@keyframes hyTense { from { opacity: 0; } to { opacity: 1; } }
 
 /* ───── 筐体のガラス越しに見ているような、映り込みとふちの暗さ ───── */
 .canvas-box:has(#pusherGl:not([hidden]))::after {
@@ -478,8 +479,8 @@ footer { border-top: 1px dashed rgba(244,236,218,.3); margin-top: 18px; padding-
 #hySet.on b { color: #ffb08a; }
 
 /* 画面の光（フラッシュ・脈動）を、控えめにする：サイトの設定「控えめ」／OSの「視覚効果を減らす」 */
-.hy-stage.calm.tense, .hy-stage.calm.rcont, .hy-stage.calm.rend { animation: none; }
-@media (prefers-reduced-motion: reduce) { .hy-stage.tense, .hy-stage.rcont, .hy-stage.rend { animation: none; } }
+.hy-stage.calm::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .hy-stage.tense::after, .hy-stage.rcont::after, .hy-stage.rend::after { animation: none; } }
 
 /* ───── 2026-12 追加：タブ（8個）・共通ジャックポット・イベント・新しいゲーム ───── */
 .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
@@ -902,7 +903,11 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .dock .game.active .canvas-box, .dock .game.active .hy-stage { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; overflow: hidden; }
 .dock .canvas-box > .stage3d, .dock #pusherGl, .dock .hy-stage.gl #hyGl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto !important; border-radius: 0; }
 .dock .canvas-box > .over, .dock .canvas-box > .overlay, .dock .canvas-box #pusherCv.overlay, .dock .hy-stage.gl #hyCv { position: absolute; left: var(--fx); top: var(--fy); right: auto; bottom: auto; width: var(--fw); height: var(--fh); }
-.dock .canvas-box > .bigwin, .dock .canvas-box > .banner, .dock .hy-stage > .bigwin { left: calc(var(--fx) + var(--fw) / 2); }
+.dock canvas.wide { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }
+.dock .canvas-box > .banner { left: calc(var(--fx) + var(--fw) / 2); }
+.dock .canvas-box > .bigwin, .dock .hy-stage > .bigwin { left: var(--fx); top: var(--fy); right: auto; bottom: auto; width: var(--fw); height: var(--fh); white-space: nowrap; }
+.dock .bigwin b { font-size: clamp(2.6rem, 6vw, 5.4rem); } .dock .bigwin span { font-size: clamp(1.2rem, 2.4vw, 2rem); }
+.dock .canvas-box:has(#pusherGl:not([hidden]))::after { display: none; }
 .dock .hy-stage > .hy-fast { left: calc(var(--fx) + 8px); right: auto; top: calc(var(--fy) + 8px); }
 .dock .lead { display: none; }
 .dock .hy-app { max-width: none; }
@@ -986,3 +991,104 @@ body.chal #addCoins { display: none; }
 @media (max-width: 480px) { .chal-hud { gap: 5px; padding: 3px 5px; } .chal-hud b { display: none; } }
 .rk-last[hidden], .rk-now[hidden], .rk-rules[hidden] { display: none; }
 @media (max-width: 480px) { body.chal #vib { display: none; } .chal-hud { white-space: nowrap; } }
+
+/* ───── 操作パネル（deck）：どの台も「案内 → 選ぶ → ベット → 大きいボタン」の順。押す所は、大きく ───── */
+[hidden] { display: none !important; }
+.deck.active { display: flex; flex-direction: column; }
+.deck.active > * { flex: none; width: 100%; box-sizing: border-box; order: 2; }
+.deck.active > .lead { order: -3; } .deck.active > .views, .deck.active > .hud { order: -2; } .deck.active > .canvas-box, .deck.active > .hy-app { order: -1; }
+.deck.active > .msg { order: 1; } .deck.active > .bets { order: 5; } .deck.active > .controls { order: 6; }
+.deck.active > .history { order: 7; } .deck.active > .stats { order: 8; } .deck.active > .howto { order: 9; }
+.deck > .msg { display: grid; place-items: center; max-width: 520px; min-height: 48px; margin: 12px auto 4px; padding: 8px 12px; border-radius: 4px; background: #120a06; color: #ffe3b0; font-size: 1.08rem; line-height: 1.4; text-align: center; }
+.deck > .msg.win { background: #1d4a30; color: #e4ffd9; } .deck > .msg.lose { color: #ff9c80; }
+.deck > .row { max-width: 520px; margin: 8px auto; gap: 8px; }
+.deck > .bets { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); }
+.deck > .bets .chip { min-width: 0; min-height: 48px; padding: 4px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.deck .chip.poor:not(.active) { opacity: .42; }
+.deck > .row:not(.bets):not(.controls) > .seg { flex: 1 1 0; min-width: 0; min-height: 50px; padding: 6px 4px; font-size: 1.02rem; }
+.deck > .controls > .primary { flex: 1 1 100%; min-height: 62px; padding: 8px 12px; font-size: 1.28rem; line-height: 1.25; }
+.deck > .controls > .seg { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 6px; }
+.deck > #ssErase { width: auto; min-height: 40px; margin: 0 auto 4px; padding: 6px 18px; }
+.deck .pick .seg { min-height: 60px !important; font-size: 1.4rem !important; font-weight: 900; }
+.deck .bt-hold, .deck .sl-stop, #hrCheer { touch-action: none; }
+.deck .sl-stop { flex: 1; min-width: 0; min-height: 64px; font-size: 1.3rem; }
+.deck .pk-keep .seg { display: grid; place-content: center; max-width: none; } .pk-keep small { display: block; font-size: .72rem; opacity: .8; }
+.deck .rl-c { min-height: 38px; font-size: 1.02rem; } .deck .rl-c.star { min-height: 34px; }
+.deck .hr-row { min-height: 40px; }
+.fs-gauge.sm .fs-bar { top: 3px; bottom: 3px; height: auto; } .fs-gauge.sm .fs-pin { height: 100%; background: #fff; }
+.primary.now { background: #ffd23a !important; color: #2b1a10; }
+.bt-pop.hit { font-size: 5rem; color: #ffd23a; }
+@media (hover: hover) and (pointer: fine) {
+  .deck .primary[data-key]:not(:disabled)::after { content: "スペース"; margin-left: 10px; padding: 2px 7px; border-radius: 3px; background: rgba(18, 10, 6, .42); color: #fff6e0; font-size: .62rem; font-weight: 700; letter-spacing: 0; vertical-align: middle; white-space: nowrap; }
+}
+/* 結果の直前：画面のふちが、鼓動に合わせて暗くなる */
+.thrill { position: absolute; inset: 0; z-index: 3; pointer-events: none; visibility: hidden; opacity: .55; background: radial-gradient(ellipse at center, transparent 48%, rgba(10, 4, 2, .82) 100%); }
+.thrill.on { visibility: visible; } .thrill.hot { background: radial-gradient(ellipse at center, transparent 42%, rgba(74, 10, 4, .86) 100%); }
+
+/* 全画面 */
+.dock .game.deck { --dw: clamp(320px, 27vw, 480px); height: 100%; padding: 70px 18px 18px; }
+.dock .top { width: clamp(320px, 27vw, 480px); }
+.dock .deck > * { max-width: none; }
+.dock .deck > .msg { margin-top: auto; min-height: 72px; font-size: clamp(1.05rem, 1.15vw, 1.35rem); }
+.dock .deck > .howto { margin: 12px 0 auto; }
+.dock .deck > .stats { gap: 6px 16px; margin-top: 12px; font-size: .92rem; }
+.dock .deck > .row { margin: 9px 0; }
+.dock .deck > .controls { bottom: 0; padding: 8px; }
+.dock .deck > .bets .chip { min-height: 54px; font-size: 1.15rem; }
+.dock .deck > .controls > .primary { min-height: 74px; font-size: 1.42rem; }
+.dock .deck .bt-hold { min-width: 0; } .dock .deck .hr-row { min-height: 44px; font-size: 1rem; } .dock .deck .rl-c { min-height: 44px; }
+.dock .floorbar .seg { min-height: 46px; padding: 8px 18px; font-size: 1rem; }
+.dock .overlay h2 { font-size: 2.4rem; } .dock .overlay p { font-size: 1.25rem; } .dock .overlay .primary { min-height: 74px; padding: 10px 48px; font-size: 1.5rem; }
+.dock .deck > .hud { margin-top: auto; flex-direction: column; gap: 8px; font-size: 1.3rem; } .dock .deck > .hud b { font-size: 2rem; } .dock #game-catch { padding-bottom: 40vh; }
+.dock .bt-hud > b { font-size: 1.5rem; padding: 6px 16px; } .dock .bt-pop { font-size: 2.8rem; } .dock .bt-pop.big { font-size: 3.6rem; } .dock .bt-pop.hit { font-size: 8rem; }
+.dock .bt-hud .fs-gauge { width: 80%; height: 40px; } .dock .fs-gauge:not(.sm) .fs-safe { height: 22px; } .dock .fs-gauge:not(.sm) .fs-pin { height: 30px; width: 8px; } .dock .fs-gauge:not(.sm) .fs-bar { height: 8px; }
+@media (min-aspect-ratio: 1/1) and (min-height: 700px) {
+  .dock .deck .dc-rows > div { padding: 9px 14px; font-size: 1.15rem; } .dock .deck .dc-rows b { font-size: 1.3rem; } .dock .deck .dc-rows small, .dock .deck .dc-rows small b { font-size: .95rem; }
+  .dock .deck .pk-pay { font-size: .95rem; gap: 3px; } .dock .deck .pk-pay div { padding: 5px 12px; } .dock .deck .cv-lad { font-size: 1.02rem; gap: 5px; } .dock .deck .cv-lad span { padding: 9px 0; text-align: center; }
+  .dock .deck .hr-form, .dock .deck .hr-pop { font-size: .86rem; } .dock .deck .hr-odds { font-size: 1.05rem; } .dock .deck .hr-no { width: 28px; height: 28px; font-size: .95rem; }
+  .dock .deck .power { min-height: 72px; font-size: .95rem; } .dock .deck .power .pw-name, .dock .deck .power .pw-cost { font-size: .92rem; } .dock .deck .views .chip { min-height: 42px; font-size: .98rem; }
+  .dock .deck .ss-slip { font-size: 1.05rem; } .dock .deck .ss-odds { font-size: 1.15rem; } .dock .deck .ss-key { font-size: .95rem; } .dock .deck .ss-key small { font-size: .8rem; }
+  .dock .deck .bn-lab { font-size: .85rem; } .dock .deck .bn-info b { font-size: 1.35rem; } .dock .deck .streak { font-size: 1.15rem; text-align: center; } .dock .deck .streak b { font-size: 1.8rem; }
+}
+.dock .deck > .history { margin-bottom: auto; }
+.deck .rl-side { grid-template-columns: repeat(6, 1fr); } .deck .rl-side .rl-c { grid-column: span 2; } .deck .rl-side .rl-c:nth-child(n+7) { grid-column: span 3; }
+.deck > .sm-pow { order: 6; position: relative; max-width: 520px; height: 34px; margin: 8px auto; } .sm-pow .fs-gauge { inset: 0; width: 100%; height: 100%; transform: none; }
+/* 氷山クルーン：外の箱をほどいて、同じ順に並べる */
+.dock #game-hyozan .hy-app { display: contents; }
+.dock #game-hyozan .hy-hud { order: 2; margin: 6px 0; } .dock #game-hyozan .hy-panel b { font-size: 1.7rem; } .dock #game-hyozan .hy-panel span { font-size: .8rem; }
+.dock #game-hyozan .hy-ctrl { order: 6; margin: 8px 0; flex-direction: column; align-items: stretch; } .dock #game-hyozan .hy-side { order: 2; grid-template-columns: 1fr 1fr; } .dock #hyBetBtn { display: none; }
+.dock #game-hyozan .hy-cam { min-height: 52px; font-size: .8rem; } .dock #game-hyozan .hy-launch { width: 100%; height: 88px; border-radius: 14px; } .dock #game-hyozan .hy-launch span { transform: none; font-size: 1.6rem; } .dock #game-hyozan .hy-launch br { display: none; }
+.dock #game-hyozan .hy-set { order: 7; max-width: none; } .dock .hy-stage > .hy-fast { left: calc(var(--fx) + var(--fw) - 92px); top: calc(var(--fy) + 8px); min-height: 44px; padding: 8px 18px; font-size: 1rem; }
+@media (max-aspect-ratio: 1/1) {
+  .dock .game.deck { --dw: 100%; height: auto; max-height: 48vh; padding: 8px 10px; }
+  .dock .top { width: auto; }
+  .dock .deck > .msg { margin: 2px 0 4px; min-height: 40px; padding: 5px 10px; font-size: .98rem; } .dock .deck > .row { margin: 5px 0; }
+  .dock .deck > .bets .chip { min-height: 44px; font-size: 1rem; } .dock .deck > .controls { padding: 5px; } .dock .deck > .controls > .primary { min-height: 56px; font-size: 1.2rem; }
+  .dock .deck .rl-c { min-height: 36px; } .dock .deck .rl-c.star { min-height: 30px; } .dock .deck .hr-row { min-height: 38px; font-size: .9rem; }
+  .dock .floorbar .seg { min-height: 40px; padding: 6px 12px; font-size: .88rem; }
+  .dock .deck > .hud { flex-direction: row; font-size: 1rem; } .dock .deck > .hud b { font-size: 1.3rem; } .dock #game-catch { padding-bottom: 8px; }
+  .dock .overlay h2 { font-size: 1.6rem; } .dock .overlay p { font-size: .98rem; } .dock .overlay .primary { min-height: 58px; font-size: 1.2rem; }
+  .dock .bt-hud > b { font-size: 1.1rem; } .dock .bt-pop { font-size: 2rem; } .dock .bt-pop.big { font-size: 2.6rem; } .dock .bt-pop.hit { font-size: 5rem; } .dock .fs-gauge { height: 34px; }
+  .dock #game-hyozan .hy-launch { height: 62px; } .dock #game-hyozan .hy-launch span { font-size: 1.25rem; } .dock #game-hyozan .hy-panel b { font-size: 1.2rem; } .dock #game-hyozan .hy-cam { min-height: 44px; }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .dock .game.deck { --dw: clamp(260px, 36vw, 340px); padding: 52px 10px 8px; } .dock .top { width: clamp(260px, 36vw, 340px); }
+  .dock .deck > .msg { min-height: 36px; padding: 4px 8px; font-size: .88rem; } .dock .deck > .row { margin: 4px 0; } .dock .deck > .bets .chip { min-height: 38px; font-size: .92rem; } .dock .deck > .row:not(.bets):not(.controls) > .seg { min-height: 38px; font-size: .84rem; }
+  .dock .deck > .controls { padding: 4px; } .dock .deck > .controls > .primary { min-height: 48px; font-size: 1.05rem; } .dock .deck > .controls > .seg { min-height: 36px; font-size: .84rem; }
+  .dock .deck .rl-c { min-height: 32px; } .dock .deck .sl-stop { min-height: 44px; font-size: 1.05rem; } .dock .floorbar .seg { min-height: 38px; padding: 5px 11px; font-size: .84rem; }
+  .dock .overlay { padding: 8px; gap: 4px; } .dock .overlay h2 { font-size: 1.2rem; } .dock .overlay p { font-size: .78rem; margin: 0; line-height: 1.4; } .dock .overlay .primary { min-height: 44px; font-size: 1rem; }
+  .dock .deck > .hud { gap: 2px; font-size: .9rem; } .dock .deck > .hud b { font-size: 1.1rem; } .dock #game-catch { padding-bottom: 8px; }
+  .dock #game-hyozan .hy-launch { height: 52px; } .dock #game-hyozan .hy-launch span { font-size: 1.1rem; } .dock #game-hyozan .hy-panel b { font-size: 1.05rem; } .dock .bt-pop.hit { font-size: 4rem; } .dock .bt-pop { font-size: 1.7rem; } .dock .fs-gauge { height: 28px; }
+}
+
+/* 先に枚数を決める台は、ベットを上に */
+#game-roulette.deck > .msg, #game-sushi.deck > .msg { order: 0; } #game-roulette.deck > .bets, #game-sushi.deck > .bets { order: 1; }
+@media (max-aspect-ratio: 1/1) {
+  .dock #game-roulette, .dock #game-horse, .dock #game-sushi, .dock #game-bingo { max-height: 54vh; }
+  .dock #game-bingo > .msg { order: 0; } .dock #game-bingo > .bets { order: 1; } .dock .bn-cards { margin-bottom: 4px; }
+  .dock #game-roulette > .controls { flex-wrap: nowrap; } .dock #game-roulette > .controls > .primary { flex: 3 1 0; } .dock #game-roulette > .controls > .seg { font-size: .84rem; }
+  .dock .deck .rl-c { min-height: 32px; padding: 3px 2px; } .dock .deck .rl-c.star { min-height: 26px; } .dock .rl-nums { margin: 5px auto 4px; }
+  .dock #hrList { grid-template-columns: 1fr 1fr; max-width: none; margin: 4px 0; } .dock #hrList .hr-form, .dock #hrList .hr-pop { display: none; } .dock #hrList .hr-row { padding: 4px 6px; font-size: .8rem; }
+  .dock #game-horse > .views { margin: 0 0 2px; }
+  .dock #game-hyozan > .bets { grid-template-columns: repeat(7, 1fr); } .dock #hyAuto { min-width: 0; padding: 2px; font-size: .8rem; }
+}

@@ -14,26 +14,29 @@
   };
   for (let i = 0; i < N; i++) KIND['n' + i] = [i ? String(i) : '★', 23, (n) => n === i];
   let bets = {}, last = {}, A = null;
-  const total = () => Object.values(bets).reduce((a, v) => a + v, 0), S = { t: -1, to: 0, hist: [], dur: 5.4 };
+  const total = () => Object.values(bets).reduce((a, v) => a + v, 0), S = { t: -1, to: 0, hist: [], dur: 6.6 }, sum = (o) => Object.values(o).reduce((a, v) => a + v, 0);
+  let ops = [];                                              // 置いた順（1つ戻す、のため）
 
   const cells = {}, cell = (id, cls = '') => { const e = Booth.btn('rl-c ' + cls, KIND[id][0]), n = Booth.mk('i'); e.append(n); n.hidden = true; e.addEventListener('click', () => put(id)); cells[id] = [e, n]; return e; };
   const grid = Booth.mk('div', 'rl-nums'); grid.append(cell('n0', 'star')); for (let i = 1; i < N; i++) grid.append(cell('n' + i, 'c' + colorOf(i)));
   const side = Booth.mk('div', 'rl-side'); for (const k of ['c0', 'c1', 'c2', 'r0', 'r1', 'r2', 'odd', 'even']) side.append(cell(k, k[0] === 'c' ? k : ''));
-  const same = Booth.btn('seg', '前と同じ'), wipe = Booth.btn('seg', '消す'); side.append(wipe);
+  const undo = Booth.btn('seg', '1つ戻す'), wipe = Booth.btn('seg', '全部消す');
   const b = Booth.open('roulette', {
     lead: '数字、色、奇数・偶数に、チップを置いて回す。',
-    w: 360, h: 300, bets: [10, 50, 100, 500], go: '回す', cost: () => total(), hello: '置く枚数を選んで、数字や色を押す。', start, keys: [same], panel: [grid, side],
+    w: 360, h: 300, bets: [10, 50, 100, 500], go: '回す', cost: () => total() || sum(last), text: () => (total() ? `回す（${Booth.num(total())}）` : sum(last) ? `前と同じ賭けで回す（${Booth.num(sum(last))}）` : '数字や色を選ぶ'), hello: '枚数を選んで、数字や色を押す。', start, keys: [undo, wipe], panel: [grid, side],
     rules: ['ベットの枚数を選んでから、マスを押すと、その枚数のチップが置かれます。何か所でも置けます。', 'ポケットは25。1〜24と、星（★）です。色は、青・緑・紫が8つずつ。', '配当（置いた枚数に対する倍率）：数字・★ ×23 ／ 色 ×2.8 ／ 1–8・9–16・17–24 ×2.8 ／ 奇数・偶数 ×1.9。', '★に入ると、★に置いたチップだけが当たりです。', 'どのポケットにも同じ確率で入ります。還元率は、置く場所により90〜92%です。'],
     build,
   });
-  function render() { for (const [id, [e, n]] of Object.entries(cells)) { n.hidden = !bets[id]; n.textContent = bets[id] ? Booth.num(bets[id]) : ''; e.classList.toggle('on', !!bets[id]); e.disabled = b.busy; } wipe.disabled = b.busy; same.disabled = b.busy || !Object.keys(last).length; b.refresh(); }
-  function put(id) { if (b.busy) return; if (total() + b.bet > Wallet.get()) { b.say('コインが足りません。', 'lose'); return; } bets[id] = (bets[id] || 0) + b.bet; Sfx.coin(); clearWin(); render(); }
+  function render() { for (const [id, [e, n]] of Object.entries(cells)) { n.hidden = !bets[id]; n.textContent = bets[id] ? Booth.num(bets[id]) : ''; e.classList.toggle('on', !!bets[id]); e.disabled = b.busy; } wipe.disabled = undo.disabled = b.busy || !total(); b.refresh(); }
+  function put(id) { if (b.busy) return; if (total() + b.bet > Wallet.get()) { b.say('コインが足りません。', 'lose'); return; } bets[id] = (bets[id] || 0) + b.bet; ops.push([id, b.bet]); Sfx.coin(); clearWin(); render(); }
   const clearWin = () => { for (const [e] of Object.values(cells)) e.classList.remove('win'); };
-  wipe.addEventListener('click', () => { bets = {}; clearWin(); render(); });
-  same.addEventListener('click', () => { bets = { ...last }; clearWin(); Sfx.coin(); render(); });
+  wipe.addEventListener('click', () => { bets = {}; ops = []; clearWin(); render(); });
+  undo.addEventListener('click', () => { const q = ops.pop(); if (!q || b.busy) return; bets[q[0]] -= q[1]; if (bets[q[0]] < 1) delete bets[q[0]]; Sfx.tick(); render(); });
   const settle = (n, put2) => Object.entries(put2).reduce((a, [id, v]) => a + (KIND[id][2](n) ? Math.floor(v * KIND[id][1] + 1e-6) : 0), 0);
   function start() {
-    if (b.busy || !total()) return;
+    if (b.busy) return;
+    if (!total()) bets = { ...last };
+    if (!total()) return;
     if (!b.stake(total())) return;
     last = { ...bets }; S.to = Math.floor(Math.random() * N); clearWin();
     b.lock(true, '回転中'); render(); b.say('回った'); A.spin();
@@ -44,7 +47,7 @@
     for (const [id, [e]] of Object.entries(cells)) if (KIND[id][2](n)) e.classList.add('win');
     b.say(got ? `${nm}　${Booth.num(got)}枚` : `${nm}　ハズレ`, got > b.cost ? 'win' : got ? '' : 'lose');
     if (got > b.cost) { A.coins.emit(Math.min(60, 12 + (got / b.cost) * 4), [0, 1, 4.5], { spread: [7, 0.3, 1], up: 10, out: 3, life: 2.4 }); if (got >= b.cost * 8) A.paper.emit(90, [0, 9, 0], { spread: [12, 1, 6], up: 0, out: 1, life: 4 }); }
-    bets = {}; b.lock(false); render();
+    bets = {}; ops = []; Thrill.off(); b.lock(false); render();
   }
 
   function build() {
@@ -76,7 +79,7 @@
     const mq = Booth.marquee(scene, 'roulette', 6.6, 0, 3.6, -7.7, -0.5);
     const L = []; for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU; L.push([Math.cos(a) * 6.45, -0.16, Math.sin(a) * 6.45]); } const rb = Stage.bulbs(scene, L, 0.09);
     const coins = Stage.medalShower(scene, 0.36, 70, -0.2, 26), paper = Stage.paperShower(scene, 0.3, 90, -0.2, 8);
-    let ang = 0, sp = 0.5, tick = 0, off = 0;
+    let ang = 0, sp = 0.5, tick = 0, off = 0, fz = 0;
     A = { coins, paper, spin() { S.t = 0; off = -TAU * 8 - Math.random() * TAU; tick = 0; } };
     return {
       scene, camera, exposure: 0.95,
@@ -85,7 +88,7 @@
         const pa = (S.to / N) * TAU + ang; let r = 2.88, y = 0.27, a = pa;
         if (S.t >= 0) {
           S.t += dt;
-          const k = Math.min(1, S.t / S.dur), q = Math.pow(1 - k, 2.2); a = pa + off * q;
+          const k = Math.min(1, S.t / S.dur), q = Math.pow(1 - k, 2.5); if (k > 0.5 && !Thrill.level) Thrill.on(1); if (k > 0.78) Thrill.on(2); a = pa + off * q;
           const d = Math.max(0, Math.min(1, (k - 0.55) / 0.3)); r = 5.35 - (5.35 - 2.88) * Stage.ease.inOut(d); y = 1.13 - 0.86 * Stage.ease.inOut(d) + Math.abs(Math.sin(d * 13)) * 0.7 * d * (1 - d) * 2;
           const v = Math.abs(off * q); tick += dt * (2 + v * 0.7); if (k < 0.92 && tick > 0.8) { tick = 0; if (d > 0.1) Sfx.clink(0.3, 1.4, 0, true); else Sfx.ball(); }
           if (S.t >= S.dur + 0.35) { S.t = -1; done(); }
@@ -93,7 +96,10 @@
         bl.position.set(Math.cos(a) * r, y, -Math.sin(a) * r);
         brd.set(...Array.from({ length: 9 }, (_, i) => (S.hist[i] === undefined ? '' : S.hist[i])));
         rb.mode = mq.mode = S.t >= 0 ? 'chase' : 'idle'; rb.tick(t); mq.tick(t); coins.tick(dt); paper.tick(dt);
-        camera.position.x = Math.sin(t * 0.2) * 0.4; camera.lookAt(0, 0.35, -1.5);
+        // 玉が落ちるころ、カメラが玉へ寄る
+        fz += ((S.t > S.dur * 0.5 && !Stage.calm ? 1 : 0) - fz) * Math.min(1, dt * (S.t >= 0 ? 1.1 : 2.2));
+        const f = Stage.ease.inOut(Math.max(0, Math.min(1, fz))), mix = (u, w) => u + (w - u) * f;
+        camera.position.set(mix(Math.sin(t * 0.2) * 0.4, bl.position.x * 0.35), mix(14.6, 10.2), mix(13.4, 9 + bl.position.z * 0.35)); camera.lookAt(mix(0, bl.position.x * 0.5), 0.35, mix(-1.5, bl.position.z * 0.55));
       },
     };
   }

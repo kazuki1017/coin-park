@@ -13,8 +13,8 @@
   const act = Booth.btn('primary bt-hold', '合わせる'), gauge = Booth.mk('div', 'fs-gauge'), safe = Booth.mk('i', 'fs-safe'), pin = Booth.mk('i', 'fs-pin'), bar = Booth.mk('i', 'fs-bar'); gauge.append(safe, pin, bar);
   const b = Booth.open('fish', {
     lead: 'うきが沈んだら、合わせる。糸の張りを見ながら、巻いて釣り上げる。',
-    w: 360, h: 320, bets: [10, 50, 100, 500], go: '糸をおろす', hello: 'ベットを決めて、糸をおろす。', start, keys: [act], release, space: false,
-    rules: ['うきが大きく沈んだら、1秒以内に「合わせる」。小さくゆれるだけのときは、まだ待ちます。', 'かかったら、「巻く」を押している間だけ糸を巻きます。張りが上がりすぎると糸が切れ、ゆるみすぎると逃げられます。', '下の目盛りの針が、緑の間にあるときだけ、魚が近づきます。', `倍率：${FISH.map((f) => `${f[0]} ×${f[2]}`).join(' ／ ')}。`, `かかる割合：${FISH.map((f) => `${f[0]} ${f[1] * 100}%`).join(' ／ ')}。大きい魚ほど、強く引きます。`, 'スペースキーで、すべて操作できます。全部釣り上げたときの還元率は、97%です。'],
+    w: 360, h: 320, bets: [10, 50, 100, 500], go: '糸をおろす', hello: 'ベットを決めて、糸をおろす。', start, swap: act, release, space: false,
+    rules: ['うきが大きく沈んだら、すぐに「合わせる」（絵のどこを押しても、スペースキーでも）。小さくゆれるだけのときは、まだ待ちます。', 'かかったら、「巻く」を押している間だけ糸を巻きます。張りが上がりすぎると糸が切れ、ゆるみすぎると逃げられます。', '下の目盛りの針が、緑の間にあるときだけ、魚が近づきます。', `倍率：${FISH.map((f) => `${f[0]} ×${f[2]}`).join(' ／ ')}。`, `かかる割合：${FISH.map((f) => `${f[0]} ${f[1] * 100}%`).join(' ／ ')}。大きい魚ほど、強く引きます。`, 'スペースキーで、すべて操作できます。全部釣り上げたときの還元率は、97%です。'],
     build,
   });
   b.hud.append(gauge); gauge.hidden = true;
@@ -22,11 +22,12 @@
   btns();
   function start() { if (b.busy || !b.stake()) return; Object.assign(S, { ph: 'cast', t: 0, hold: false }); b.lock(true, '釣り中'); btns(); b.say('糸をおろした'); Sfx.lever(); }
   function press() {
-    if (S.ph === 'wait') { b.say('まだ早い'); S.wait += 0.6; Sfx.tick(); } else if (S.ph === 'bite') { Object.assign(S, { ph: 'reel', t: 0, ten: 0.5, prog: 0.12, hold: true, burst: 0, bt: 0.8, low: 0 }); b.say('かかった'); Sfx.splash(); Haptics.buzz(40); btns(); } else if (S.ph === 'reel') S.hold = true;
+    if (S.ph === 'wait') { b.say('まだ早い'); S.wait += 0.6; Sfx.tick(); } else if (S.ph === 'bite') { Object.assign(S, { ph: 'reel', t: 0, ten: 0.5, prog: 0.12, hold: true, burst: 0, bt: 0.8, low: 0 }); act.classList.remove('now'); b.say('かかった'); Sfx.splash(); Haptics.buzz(40); btns(); } else if (S.ph === 'reel') S.hold = true;
   }
   function release() { S.hold = false; }
-  b.hold(act, press, release); b.key('Space', () => { if (S.ph === 'idle') { if (!b.go.disabled) start(); } else press(); }, release);
+  b.hold(act, press, release); b.hold(b.box, press, release); b.key('Space', () => { if (S.ph === 'idle') { if (!b.go.disabled) start(); } else press(); }, release);
   function end(ok, text) {
+    Thrill.off(); act.classList.remove('now');
     S.ph = ok ? 'show' : 'idle'; S.t = 0; S.hold = false;
     if (ok) { const f = S.f; b.after(0.7, () => { const got = b.pay(b.cost * f[2]); b.say(`${f[0]}　${S.cm}cm　×${f[2]}　${Booth.num(got)}枚`, got > b.cost ? 'win' : ''); if (got > b.cost) A.coins.emit(Math.min(50, 8 + f[2] * 6), [-1, 0.6, 3], { spread: [5, 0.2, 1], up: 9, out: 3, life: 2.4 }); if (f[2] >= 5) A.paper.emit(80, [0, 8, 1], { spread: [12, 1, 6], up: 0, out: 1, life: 4 }); }); b.after(2.6, () => { S.ph = 'idle'; b.lock(false); btns(); }); Sfx.splash(); } else { b.pay(0); b.say(text, 'lose'); b.lock(false); }
     btns();
@@ -73,12 +74,12 @@
       update(dt, t) {
         S.t += dt; let target = 0.12, sink = Math.sin(t * 2.2) * 0.03;
         if (S.ph === 'cast' && S.t > 0.8) { S.ph = 'wait'; S.t = 0; S.wait = 1.8 + Math.random() * 3.6; S.nib = 0.8 + Math.random(); Sfx.splash(); btns(); b.say('アタリを待つ'); }
-        else if (S.ph === 'wait') { S.nib -= dt; if (S.nib < 0.35 && S.nib > 0) sink -= Math.abs(Math.sin(t * 16)) * 0.13; if (S.nib < 0) { S.nib = 0.9 + Math.random() * 1.6; Sfx.tick(); } if (S.t > S.wait) { S.ph = 'bite'; S.t = 0; S.f = pick(); S.cm = Math.round(S.f[3][0] + Math.random() * (S.f[3][1] - S.f[3][0])); b.say('引いてる', 'win'); Sfx.splash(); Haptics.buzz([30, 30, 30]); btns(); } }
-        else if (S.ph === 'bite') { sink = -0.6; target = 0.4; if (S.t > 1.05) end(false, 'えさを取られた'); }
+        else if (S.ph === 'wait') { S.nib -= dt; if (S.nib < 0.35 && S.nib > 0) sink -= Math.abs(Math.sin(t * 16)) * 0.13; if (S.nib < 0) { S.nib = 0.9 + Math.random() * 1.6; Sfx.tick(); } if (S.t > S.wait) { S.ph = 'bite'; S.t = 0; S.f = pick(); S.cm = Math.round(S.f[3][0] + Math.random() * (S.f[3][1] - S.f[3][0])); b.say('いま　合わせる', 'win'); b.pop('！', -0.8, 2.4, 1.6, 'hit'); act.classList.add('now'); Sfx.splash(); Haptics.buzz([30, 30, 30]); btns(); } }
+        else if (S.ph === 'bite') { sink = -0.6; target = 0.4; if (S.t > 1.3) end(false, 'えさを取られた'); }
         else if (S.ph === 'reel') {
           const w = S.f[4]; S.bt -= dt; if (S.bt < 0) { S.burst = S.burst ? 0 : 0.3 + Math.random() * 0.7; S.bt = S.burst ? 0.35 + Math.random() * 0.5 : 0.7 + Math.random() * 1.1; if (S.burst) { Sfx.splash(); Haptics.buzz(20); } }
           S.ten += ((S.hold ? 0.62 : -0.7) + S.burst * w * 0.75 + Math.sin(t * 9) * 0.1 * w) * dt; const ok = S.ten > 0.2 && S.ten < 0.82;
-          if (ok) S.prog += dt * (S.hold ? 0.27 : 0.07) / (0.75 + w * 0.5); else S.prog -= dt * 0.05; S.prog = Math.max(0, S.prog);
+          if (ok) S.prog += dt * (S.hold ? 0.27 : 0.07) / (0.75 + w * 0.5); else S.prog -= dt * 0.05; S.prog = Math.max(0, S.prog); if (S.prog > 0.68 && !Thrill.level) Thrill.on(1); else if (S.prog < 0.6 && Thrill.level) Thrill.off();
           S.tick = (S.tick || 0) + dt; if (S.hold && S.tick > 0.1) { S.tick = 0; Sfx.tick(); } S.low = S.ten < 0.05 ? S.low + dt : 0; S.ten = Math.max(0, S.ten); target = 0.25 + S.ten * 0.75; sink = -0.7 + Math.sin(t * 9) * 0.1;
           pin.style.left = `${Math.min(100, S.ten * 100)}%`; bar.style.width = `${Math.min(100, S.prog * 100)}%`; gauge.classList.toggle('bad', !ok);
           if (S.ten >= 1) end(false, `糸が切れた　${S.f[0]}だった`); else if (S.low > 0.9) end(false, `逃げられた　${S.f[0]}だった`); else if (S.prog >= 1) end(true);

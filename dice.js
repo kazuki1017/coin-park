@@ -20,7 +20,7 @@
   const cv = $('#dcCv');
   const ctx = setupCanvas(cv, W, H);
   const el = {
-    go: $('#dcGo'), roll: $('#dcRoll'), msg: $('#dcMsg'), dealer: $('#dcDealer'), player: $('#dcPlayer'), cost: $('#dcCost'),
+    go: $('#dcGo'), msg: $('#dcMsg'), dealer: $('#dcDealer'), player: $('#dcPlayer'),
     in: $('#dcIn'), won: $('#dcWon'), net: $('#dcNet'), rec: $('#dcRec'), tries: $('#dcTries'),
   };
 
@@ -208,9 +208,9 @@
   }
 
   function refresh() {
-    el.go.disabled = !(phase === 'idle' || phase === 'done') || Wallet.get() < bet;
-    el.roll.disabled = phase !== 'await';
-    el.cost.textContent = fmt(bet);
+    const open = phase === 'idle' || phase === 'done';
+    el.go.disabled = open ? Wallet.get() < bet : phase !== 'await';
+    el.go.textContent = open ? `勝負（${fmt(bet)}）` : phase === 'dealer' ? '親が振っています' : phase === 'await' ? `振る（あと${3 - tries}回）` : '振りました';
     $$('.chip[data-dcbet]').forEach((b) => { b.classList.toggle('active', Number(b.dataset.dcbet) === bet); b.disabled = !(phase === 'idle' || phase === 'done'); });
     renderRows();
   }
@@ -247,13 +247,14 @@
   function playerRoll() {
     if (phase !== 'await') return;
     tries++;
-    phase = 'rolling';
+    phase = 'rolling'; Thrill.on(tries === 3 ? 2 : 1);
     refresh();
     const vals = [die(), die(), die()];
     rollAnim(vals, 1.1, () => afterPlayerRoll(vals));
   }
 
   function afterPlayerRoll(vals) {
+    Thrill.off();
     const r = evaluate(vals);
     playerRes = { ...r, vals };
     if (r.final || tries >= 3) { resolve(); return; }
@@ -319,8 +320,7 @@
   }
 
   $$('.chip[data-dcbet]').forEach((b) => b.addEventListener('click', () => { if (phase === 'idle' || phase === 'done') { bet = Number(b.dataset.dcbet); refresh(); } }));
-  el.go.addEventListener('click', start);
-  el.roll.addEventListener('click', playerRoll);
+  el.go.addEventListener('click', () => { if (phase === 'await') playerRoll(); else start(); });
   window.addEventListener('keydown', (e) => {
     if (!cv.offsetParent || e.repeat || e.target !== document.body || e.key !== ' ') return;
     e.preventDefault();
