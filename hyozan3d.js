@@ -205,18 +205,19 @@ const Hyozan3D = (() => {
     renderer.toneMappingExposure = 0.82;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const fin = Finish3D.make(renderer);
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (onLost) onLost(); });
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 220);
+    const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 220), shot = { scene, camera, glow: 0.26 };
     let sized = '', dirty = false;                        // 全画面では、画面いっぱいに描く
     window.addEventListener('resize', () => { dirty = true; });
     function fitRes() {
-      const on = Stage.docked(), k = on ? `${canvas.clientWidth}x${canvas.clientHeight}` : '';
+      const on = Stage.docked(), k = `${on}|${canvas.clientWidth}x${canvas.clientHeight}`;
       if (k === sized && !dirty) return;
       sized = k; dirty = false;
       const F = on ? Stage.frame(canvas.parentElement, W / H) : null, px = on ? F.W * F.H : W * H;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2, Math.sqrt(3.2e6 / px)));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2, Math.sqrt(3.2e6 / px)) * (on ? 1 : Math.max(1, Math.min(1.6, canvas.clientWidth / W))));      // 枠が W より大きく出るときは、その分だけ細かく描く
       renderer.setSize(on ? F.W : W, on ? F.H : H, false);
       Stage.aim(camera, F, W / H);
     }
@@ -312,7 +313,7 @@ const Hyozan3D = (() => {
     const steelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.85 });
     const glassMat = new THREE.MeshStandardMaterial({ color: lin(0xcdeaff), transparent: true, opacity: 0.14, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
     const glassEdge = new THREE.MeshStandardMaterial({ color: lin(0xd8f1ff), transparent: true, opacity: 0.72, roughness: 0.15 });
-    const BULB = { on: lin(0xfff3cf), gold: lin(0xffb52e), off: lin(0x7a6a4a) };
+    const BULB = { on: lin(0xfff0c4).multiplyScalar(1.7), gold: lin(0xffb52e).multiplyScalar(2), off: lin(0x55472e) };
     const bulbGeo = new THREE.SphereGeometry(0.19, 10, 8);
     const groups = {}, pockets = {}, bulbs = [], signs = {};
 
@@ -399,7 +400,7 @@ const Hyozan3D = (() => {
       const edge = new THREE.Mesh(new THREE.LatheGeometry([[0.99, 1.62], [1.01, 1.62], [1.01, 1.7], [0.99, 1.7], [0.99, 1.62]].map((p) => new THREE.Vector2(T.R * p[0], p[1])), 72), glassEdge);
       g.add(edge);
       // 電球
-      const n = Math.round(T.R * 0.9) * 4, bm = new THREE.InstancedMesh(bulbGeo, new THREE.MeshBasicMaterial(), n);
+      const n = Math.round(T.R * 0.9) * 4, bm = new THREE.InstancedMesh(bulbGeo, new THREE.MeshBasicMaterial({ toneMapped: false }), n);
       for (let q = 0; q < n; q++) { const a = (q / n) * TAU; dummy.position.set(T.R * 1.06 * Math.cos(a), -0.02, T.R * 1.06 * Math.sin(a)); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); bm.setMatrixAt(q, dummy.matrix); bm.setColorAt(q, BULB.off); }
       g.add(bm); bulbs.push({ mesh: bm, n });
 
@@ -435,10 +436,37 @@ const Hyozan3D = (() => {
     for (const [x, z, s] of [[-15, 19, 2.2], [16.5, 17, 2.6], [-23, 6, 3], [24, 2, 3.4], [-28, -14, 4], [29, -18, 4.5], [6, 23, 1.3], [-5, 24.5, 1.0]]) {
       rock.add(crystal(rr, s, s * 0.5), iceShade(rr, SEA - 0.3, SEA + s * 0.4), (o) => { o.position.set(x, SEA - 0.25, z); o.scale.y = 0.55; });
     }
-    const sea = new THREE.Mesh(new THREE.CircleGeometry(64, 48), new THREE.MeshStandardMaterial({ color: lin(0x0d3552), roughness: 0.55, metalness: 0.2, envMapIntensity: 0.8 }));
+    // 海：さざ波（くり返せる波の模様から、面の向きを作る）
+    const waveTex = (() => {
+      const n = 256, c = document.createElement('canvas'), x = c.getContext('2d'), r = seeded(9), D = new Float32Array(n * n); c.width = c.height = n;
+      for (let i = 0; i < 26; i++) { const a = Math.round((r() - 0.5) * 14), b = Math.round(2 + r() * 13), p = r() * TAU, k = 1 / (1 + Math.hypot(a, b) * 0.35); for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) D[v * n + u] += Math.sin(((u * a + v * b) / n) * TAU + p) * k; }
+      const im = x.createImageData(n, n), at = (u, v) => D[((v + n) % n) * n + ((u + n) % n)];
+      for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) { const gx = (at(u - 1, v) - at(u + 1, v)) * 1.5, gy = (at(u, v - 1) - at(u, v + 1)) * 1.5, l = Math.hypot(gx, gy, 1), i = (v * n + u) * 4; im.data[i] = (gx / l * 0.5 + 0.5) * 255; im.data[i + 1] = (gy / l * 0.5 + 0.5) * 255; im.data[i + 2] = (0.5 / l + 0.5) * 255; im.data[i + 3] = 255; }
+      x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 9); t.anisotropy = 4; return t;
+    })();
+    const sea = new THREE.Mesh(new THREE.CircleGeometry(64, 48), new THREE.MeshStandardMaterial({ color: lin(0x0b3a5a), roughness: 0.36, metalness: 0.1, envMapIntensity: 0.65, normalMap: waveTex, normalScale: new THREE.Vector2(0.24, 0.24) }));
     sea.rotation.x = -Math.PI / 2; sea.position.y = SEA; sea.receiveShadow = true; scene.add(sea);
     const sky = new THREE.Mesh(new THREE.CylinderGeometry(64, 64, 74, 48, 1, true, Math.PI / 2, Math.PI), new THREE.MeshBasicMaterial({ map: backdropTex(), side: THREE.BackSide, toneMapped: false }));
     sky.position.y = SEA + 74 / 2 - 14; scene.add(sky);
+    // オーロラ：空の前で、ゆっくりゆれる光の幕。ブリザードラッシュの間は、明るく、速く
+    const aurora = new THREE.Mesh(new THREE.CylinderGeometry(62, 62, 40, 60, 1, true, Math.PI / 2, Math.PI), new THREE.ShaderMaterial({
+      side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, k: { value: 0.5 } },
+      vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 u; uniform float t, k;
+        float band(float x, float y, float s, float b, float h){
+          float c = b + sin(x * 9.0 + t * 0.21 * s) * 0.07 + sin(x * 21.0 - t * 0.13 * s) * 0.03, d = y - c;
+          float ray = 0.62 + 0.25 * sin(x * 170.0 + sin(x * 31.0 + t * 0.5) * 3.0) + 0.13 * sin(x * 410.0 - t * 0.9);
+          return smoothstep(-0.025, 0.012, d) * exp(-max(d, 0.0) / h) * ray * (0.55 + 0.45 * sin(x * 6.0 + t * 0.17 * s + b * 9.0));
+        }
+        void main(){
+          vec3 c = vec3(0.24, 0.95, 0.62) * band(u.x, u.y, 1.0, 0.34, 0.16) + vec3(0.2, 0.68, 0.9) * band(u.x + 0.31, u.y, -1.2, 0.5, 0.14) + vec3(0.72, 0.4, 0.86) * band(u.x + 0.67, u.y, 0.8, 0.62, 0.12) * 0.7;
+          gl_FragColor = vec4(c * k * smoothstep(1.0, 0.8, u.y), 1.0);
+        }` }));
+    aurora.position.y = SEA + 25; scene.add(aurora);
+    const auroraU = aurora.material.uniforms;
+    // 街灯の明かりと、その足もとの光だまり
+    const lampOn = new THREE.MeshBasicMaterial({ toneMapped: false }), lampHue = lin(0xffc26a), lampGeo = new THREE.SphereGeometry(0.33, 16, 12);
+    const poolMat = new THREE.MeshBasicMaterial({ map: flakeTex(), color: lin(0xffb45a), transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending });
 
     // 正面のゲートの窓：穴に落ちるのは、この窓の中だけ（目の前で、入るかどうかが決まる）。皿の外の、2本の白い柱で示す
     const WIN = HyozanPhys.WIN;
@@ -451,7 +479,9 @@ const Hyozan3D = (() => {
         const a = WIN.c + s * WIN.half, x = T.R * 1.1 * Math.cos(a), z = T.R * 1.1 * Math.sin(a);
         steel.add(new THREE.CylinderGeometry(0.1, 0.13, 2.7, 10), STEEL, (o) => { o.position.set(x, T.y + 0.75, z); });
         still.add(new THREE.ConeGeometry(0.34, 0.62, 4), lin(0xf08a1c), (o) => { o.position.set(x, T.y + 2.35, z); o.rotation.x = Math.PI; });
-        still.add(new THREE.BoxGeometry(0.52, 0.16, 0.52), WHITE, (o) => { o.position.set(x, T.y + 2.74, z); o.rotation.y = Math.PI / 4; });
+        still.add(new THREE.ConeGeometry(0.4, 0.26, 12), NAVY, (o) => { o.position.set(x, T.y + 3.2, z); });
+        const bulb = new THREE.Mesh(lampGeo, lampOn); bulb.position.set(x, T.y + 2.82, z); scene.add(bulb);
+        const pool = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6), poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(x * 0.9, T.y + TOP + 0.05, z * 0.9); pool.renderOrder = 3; scene.add(pool);
       }
     }
 
@@ -556,7 +586,7 @@ const Hyozan3D = (() => {
 
     // ボール
     const halos = [0, 1, 2, 3].map(() => {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthTest: false, depthWrite: false, opacity: 0.7, blending: THREE.AdditiveBlending }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthTest: false, depthWrite: false, opacity: 0.5, blending: THREE.AdditiveBlending }));
       s.visible = false; s.renderOrder = 50; scene.add(s); return s;
     });
     const ballPool = [0, 1, 2, 3].map(() => {
@@ -583,11 +613,11 @@ const Hyozan3D = (() => {
         pockets[k].forEach((p, i) => {
           const wd = Math.abs((((p.am + rotK - HyozanPhys.WIN.c + Math.PI) % TAU) + TAU) % TAU - Math.PI);
           const on = k === a.curKey && i === a.hi, blink = 0.5 + 0.5 * Math.sin(a.now / 90);
-          let e = wd < HyozanPhys.WIN.half + 0.12 ? 0.62 : 0.26;
+          let e = wd < HyozanPhys.WIN.half + 0.12 ? 0.74 : 0.36;
           if (p.lvl >= 2) e += 0.14 * (1 + Math.sin(a.now / 260 + i));
           if (on) e = 0.35 + 0.9 * blink;
           p.plate.emissiveIntensity += (e - p.plate.emissiveIntensity) * (on ? 1 : 0.2);
-          p.rec.emissiveIntensity = on ? 0.4 + 1.6 * blink : 0.32;
+          p.rec.emissiveIntensity = on ? 0.4 + 1.6 * blink : 0.62;
           p.trim.emissiveIntensity = on ? 0.3 + 1.2 * blink : 0.12;
         });
         if (signs[k]) {                                            // 遊んでいる間は、段の札を、消す（ボールを遮らないように）
@@ -625,6 +655,13 @@ const Hyozan3D = (() => {
       penguins.forEach((q, i) => { q.rotation.z = 0.07 * Math.sin(a.now / 420 + i * 1.7); });
       const through = (a.balls || []).some((b) => b.kind === 'column');                       // ボールが、氷山の頂の中を通るとき：頂を、透かす
       peakMat.opacity += ((through ? 0.3 : 1) - peakMat.opacity) * 0.2;
+
+      // 海・オーロラ・街灯
+      const ts = a.now / 1000;
+      waveTex.offset.set(ts * 0.006, ts * 0.011);
+      auroraU.t.value = (auroraU.t.value + dt * (a.rush ? 4 : 1)); auroraU.k.value += ((a.rush ? 0.95 : 0.55) - auroraU.k.value) * 0.03;
+      const flick = 1.55 + 0.1 * Math.sin(ts * 2.3) + 0.05 * Math.sin(ts * 5.1);
+      lampOn.color.copy(lampHue).multiplyScalar(flick);
 
       // 雪
       const fall = a.rush ? 10 : 1.6;
@@ -717,7 +754,7 @@ const Hyozan3D = (() => {
 
       fitRes();
       if (!warm) warm = Pusher3D.kit.brew(renderer, scene, camera);
-      if (warm()) renderer.render(scene, camera);
+      if (warm()) { fin.render(shot); fin.pace(); }
       return pos ? [pos.x, pos.y, pos.z] : null;
     }
 

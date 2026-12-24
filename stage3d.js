@@ -13,7 +13,7 @@ const Stage = (() => {
   const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
   const small = window.matchMedia ? matchMedia('(max-width: 600px)').matches : false;
 
-  let R = null, tried = false, dead = false, canvas = null;
+  let R = null, fin = null, tried = false, dead = false, canvas = null;
   let cur = null, raf = 0, last = 0;
   const envs = {};
 
@@ -30,6 +30,7 @@ const Stage = (() => {
       R.toneMapping = THREE.ACESFilmicToneMapping;
       R.shadowMap.enabled = true;
       R.shadowMap.type = THREE.PCFSoftShadowMap;
+      fin = Finish3D.make(R);
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; if (cur && cur.host) cur.host.classList.remove('gl'); });
     } catch { R = null; }
     return R;
@@ -313,7 +314,7 @@ const Stage = (() => {
     const n = Math.max(1, Math.ceil(dt / 0.034));       // 描画が遅い端末でも、動きは実時間どおり（細かく刻んで計算）
     for (let i = 0; i < n; i++) { st.t += dt / n; st.view.update(dt / n, st.t); }
     R.toneMappingExposure = st.view.exposure || 0.9;
-    R.render(st.view.scene, st.view.camera);
+    fin.render(st.view);
   }
   // はじめて描く台は、シェーダーがそろうまで「準備中」を出して待つ。画面は止めない
   function start(st) {
@@ -335,7 +336,7 @@ const Stage = (() => {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    if (!dead) paintOnce(cur, dt);
+    if (!dead) { paintOnce(cur, dt); fin.pace(); }
   }
 
   /* 台が多いので、GPU に置くのは最近の数台だけ。ほかの台は、絵と形のデータを GPU から外す。
@@ -370,7 +371,7 @@ const Stage = (() => {
         }
         st.host.prepend(canvas);
         st.host.classList.add('gl');
-        cur = st; touch(st);
+        cur = st; touch(st); fin.fresh();
         size(st);
         start(st);
         return true;
@@ -440,6 +441,7 @@ const Stage = (() => {
     ...K, calm, small, define, env, bin, slab, box, cyl, ball, lathe, tube, mat, plane, sun, lamp, bulbs, frameSpots,
     medalGeo, medalMat, medalShower, paperShower, snapshot, seg, screen, ease, clamp01,
     get usable() { return !dead && !!renderer(); },
+    get level() { return fin.level; }, set level(v) { fin.level = v; },                     // 仕上げの段階（確認用）
     // 確認用：開いている台を sec 秒ぶん進める。1コマの平均の描画時間（ミリ秒）を返す。draw を false にすると、描かずに時間だけ進める
     advance(sec, draw = true) {
       if (!cur) return 0;

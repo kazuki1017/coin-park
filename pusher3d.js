@@ -380,12 +380,12 @@ const Pusher3D = (() => {
     // 全画面では、画面いっぱいに描く（Stage.frame が、もとの枠の位置を決める）
     let F = null, sized = '';
     const fitRes = () => {
-      const on = Stage.docked(), k = on ? `${canvas.clientWidth}x${canvas.clientHeight}` : '';
+      const on = Stage.docked(), k = `${on}|${canvas.clientWidth}x${canvas.clientHeight}`;
       if (k === sized && !dirty) return;
       sized = k; dirty = false;
       const box = canvas.parentElement; F = on ? Stage.frame(box, SW / SH) : null;
       const px = on ? F.W * F.H : SW * SH;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2, Math.sqrt(3.2e6 / px)));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2, Math.sqrt(3.2e6 / px)) * (on ? 1 : Math.max(1, Math.min(1.6, canvas.clientWidth / SW))));      // 枠が SW より大きく出るときは、その分だけ細かく描く
       renderer.setSize(on ? F.W : SW, on ? F.H : SH, false);
       Stage.aim(camera, F, SW / SH);
     };
@@ -396,6 +396,7 @@ const Pusher3D = (() => {
     renderer.toneMappingExposure = 0.82;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const fin = Finish3D.make(renderer);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1a1410);
@@ -414,6 +415,7 @@ const Pusher3D = (() => {
     camera.position.set(...cur.pos);
     camera.lookAt(...cur.look);
     camera.updateMatrixWorld();
+    const shot = { scene, camera };
     let lastT = 0;
 
     /* ───── 映り込み：木の筐体の中に、白い蛍光灯 ───── */
@@ -562,6 +564,36 @@ const Pusher3D = (() => {
       scene.add(m, d);
       return m;
     });
+    // 回転灯から伸びる、光の筋（フィーバーのときだけ）
+    const rayMat = new THREE.MeshBasicMaterial({ color: lin(0xff6a3a), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, map: paint(8, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#fff'); g.addColorStop(0.5, '#666'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, w, h); }) });
+    const rays = mirrors.map((m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(4, 62, 330, 24, 1, true), rayMat), g = new THREE.Group(); c.rotation.x = -Math.PI / 2 + 0.1; c.position.set(0, -14, 168); g.position.copy(m.position); g.add(c); g.visible = false; scene.add(g); return g; });
+
+    // きらめき：メダルの上で、ときどき光る。払い出し：前へ落ちたメダルから、金の火花
+    const starTex = paint(64, 64, (x) => { x.clearRect(0, 0, 64, 64); x.translate(32, 32); const g = x.createRadialGradient(0, 0, 0, 0, 0, 13); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = g; x.fillRect(-32, -32, 64, 64); x.fillStyle = '#fff'; for (let i = 0; i < 2; i++) { x.beginPath(); x.moveTo(0, -31); x.quadraticCurveTo(1.5, -1.5, 31, 0); x.quadraticCurveTo(1.5, 1.5, 0, 31); x.quadraticCurveTo(-1.5, 1.5, -31, 0); x.quadraticCurveTo(-1.5, -1.5, 0, -31); x.fill(); x.scale(0.45, 0.45); x.rotate(Math.PI / 4); } });
+    const glints = Array.from({ length: 9 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); m.visible = false; m.userData = { t: 9 }; scene.add(m); return m; });
+    let nextGlint = 0, payGlow = 0;
+    const SN = 180, sparkP = new Float32Array(SN * 3).fill(-9999), sparks = new Array(SN).fill(null), sparkGeo = new THREE.BufferGeometry(); let sparkAt = 0;
+    sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkP, 3));
+    const sparkPts = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ map: starTex, color: lin(0xffcf6a).multiplyScalar(1.5), size: 17, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    sparkPts.frustumCulled = false; scene.add(sparkPts);
+    function effects(s, dt) {
+      if (!Stage.calm && s.coins.length && (nextGlint -= dt) < 0) {
+        nextGlint = 0.16 + Math.random() * 0.3;
+        const g = glints.find((q) => q.userData.t > 1), c = s.coins[Math.floor(Math.random() * s.coins.length)];
+        if (g && !c.fall) { const a = Math.random() * 6.28; g.userData = { t: 0, k: (c.v === 10 ? 34 : 24) + Math.random() * 10 }; g.position.set(c.x - W / 2 + Math.cos(a) * R * 0.7, (c.deck ? ZD : (c.z || 0)) + (c.hz || 0) + 5, c.y + Math.sin(a) * R * 0.7); }
+      }
+      for (const g of glints) { const u = g.userData; u.t += dt / 0.5; g.visible = u.t < 1; if (g.visible) { g.scale.setScalar(u.k * Math.sin(u.t * Math.PI)); g.material.rotation = u.t * 0.7; } }
+      payGlow *= Math.exp(-dt * 3.5);
+      for (const c of s.coins) {
+        if (!c.fall || c.lit3d) continue;
+        c.lit3d = true;
+        if (c.kind === 'out') continue;
+        payGlow = Math.min(3, payGlow + (c.v === 10 ? 1.6 : c.v === 3 ? 0.7 : 0.35));
+        for (let i = (Stage.calm ? 2 : c.v === 10 ? 26 : c.v === 3 ? 10 : 5); i > 0; i--) { const a = Math.random() * 6.28, v = 20 + Math.random() * 70; sparks[sparkAt] = [c.x - W / 2, 2, c.y, Math.cos(a) * v, 90 + Math.random() * 130, Math.sin(a) * v * 0.6 + 20, 0.5 + Math.random() * 0.4]; sparkAt = (sparkAt + 1) % SN; }
+      }
+      for (let i = 0; i < SN; i++) { const q = sparks[i]; if (!q) continue; q[6] -= dt; q[4] -= 420 * dt; q[0] += q[3] * dt; q[1] += q[4] * dt; q[2] += q[5] * dt; if (q[6] <= 0) { sparks[i] = null; q[1] = -9999; } sparkP[i * 3] = q[0]; sparkP[i * 3 + 1] = q[1]; sparkP[i * 3 + 2] = q[2]; }
+      sparkGeo.attributes.position.needsUpdate = true;
+    }
 
     // 前のふち：巻いたステンレス。その下は、メダルの受け口
     metal.add(cyl(5, W + 10, 14), COL.steel, 0, -4.6, H + 0.5, 0, 0, Math.PI / 2);
@@ -836,7 +868,9 @@ const Pusher3D = (() => {
       sun.intensity = 1.7 - 1.0 * party;
       rimFront.position.set(Math.sin(t * 5) * 150 * party, 60 + 60 * party, H + 50 - (150 - Math.cos(t * 5) * 120) * party);
       rimFront.color.copy(fever ? LIT.rimFever : lucky ? LIT.rimLucky : LIT.rim);
-      rimFront.intensity = 0.7 + 7 * party + s.flash * 2;
+      effects(s, dtv);
+      rimFront.intensity = 0.7 + 7 * party + s.flash * 2 + payGlow * 1.3;
+      rayMat.opacity = 0.5 * party; rays.forEach((g, i) => { g.visible = party > 0.02; g.rotation.y = mirrors[i].rotation.y; });
       rimBack.color.copy(fever ? LIT.rimFever : LIT.rim);
       ambient.intensity = 0.25 + s.flash * 1.1;
 
@@ -913,7 +947,7 @@ const Pusher3D = (() => {
 
       fitRes();
       if (!warm) warm = brew(renderer, scene, camera);
-      if (warm()) renderer.render(scene, camera);
+      if (warm()) { fin.render(shot); fin.pace(); }
     }
 
     return {
