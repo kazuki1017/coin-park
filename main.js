@@ -620,9 +620,10 @@ const Sfx = (() => {
 
   function crowd(v = 0.42) { sample('people-performance-cheer1', v, { cents: 60, wet: 0.2 }); }
 
+  let eng = null;
   return {
     get on() { return on; },
-    toggle() { on = !on; store.set('coinpark.sound', on); if (master) master.gain.setTargetAtTime(on ? LEVELS[lvl] : 0, ctx.currentTime, 0.02); if (!on) this.ambient(0, 0, 0); return on; },
+    toggle() { on = !on; store.set('coinpark.sound', on); if (!on && eng) eng.stop(); if (master) master.gain.setTargetAtTime(on ? LEVELS[lvl] : 0, ctx.currentTime, 0.02); if (!on) this.ambient(0, 0, 0); return on; },
     clink,
     thud,
     // 板が行き止まりで止まる「ゴトッ」
@@ -696,6 +697,23 @@ const Sfx = (() => {
       amb.sg.gain.setTargetAtTime(0.07 * scrape, t, 0.06);
       amb.bp.frequency.setTargetAtTime(900 + scrape * 1400, t, 0.1);
     },
+    // 車：回転数で高さの変わるエンジンと、風・タイヤ・砂利の音。毎フレーム呼ぶ（null か、呼ばれなくなったら、消える）
+    motor(m) {
+      if (!m || !on) { if (eng) eng.stop(); return; }
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; if (!ac()) return;
+      if (!eng) {
+        const mk = (type, k) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; g.gain.value = k; o.connect(g); o.start(); return [o, g]; }, G = (v = 0) => { const g = ctx.createGain(); g.gain.value = v; return g; }, F = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+        const bus = G(), sh = ctx.createWaveShaper(), lp = F('lowpass', 900, 1.1), eg = G(), os = [mk('sawtooth', 0.5), mk('sawtooth', 0.34), mk('square', 0.2), mk('triangle', 0.6)], wob = ctx.createOscillator(), wg = G(5); wob.frequency.value = 23; wob.connect(wg); wob.start(); for (const [o, g] of os) { wg.connect(o.detune); g.connect(sh); } sh.curve = Float32Array.from({ length: 513 }, (_, i) => Math.tanh(((i - 256) / 256) * 2.6)); sh.connect(lp).connect(eg).connect(bus);
+        const n = (type, f, q) => { const s = ctx.createBufferSource(), b = F(type, f, q), g = G(); s.buffer = noise(); s.loop = true; s.connect(b).connect(g).connect(bus); s.start(0, Math.random() * 0.8); return [b, g]; }, wd = n('bandpass', 700, 0.5), sk = n('bandpass', 1500, 9), ru = n('lowpass', 260, 0.8), bo = n('bandpass', 1800, 1.4), dl = ctx.createDelay(0.4), dg = G(); dl.delayTime.value = 0.085; eg.connect(dl); dl.connect(dg).connect(dl); dg.connect(bus); bus.connect(master);
+        eng = { at: 0, os, lp, eg, bus, wd, sk, ru, bo, dg, stop() { if (bus.gain.value > 0.001) bus.gain.setTargetAtTime(0, ctx.currentTime, 0.12); } }; setInterval(() => { if (performance.now() - eng.at > 350) eng.stop(); }, 250);
+      }
+      eng.at = performance.now(); const t = ctx.currentTime, set = (p, v, k = 0.05) => p.setTargetAtTime(v, t, k), f = 26 + m.rpm * 21; [1, 2.01, 3, 0.5].forEach((k, i) => set(eng.os[i][0].frequency, f * k, 0.03));
+      set(eng.bus.gain, m.vol, 0.1); set(eng.lp.frequency, 260 + m.rpm * (m.load > 0.5 ? 330 : 150) + m.boost * 1300); set(eng.eg.gain, 0.055 + m.rpm * 0.0075 * m.load + m.boost * 0.03); set(eng.wd[1].gain, m.wind * m.wind * 0.17 + m.near * 0.16); set(eng.wd[0].frequency, 380 + m.wind * 900 + m.near * 700); set(eng.sk[1].gain, m.skid * 0.2, 0.06); set(eng.sk[0].frequency, 1250 + m.skid * 420 + Math.sin(t * 31) * 90, 0.02); set(eng.ru[1].gain, m.rough * 0.42); set(eng.bo[1].gain, m.boost * 0.14, 0.09); set(eng.dg.gain, m.tunnel * 0.46, 0.08);
+    },
+    shift() { if (!ac()) return; burst(ctx.currentTime, 'bandpass', 900, 0.12, 0.05); hiss('bandpass', 2600, 700, 0.02, 0.16, 0.07, { q: 1.2 }); },
+    beep(go) { if (!ac()) return; const f = go ? 1320 : 660; osc('square', f, f, 0, go ? 0.75 : 0.2, 0.07, { lp: 3600 }); osc('sine', f, f, 0, go ? 0.8 : 0.24, 0.16); if (go) crash(0, 0.4); },
+    boost() { if (!ac()) return; hiss('bandpass', 400, 5200, 0, 0.7, 0.3, { q: 1.1, atk: 0.12, wet: 0.2 }); osc('sawtooth', 120, 620, 0, 0.55, 0.1, { lp: 2400, atk: 0.1 }); kick(0, 0.9); },
+    shutter() { if (!ac()) return; hush(0.25); burst(ctx.currentTime, 'highpass', 2600, 0.34, 0.03); burst(ctx.currentTime + 0.09, 'bandpass', 1500, 0.3, 0.05); hiss('highpass', 7000, 9000, 0.12, 0.9, 0.035); },
     coin() { if (!ac()) return; if (!sample(pick(['money-drop1', 'money-drop2', 'money1']), 0.55, { cents: 120 })) clink(0.6, rnd(1.1, 1.3), 0, true); coins(3, 0.02, 0.05, 0.45); },
     flip(land = true) {                                       // 投げる：ピン → 回転のうなり → 着地のコロコロ（3Dの台では、着地は映像に合わせて別に鳴らす）
       if (!ac()) return;

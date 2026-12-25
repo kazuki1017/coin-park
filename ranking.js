@@ -15,7 +15,7 @@ const Ranking = (() => {
   const LABEL = {
     pusher: 'コインプッシャー', hyozan: '氷山クルーン', bingo: 'ボール抽選', horse: 'ペンギンダービー',
     slot: 'ペンギンスロット', dice: 'チンチロ', sushi: '流氷亭', toss: 'コイントス', catch: 'コインキャッチ',
-    seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走', stack: 'つみ氷', daruma: 'だるま落とし', shoot: '射的', curl: 'やかんカーリング', mochi: 'もちつき', iai: '居合斬り', yuki: '雪合戦', fuse: '導火線', cups: 'カップ当て', arm: '腕ずもう', baccarat: 'バカラ', janken: 'じゃんけん', hajiki: 'メダルはじき', taiko: '太鼓', kingyo: '金魚すくい', hata: '旗あげ', korobu: 'だるまさんがころんだ', kanran: '観覧車くじ', shinju: '真珠とり', takkyu: '温泉卓球', hitodama: 'ひとだま数え',
+    seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走', stack: 'つみ氷', daruma: 'だるま落とし', shoot: '射的', curl: 'やかんカーリング', mochi: 'もちつき', iai: '居合斬り', yuki: '雪合戦', fuse: '導火線', cups: 'カップ当て', arm: '腕ずもう', baccarat: 'バカラ', janken: 'じゃんけん', hajiki: 'メダルはじき', taiko: '太鼓', kingyo: '金魚すくい', hata: '旗あげ', korobu: 'だるまさんがころんだ', kanran: '観覧車くじ', shinju: '真珠とり', takkyu: '温泉卓球', hitodama: 'ひとだま数え', gp: 'ペンギンGP',
   };
 
   const num = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);
@@ -91,13 +91,15 @@ const Ranking = (() => {
   for (const g of Object.keys(LABEL)) { const l = sraw.list && Array.isArray(sraw.list[g]) ? sraw.list[g] : []; scores[g] = l.filter((e) => e && num(e.v) > 0).map((e) => ({ n: nameOf(e.n) || 'あなた', v: num(e.v), ts: num(e.ts), mine: true })).sort((a, b) => b.v - a.v).slice(0, SKEEP); }
   let who = nameOf(sraw.name) || 'あなた', shown = '';
   const saveScores = () => store.set(SKEY, { name: who, list: Object.fromEntries(Object.entries(scores).filter((e) => e[1].length).map(([g, l]) => [g, l.map(({ n, v, ts }) => ({ n, v, ts }))])) });
-  function house(g, unit, list) { HOME[g] = { unit, list }; shown = shown || g; buildScores(); }
-  const top = (g, n = SKEEP) => [...scores[g], ...HOME[g].list].sort((a, b) => b.v - a.v || (b.mine ? 1 : 0) - (a.mine ? 1 : 0)).slice(0, n);
+  // o: { low: 小さいほど上（時間など）, text: 書き方 }
+  function house(g, unit, list, o = {}) { HOME[g] = { unit, list, ...o }; shown = shown || g; buildScores(); }
+  const by = (g) => (HOME[g].low ? (a, b) => a.v - b.v : (a, b) => b.v - a.v), text = (g, v) => (HOME[g].text ? HOME[g].text(v) : `${v.toLocaleString('ja-JP')}${HOME[g].unit}`);
+  const top = (g, n = SKEEP) => [...scores[g], ...HOME[g].list].sort((a, b) => by(g)(a, b) || (b.mine ? 1 : 0) - (a.mine ? 1 : 0)).slice(0, n);
   // 記録する。{ rank: 表の中の順位（10位より下なら 0）, best: 自己ベストか }
   function score(g, v) {
     v = num(v); if (!v || !HOME[g]) return { rank: 0, best: false };
-    const e = { n: who, v, ts: Date.now(), mine: true }, best = !scores[g].some((q) => q.v >= v);
-    scores[g].push(e); scores[g].sort((a, b) => b.v - a.v || b.ts - a.ts); scores[g].length = Math.min(SKEEP, scores[g].length);
+    const e = { n: who, v, ts: Date.now(), mine: true }, best = !scores[g].some((q) => (HOME[g].low ? q.v <= v : q.v >= v));
+    scores[g].push(e); scores[g].sort((a, b) => by(g)(a, b) || b.ts - a.ts); scores[g].length = Math.min(SKEEP, scores[g].length);
     if (scores[g].includes(e)) { fresh.add(e); saveScores(); }
     shown = g; renderScores();
     return { rank: top(g).indexOf(e) + 1, best };
@@ -107,7 +109,7 @@ const Ranking = (() => {
     $$('.chip[data-rkscore]').forEach((b) => b.classList.toggle('active', b.dataset.rkscore === shown));
     ol.replaceChildren(...top(shown).map((e, i) => {
       const li = h('li', 'rk-row' + (fresh.has(e) ? ' fresh' : '') + (i < 3 ? ` top${i + 1}` : ''));
-      li.append(h('span', 'rk-no', String(i + 1)), h('b', 'rk-amt', `${e.v.toLocaleString('ja-JP')}${HOME[shown].unit}`), h('span', 'rk-game', e.n), h('small', 'rk-sub', e.mine ? fmtDate(e.ts) : '店の常連'));
+      li.append(h('span', 'rk-no', String(i + 1)), h('b', 'rk-amt', text(shown, e.v)), h('span', 'rk-game', e.n), h('small', 'rk-sub', e.mine ? fmtDate(e.ts) : '店の常連'));
       return li;
     }));
   }
@@ -280,5 +282,5 @@ const Ranking = (() => {
   window.addEventListener('pagehide', () => { leave(); save(); });
   registerGame('rank', { show: render, hide() {} });
 
-  return { hit, enter, leave, labels: LABEL, house, score, top, unit: (g) => HOME[g].unit };
+  return { hit, enter, leave, labels: LABEL, house, score, top, text, unit: (g) => HOME[g].unit };
 })();

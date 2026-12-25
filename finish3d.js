@@ -51,9 +51,13 @@ const Finish3D = (() => {
       uniform sampler2D m; uniform vec2 px;
       void main(){ vec3 c = texture2D(m, u).rgb * 0.227; c += (texture2D(m, u + px * 1.385).rgb + texture2D(m, u - px * 1.385).rgb) * 0.316; c += (texture2D(m, u + px * 3.231).rgb + texture2D(m, u - px * 3.231).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }`, { m: T(), px: V() });
     const mOut = pass(`
-      uniform sampler2D m, a, g0, g1, g2; uniform float ka, kg, kv;
+      uniform sampler2D m, a, g0, g1, g2, dp; uniform float ka, kg, kv, kr, nz; uniform vec2 rc;
       void main(){
         vec4 t = texture2D(m, u); vec3 c = lin(max(t.rgb, 0.0));
+        if (kr > 0.0) {                                                  // 速さのぶれ：遠くの一点から、外へ流す。手もとの物（運転席）は、ぶらさない
+          vec2 v = u - rc; float w = kr * smoothstep(0.1, 0.62, length(v * vec2(1.15, 1.0))) * step(nz, texture2D(dp, u).r), n = fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5); vec3 s = c; float k = 1.0;
+          if (w > 0.002) { for (int i = 1; i < 10; i++) { vec2 q = u - v * w * (float(i) - n) / 9.0; float o = step(nz, texture2D(dp, q).r); s += lin(max(texture2D(m, q).rgb, 0.0)) * o; k += o; } c = s / k; }
+        }
         float l = max(c.r, max(c.g, c.b)), o = mix(1.0, texture2D(a, u).r, ka * (1.0 - 0.75 * smoothstep(0.7, 1.05, l)));
         c *= pow(vec3(o), vec3(0.86, 1.0, 1.06));                       // 影は、少し赤みを残す（板や布の、照り返し）
         c += (texture2D(g0, u).rgb * 0.5 + texture2D(g1, u).rgb * 0.55 + texture2D(g2, u).rgb * 0.6) * kg;
@@ -62,7 +66,7 @@ const Finish3D = (() => {
         c = mix(c, c * c * (3.0 - 2.0 * c), 0.14);
         c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5) - 0.5) / 255.0;      // 暗い所の、しま模様を消す
         gl_FragColor = vec4(c, t.a);
-      }`, { m: T(main.texture), a: T(ao[1].texture), g0: T(glow[0][0].texture), g1: T(glow[1][0].texture), g2: T(glow[2][0].texture), ka: { value: 1 }, kg: { value: 0.5 }, kv: { value: 0.3 } });
+      }`, { m: T(main.texture), a: T(ao[1].texture), g0: T(glow[0][0].texture), g1: T(glow[1][0].texture), g2: T(glow[2][0].texture), ka: { value: 1 }, kg: { value: 0.5 }, kv: { value: 0.3 }, dp: T(main.depthTexture), kr: { value: 0 }, nz: { value: 0 }, rc: { value: new THREE.Vector2(0.5, 0.5) } });
     const cam = new THREE.Camera(), sc = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mOut), sz = new THREE.Vector2();
     quad.frustumCulled = false; sc.add(quad);
     const go = (m, to) => { quad.material = m; R.setRenderTarget(to); R.render(sc, cam); };
@@ -87,7 +91,7 @@ const Finish3D = (() => {
         m.value = (i ? glow[i - 1] : g)[0].texture; px.set(1 / w, 0); go(mBlur, g[1]);
         m.value = g[1].texture; px.set(0, 1 / h); go(mBlur, g[0]);
       });
-      const o = mOut.uniforms; o.ka.value = useAo ? (v.ao === undefined ? 0.95 : v.ao) : 0; o.kg.value = v.glow === undefined ? 0.5 : v.glow; o.kv.value = v.vig === undefined ? 0.2 : v.vig;
+      const o = mOut.uniforms; o.ka.value = useAo ? (v.ao === undefined ? 0.95 : v.ao) : 0; o.kg.value = v.glow === undefined ? 0.5 : v.glow; o.kv.value = v.vig === undefined ? 0.2 : v.vig; o.kr.value = v.rush || 0; o.nz.value = v.rushNear || 0; if (v.rushAt) o.rc.value.set(v.rushAt[0], v.rushAt[1]);
       go(mOut, null);
     };
   }
@@ -128,7 +132,7 @@ const Finish3D = (() => {
     THREE.CylinderGeometry = function (a, b, h, n, ...z) { return new Cy(a, b, h, less(n, 32), ...z); };
   }
 
-  // R: WebGLRenderer。render の v: { shade: 影を描き直す間隔の倍率,  scene, camera, ao: 影の強さ, glow: にじみの強さ, vig: 四隅の暗さ }
+  // R: WebGLRenderer。render の v: { shade: 影を描き直す間隔の倍率,  scene, camera, ao: 影の強さ, glow: にじみの強さ, vig: 四隅の暗さ, rush: 速さのぶれの強さ, rushAt: 流れの中心, rushNear: これより手前（奥行きの値）は、ぶらさない }
   const all = [];
   // resize: 画質が変わったときに呼ぶ（大きさを決め直す）
   function make(R, resize = () => {}) {
