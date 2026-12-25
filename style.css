@@ -1,6 +1,6 @@
 /* 書体：看板は太い筆文字、本文は手書きのPOP（fonts/make.py で、使う字だけに縮めてある） */
-@font-face { font-family: "CP Sign"; src: url("fonts/sign.woff2?v=4") format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: "CP Pop"; src: url("fonts/pop.woff2?v=4") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "CP Sign"; src: url("fonts/sign.woff2?v=5") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "CP Pop"; src: url("fonts/pop.woff2?v=5") format("woff2"); font-weight: 100 900; font-display: swap; }
 
 :root {
   --sign: "CP Sign", "CP Pop", "Hiragino Sans", Meiryo, sans-serif;
@@ -1279,3 +1279,12 @@ h1, h2, h3, .logo .word, .primary, .tab, .tab-h, .toast b, .pjp-win, .modal-card
 @media (max-aspect-ratio: 1/1) { .dock .gp-pads { grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; } .dock .gp-pads .primary.bt-hold { min-height: 82px; font-size: .92rem; } .dock .gp-pads .gp-l, .dock .gp-pads .gp-r { font-size: 1.8rem; } .dock .gp-pads .gp-r { order: 4; } .gp-pos b { font-size: 3.4rem; } .gp-pos span { font-size: 1.2rem; } .gp-pos { -webkit-text-stroke-width: 5px; } .gp-lap { font-size: .9rem; padding: 3px 8px; } .gp-map { width: 92px; height: 92px; top: 40px; } .gp-met { width: 128px; height: 94px; } .gp-big { font-size: 4.8rem; -webkit-text-stroke-width: 10px; } .gp-big.last, .gp-big.photo { font-size: 2.3rem; } .gp-bar i { width: 34px; height: 13px; } }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) { .dock .gp-pads .primary.bt-hold { min-height: 56px; font-size: .95rem; } .gp-pos b { font-size: 2.8rem; } .gp-pos span { font-size: 1rem; } .gp-pos { -webkit-text-stroke-width: 5px; } .gp-lap { font-size: .8rem; padding: 3px 8px; } .gp-map { width: 78px; height: 78px; top: 36px; } .gp-met { width: 112px; height: 82px; } .gp-big { font-size: 4rem; -webkit-text-stroke-width: 9px; } .gp-big.last, .gp-big.photo { font-size: 2rem; } }
 @media (prefers-reduced-motion: reduce) { .gp-big.on, .gp-pos b.up, .gp-pos b.down { animation: none; } .gp-photo::after { display: none; } }
+
+/* ───── 流氷亭：さいごの1貫 ───── */
+.ss-over { pointer-events: none; overflow: visible; } #ssBox:not(.gl) > .ss-over { position: absolute; inset: 0; } .ss-call { position: absolute; left: 50%; top: 27%; transform: translate(-50%,-50%); z-index: 3; display: grid; justify-items: center; gap: 2px; pointer-events: none; white-space: nowrap; color: #fff6dc; line-height: 1.05; } .ss-call[hidden] { display: none; }
+.ss-call b { font-size: 4.4rem; -webkit-text-stroke: 11px #1c1410; paint-order: stroke fill; } .ss-call span { padding: 3px 16px 5px; font-size: 1.3rem; background: rgba(28,16,10,.86); border-radius: 3px; } .ss-call span:empty { display: none; }
+.ss-call.on { animation: ssCall .32s cubic-bezier(.2,1.6,.4,1); } .ss-call.reach b, .ss-call.hit b, .ss-call.extra b { color: #ffd23a; } .ss-call.miss b { font-size: 3rem; color: #d8d2c4; } @keyframes ssCall { 0% { transform: translate(-50%,-50%) scale(1.7); opacity: 0; } }
+.ss-throw { animation: ssThrow .55s ease-in-out infinite alternate; } .ss-throw[hidden] { display: none; } @keyframes ssThrow { to { filter: brightness(1.28); } }
+.ss-slip.reach { animation: ssReach .5s ease-in-out infinite alternate; } @keyframes ssReach { to { box-shadow: 0 0 0 6px #ff7a2a, 0 3px 8px rgba(0,0,0,.45); } }
+@media (max-width: 520px), (max-height: 520px) { .ss-call b { font-size: 2.9rem; -webkit-text-stroke-width: 8px; } .ss-call.miss b { font-size: 2.2rem; } .ss-call span { font-size: .95rem; padding: 2px 10px 4px; } }
+@media (prefers-reduced-motion: reduce) { .ss-call.on, .ss-throw, .ss-slip.reach { animation: none; } }

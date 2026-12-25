@@ -2,7 +2,7 @@
 
 /*
  * ペンギン寿司「流氷亭」。COIN PARK のオリジナル。
- * 海を回る14枚の流氷に、板前がシャリ玉を4つ投げる（15%で、おまけの5つ目）。のった氷のネタが、にぎりになる。
+ * 海を回る14枚の流氷に、板前がシャリ玉を4つ投げる（15%で、おまけの5つ目）。玉は流氷を跳ねて回り、止まった氷のネタが、にぎりになる。
  *   注文票：お客3組の注文と、自分で書く注文（2〜4貫）。注文のネタが全部そろえば、ベット×オッズ。
  *   オッズ：その注文がそろう確率 p を数え上げて、0.82 ÷ p。
  *   競り　：当たった分を、競りに出せる。値が m 倍まで上がる確率は 0.5 ÷ (m − 0.5)、値崩れすると半額。どこで売っても、期待値は1倍。
@@ -63,9 +63,11 @@
   const keep = () => store.set(KEY, save);
   let bet = 10, phase = 'idle';                         // idle / throw / deal / auction / fish / done
   let guests = [], picks = new Set([0]), got = [], plan = [], live = [];
-  let win = 0, paid = 0, step = 0, top = 1, timer = 0;
+  let win = 0, paid = 0, step = 0, top = 1, timer = 0, callT = 0;
+  let aim = false, hurry = false, cur = -1, level = 0;     // 投げるのを待っている / 早送り / いま玉がいる流氷 / 0 ふつう 1 そろうかも 2 さいごの1貫
   const stats = { ins: 0, won: 0, best: 0 };
   const fmt = (n) => Math.floor(n).toLocaleString('ja-JP');
+  const callEl = document.createElement('div'); callEl.className = 'ss-call'; callEl.hidden = true; { const o = document.createElement('div'); o.className = 'over ss-over'; o.append(callEl); $('#ssBox').append(o); }
   const later = (ms, fn) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
   const say = (t, c = '') => { el.Msg.textContent = t; el.Msg.className = 'msg ' + c; };
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -104,7 +106,7 @@
     const left = tally(phase === 'idle' ? [] : got), pcs = h('span', 'ss-pcs');
     let done = s.order.length > 0;
     s.order.forEach((id) => { const ok = left[id] > 0; if (ok) left[id]--; else done = false; pcs.append(pieceEl(id, ok)); });
-    if (done) b.classList.add('done');
+    if (done) b.classList.add('done'); else if (on && phase === 'throw' && level && NETA.some((k) => filled(s.order, got.concat(k.id)))) b.classList.add('reach');
     b.disabled = phase !== 'idle' || (i === 3 && s.order.length < 2);
     b.setAttribute('aria-pressed', String(on));
     b.setAttribute('aria-label', `${s.name}　${s.order.map((id) => NAME[id]).join('、')}　${s.odds}倍`);
@@ -124,6 +126,7 @@
     el.Take.hidden = phase !== 'deal';
     el.Sell.textContent = phase === 'auction' ? `売る（${fmt(win * STEPS[step])}）` : '競りに出す';
     el.Fish.hidden = phase !== 'fish';
+    el.Go.hidden = aim; $('#ssThrow').hidden = !aim;
     $('#ssStart').hidden = !el.Deal.hidden || !el.Fish.hidden;                // 大きいボタンは、いつも1か所だけ
     el.Bait.textContent = `${Math.min(save.bait, BAIT)} / ${BAIT}`;
     el.Pool.textContent = fmt(save.pool);
@@ -137,7 +140,7 @@
     if (Sushi3D.ok) return;
     ctx.fillStyle = '#1d5a6c'; ctx.fillRect(0, 0, W, H);
     FLOES.forEach((id, i) => {
-      const a = (i / TOTAL) * Math.PI * 2 - Math.PI / 2, x = W / 2 + Math.cos(a) * 138, y = H / 2 + Math.sin(a) * 112, on = live.includes(i);
+      const a = (i / TOTAL) * Math.PI * 2 - Math.PI / 2, x = W / 2 + Math.cos(a) * 138, y = H / 2 + Math.sin(a) * 112, on = live.includes(i) || i === cur;
       ctx.fillStyle = on ? '#f4c04a' : '#e6f0f0'; ctx.beginPath(); ctx.ellipse(x, y, 27, 23, 0, 0, Math.PI * 2); ctx.fill();
       Sushi3D.icon(ctx, id, x, y, 38);
     });
@@ -153,36 +156,68 @@
     stats.ins += c; paid = c; win = 0; got = []; live = []; plan = draw();
     phase = 'throw';
     try { Progress.event('sushiPlay'); Progress.addXp(2); } catch { /* 進行状況が使えなくても遊べる */ }
-    Sushi3D.begin();
+    aim = false; level = 0; Sushi3D.begin();
     say('へい、おまち');
     render();
     later(500, toss);
   }
-  const reaching = () => chosen().some((i) => { const o = slip(i).order; return !filled(o, got) && NETA.some((k) => filled(o, got.concat(k.id))); });
+  // まだ足りないネタ／それが来れば、どれかの注文がそろうネタ
+  const open = () => chosen().map((i) => slip(i).order).filter((o) => !filled(o, got));
+  const lacking = () => { const g = tally(got); return [...new Set(open().flatMap((o) => { const n = tally(o); return Object.keys(n).filter((id) => (g[id] || 0) < n[id]); }))]; };
+  const winners = () => NETA.map((k) => k.id).filter((id) => open().some((o) => filled(o, got.concat(id))));
+  const floesOf = (ids) => FLOES.filter((id, i) => ids.includes(id) && !live.includes(i)).length;
+  const call = (t, sub = '', cls = '') => { clearTimeout(callT); callEl.replaceChildren(h('b', '', t), h('span', '', sub)); callEl.className = 'ss-call ' + cls; callEl.hidden = !t; if (t) { void callEl.offsetWidth; callEl.classList.add('on'); } };
+  /*
+   * シャリ玉は、流氷の上を、ルーレットの玉のように、とん、とんと跳ねて回る。止まる流氷は、投げる前に draw() で決まっている。
+   * あと1貫でそろう最後の玉は、遊ぶ人がボタンで投げる（4.5秒で、板前が自分で投げる）。
+   * 止まりかける回数と長さは、当たりはずれに関係なく、毎回ちがう。止まり方から、結果は読めない。
+   */
   function toss() {
-    const n = live.length, slow = n >= THROWS - 1 && reaching(), sec = slow ? 1.5 : 0.75;
-    if (n === THROWS) { say('おまけ、もう1つ'); Sfx.lamp(); }
-    if (slow) { say('あと1貫'); Sfx.reach(); Thrill.on(2); }
-    Sushi3D.toss(plan[n], sec, slow);
-    later(sec * 1000, () => {
-      land(plan[n]);
-      render();
-      if (live.length < plan.length) later(live.length === THROWS ? 900 : 380, toss);
-      else later(700, settle);
-    });
+    const n = live.length, hot = winners(), lv = !hot.length ? 0 : n >= plan.length - 1 || n === THROWS - 1 ? 2 : 1;
+    level = lv; hurry = false; Sushi3D.want(lv ? hot : lacking(), lv); render();
+    if (lv < 2) { if (lv) { say(`${hot.map((id) => NAME[id]).join('か')}で、そろう`); Thrill.on(1); } roll(lv); return; }
+    aim = true; Sushi3D.aim(true); Sfx.reach(); Thrill.on(1); Haptics.buzz([30, 60, 30]);
+    call('あと1貫！', `${hot.map((id) => NAME[id]).join('か')}　残り${TOTAL - n}枚のうち${floesOf(hot)}枚`, 'reach'); say('さいごの1貫。ボタンで投げる'); render();
+    chosen().forEach((k) => { if (k < 3 && !filled(slip(k).order, got)) Sushi3D.happy(k); });
+    later(4500, release);
   }
-  function land(i) {
-    Thrill.off();
+  function release() { if (phase !== 'throw' || !aim) return; clearTimeout(timer); aim = false; call(''); Sfx.lever(); Thrill.on(2, 20000); say('ころがれ！'); render(); roll(2); }
+  function roll(lv) {
+    const goal = plan[live.length], dir = Math.random() < 0.5 ? 1 : -1, n = [6, 9, 15][lv] + Math.floor(Math.random() * [4, 4, 7][lv]), path = [];
+    for (let k = n; k >= 0; k--) { const f = (((goal - dir * k) % TOTAL) + TOTAL) % TOTAL; if (!live.includes(f)) path.push(f); }
+    const m = path.length - 1, end = [0.2, 0.34, 0.5][lv], stops = lv === 2 ? 1 + Math.floor(Math.random() * 3) : 0, pace = () => (hurry ? (lv === 2 ? 0.5 : 0.3) : 1);
+    const go = (k) => {
+      const d = (k ? 0.085 + (end - 0.085) * Math.pow(k / m, lv === 2 ? 2.4 : 2) : 0.42) * pace(); cur = path[k]; Sushi3D.hop(cur, d, k === 0, lv === 2 ? k / m : 0);
+      later(d * 1000, () => {
+        const near = m - k, wait = lv === 2 && near <= stops ? 0.5 + Math.random() * 0.55 : near ? 0 : [0.14, 0.45, 0][lv];
+        Sushi3D.touch(cur); Sfx.clink(0.1 + 0.1 * (k / m), 0.8 + (k / m) * 0.7, 0, true); if (lv === 2 && near < 6) { Sfx.thud(0.35, 1.5); Haptics.buzz(12); } if (!Sushi3D.ok) draw2d();
+        if (wait && lv === 2) { say(near === stops ? 'とまるか……' : 'まだか……'); Sushi3D.wobble(wait); }
+        const nx = () => (near ? go(k + 1) : landed(lv)); if (wait) later(wait * 1000 * (hurry ? 0.6 : 1), nx); else nx();
+      });
+    };
+    go(0);
+  }
+  function landed(lv) {
+    const hit = land(plan[live.length], lv); render();
+    if (live.length === THROWS && plan.length > THROWS) {          // おまけ：いちど、あきらめさせてから
+      const won = score() > 0; if (!won) { say('そろわず……', 'lose'); Sushi3D.want([], 0); later(1300, extra); } else later(900, extra);
+    } else later(live.length < plan.length ? 420 : hit ? 1300 : lv === 2 ? 1100 : 700, live.length < plan.length ? toss : settle);
+  }
+  function extra() { call('おまけ！', 'もう1つ、投げる', 'extra'); say('おまけ、もう1つ'); Sfx.lamp(); Sfx.kane(1); Haptics.buzz([40, 40, 80]); Sushi3D.bonus(); later(1300, () => { call(''); toss(); }); }
+  function land(i, lv = 0) {
+    Thrill.off(); cur = -1;
     live.push(i);
     const id = FLOES[i];
     Sushi3D.land(i);
-    if (id === 'hole') { save.bait = Math.min(BAIT, save.bait + 1); keep(); say('ぽちゃん　えさ +1'); return; }
+    if (id === 'hole') { save.bait = Math.min(BAIT, save.bait + 1); keep(); say('ぽちゃん　えさ +1'); if (lv === 2) call('ぽちゃん', '釣りのえさ +1', 'miss'); clearCall(); return false; }
     const before = chosen().filter((k) => filled(slip(k).order, got)).length;
     got.push(id);
-    const now = chosen().filter((k) => filled(slip(k).order, got));
-    if (now.length > before) { Sfx.line(); Haptics.buzz(30); now.forEach((k) => { if (k < 3) Sushi3D.happy(k); }); }
-    say(`${NAME[id]}、一丁`);
+    const now = chosen().filter((k) => filled(slip(k).order, got)), hit = now.length > before;
+    if (hit) { Sfx.line(); Haptics.buzz([40, 30, 90]); now.forEach((k) => { if (k < 3) Sushi3D.happy(k); }); if (lv === 2) { Sfx.gold(); Sushi3D.flash(); } call(`${NAME[id]}、きた！`, `×${Math.max(...now.map((k) => slip(k).odds)).toLocaleString('ja-JP')}`, 'hit'); }
+    else if (lv === 2) { Sfx.thud(0.7, 0.55); call(NAME[id], 'ちがった……', 'miss'); }
+    clearCall(); say(`${NAME[id]}、一丁`); return hit;
   }
+  const clearCall = () => { clearTimeout(callT); callT = setTimeout(() => call(''), 1250); };
   const score = () => chosen().reduce((a, i) => a + (filled(slip(i).order, got) ? Math.floor(bet * slip(i).odds) : 0), 0);
   function settle() {
     win = score();
@@ -211,18 +246,18 @@
   }
   function bidUp() {
     if (top < STEPS[step + 1]) {                            // だれも、手を挙げない
-      const n = Math.ceil(win * 0.5);
+      Thrill.off(); const n = Math.ceil(win * 0.5);
       phase = 'done'; pay(n); Sfx.lose(); Sushi3D.bust(); say(`値崩れ　+${fmt(n)}`, 'lose'); finish(1400); return;
     }
     step++;
-    Sfx.mark(); Sushi3D.bid(STEPS[step], step);
+    Sfx.combo(Math.min(8, step)); Sushi3D.bid(STEPS[step], step); if (step >= 2) Thrill.on(step >= 5 ? 2 : 1); say(step >= 5 ? 'まだ上がるか……' : '競り　上がっています');
     if (step === STEPS.length - 1) { sell(); return; }
     render();
-    later(Math.max(480, 820 - step * 30), bidUp);
+    later(560 + Math.random() * (step >= 4 ? 900 : 520), bidUp);   // 間の長さは、値崩れするかどうかに関係ない
   }
   function sell() {
     if (phase !== 'auction') return;
-    clearTimeout(timer);
+    clearTimeout(timer); Thrill.off();
     const n = Math.floor(win * STEPS[step]);
     phase = 'done'; pay(n); Sushi3D.sold(STEPS[step]);
     if (STEPS[step] >= 3) Sfx.bigWin(); else Sfx.win();
@@ -236,7 +271,7 @@
       next();
     });
   }
-  function next() { phase = 'idle'; got = []; live = []; Sushi3D.reset(); newGuests(); render(); }
+  function next() { phase = 'idle'; level = 0; cur = -1; call(''); got = []; live = []; Sushi3D.reset(); newGuests(); render(); }
   function fish(hole) {
     if (phase !== 'fish') return;
     const f = FISH[Math.floor(Math.random() * FISH.length)], n = Math.max(1, Math.floor(save.pool * f.k));
@@ -247,11 +282,11 @@
     Sushi3D.hook(hole, f.k);
     Sfx.reach();
     later(1200, () => { if (f.k === 1) Sfx.bigWin(); else Sfx.win(); say(`${f.name}　+${fmt(n)}`, 'win'); Drama.settle('sushi', 0, n); render(); later(1700, () => { Sushi3D.fishing(false); next(); }); });
-    say('引いてる'); render();
+    Thrill.on(2, 1200); say('引いてる'); render();
   }
   // タブを離れる・閉じるときは、残りをすぐ投げて、結果を確定する
   function settleNow() {
-    clearTimeout(timer);
+    clearTimeout(timer); clearTimeout(callT); call(''); Thrill.off(); aim = false;
     if (phase === 'idle') return;
     if (phase === 'throw') {
       while (live.length < plan.length) { const i = plan[live.length]; live.push(i); if (FLOES[i] === 'hole') save.bait = Math.min(BAIT, save.bait + 1); else got.push(FLOES[i]); }
@@ -272,11 +307,12 @@
   });
   $('#ssErase').addEventListener('click', () => { if (phase !== 'idle') return; save.own = []; picks.delete(3); keep(); render(); });
   $$('[data-ssbet]').forEach((b) => b.addEventListener('click', () => { const n = Number(b.dataset.ssbet); if (phase === 'idle' && BETS.includes(n)) { bet = n; render(); } }));
-  el.Go.addEventListener('click', start);
+  el.Go.addEventListener('click', start); $('#ssThrow').addEventListener('click', release);
   el.Take.addEventListener('click', take);
   el.Sell.addEventListener('click', () => { if (phase === 'deal') auction(); else sell(); });
   $$('[data-sshole]').forEach((b) => b.addEventListener('click', () => fish(Number(b.dataset.sshole))));
   $('#ssBox').addEventListener('pointerdown', (e) => {   // 釣りの穴は、絵の左・中・右を押しても選べる
+    if (phase === 'throw') { if (aim) release(); else hurry = true; return; }   // 絵を押すと、投げる・早送り
     if (phase !== 'fish') return;
     const F = Stage.F, r = $('#ssBox').getBoundingClientRect(), x = F ? (e.clientX - F.x) / F.w : (e.clientX - r.left) / r.width;
     fish(x < 0.38 ? 0 : x > 0.62 ? 2 : 1);
@@ -284,7 +320,7 @@
   window.addEventListener('keydown', (e) => {
     if (!el.Msg.offsetParent || e.repeat || e.target !== document.body || e.key !== ' ') return;
     e.preventDefault();
-    if (phase === 'idle') start(); else if (phase === 'auction') sell(); else take();
+    if (phase === 'idle') start(); else if (phase === 'throw') { if (aim) release(); else hurry = true; } else if (phase === 'auction') sell(); else take();
   });
   Wallet.onChange(() => { if (phase === 'idle') el.Go.disabled = !cost() || Wallet.get() < cost(); });
   window.addEventListener('pagehide', settleNow);

@@ -10,6 +10,7 @@ const Sushi3D = (() => {
   const RX = 6.3, RZ = 3.9, SPIN = 0.1;                  // 流氷の通り道と、回る速さ
   let stage = null, A = null, FL = [], who = [];
   const st = { near: 0, fish: 0, look: 'idle', lookT: 0, big: 0, board: ['流氷亭', ''] };
+  st.lv = 0; st.want = []; st.aim = 0; st.k = 0; st.flash = 0;
   const look = (l, sec) => { st.look = l; st.lookT = sec; };
 
   /* ───── ネタの絵（注文票と、2D表示用） ───── */
@@ -113,8 +114,11 @@ const Sushi3D = (() => {
       const raw = id === 'hole' ? null : piece(id, false), sit = id === 'hole' ? null : piece(id, true);
       if (raw) { raw.position.y = sit.position.y = 0.21; raw.scale.setScalar(1.08); sit.visible = false; g.add(raw, sit); }
       scene.add(g);
-      return { id, g, raw, sit, a: (i / FL.length) * TAU, dip: 0, pop: 0, on: false, ph: i * 1.7 };
+      return { id, g, raw, sit, a: (i / FL.length) * TAU, dip: 0, pop: 0, on: false, ph: i * 1.7, i };
     });
+    // 欲しいネタの流氷を囲む、光る輪
+    const halo = floes.map((f) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.075, 8, 44), new THREE.MeshBasicMaterial({ color: lin(0xffc23a).multiplyScalar(2.2), transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = Math.PI / 2; m.scale.set(1, 0.86, 1); m.position.y = 0.24; f.g.add(m); f.glow = 0; f.tip = 0; return m; });
+    const lamp = new THREE.PointLight(lin(0xffd9a0), 0, 9, 1.4); scene.add(lamp);
     let turn = 0;
     const at = (f, ahead = 0) => { const a = f.a + turn + ahead * SPIN; return [Math.cos(a) * RX, Math.sin(a) * RZ + 0.15]; };
 
@@ -140,15 +144,20 @@ const Sushi3D = (() => {
     const fish = new THREE.Group(); { const b = Stage.bin(), s = ball(1, 24, 16); b.add(s, 0x54788a, 0, 0.05, 0, 0, 0, 0, [0.95, 0.36, 0.2]); b.add(s, 0xe4e9e2, 0, -0.06, 0, 0, 0, 0, [0.9, 0.3, 0.19]); for (const q of [-1, 1]) { b.add(new THREE.ConeGeometry(0.2, 0.55, 10), 0x54788a, -1.08, q * 0.17, 0, 0, 0, q * 0.7 - Math.PI / 2, [1, 1, 0.25]); b.add(s, 0x120d0b, 0.62, 0.09, q * 0.15, 0, 0, 0, 0.06); } b.add(new THREE.ConeGeometry(0.3, 0.4, 10), 0x3f6072, -0.05, 0.42, 0, 0, 0, 0.3, [1, 1, 0.15]); b.mesh(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.25, clearcoat: 0.8, envMapIntensity: 0.9 }), fish); } fish.visible = false; scene.add(fish);
     const paper = Stage.paperShower(scene, 0.3, Stage.small ? 70 : 130, 0.1, 8), coins = Stage.medalShower(scene, 0.32, 60, 0.2, 24);
 
+    // 玉：跳ねる → 止まりかける
+    let ball2 = null, wob = 0, cam = 0; const bp = new THREE.Vector3(0.7, 1.9, 1.0), from = new THREE.Vector3(), eye = new THREE.Vector3(), aimAt = new THREE.Vector3(), foc = new THREE.Vector3();
     let fly = null, haul = null, near = 0, down = 0;
     A = {
       seat, seats, coins, paper,
+      hop(i, sec, first, k) { const f = floes[i]; if (first) { bp.set(0.7, 1.9, 1.0); look('throw', 0.45); } from.copy(bp); ball2 = { f, t: 0, sec, h: first ? 2.2 : Math.min(1.5, 0.3 + sec * 1.9), first }; wob = 0; st.k = k; shari.visible = true; },
+      touch(i) { const f = floes[i], p = at(f); f.dip = 0.55; f.glow = 1; ripple(p[0], p[1]); },
+      wobble(sec) { wob = sec; if (ball2) ball2.f.tip = 1; },
       toss(i, sec) { const f = floes[i]; fly = { f, t: 0, sec, to: at(f, sec) }; shari.visible = true; look('throw', 0.45); },
-      land(i) { const f = floes[i], p = at(f); fly = null; shari.visible = false; f.dip = 1; f.on = true; ripple(p[0], p[1]); if (f.raw) { f.raw.visible = false; f.sit.visible = true; f.pop = 0.001; } },
-      reset() { fly = null; shari.visible = false; for (const f of floes) if (f.on) { f.on = false; f.dip = 0.4; if (f.raw) { f.raw.visible = true; f.sit.visible = false; } } },
+      land(i) { const f = floes[i], p = at(f); fly = null; ball2 = null; shari.visible = false; f.tip = 0; f.dip = 1; f.glow = 1.6; foc.set(p[0], 0.4, p[1]); f.on = true; ripple(p[0], p[1]); if (f.raw) { f.raw.visible = false; f.sit.visible = true; f.pop = 0.001; } },
+      reset() { fly = null; ball2 = null; shari.visible = false; for (const f of floes) if (f.on) { f.on = false; f.dip = 0.4; if (f.raw) { f.raw.visible = true; f.sit.visible = false; } } },
       hook(h, k) { haul = { x: holes[h].position.x, t: 0, s: 0.55 + k * 0.95 }; },
     };
-    return {
+    const out = {
       scene, camera, exposure: 0.88,
       update(dt, t) {
         turn += SPIN * dt;
@@ -157,7 +166,8 @@ const Sushi3D = (() => {
         for (const f of floes) {
           const p = at(f); f.dip = Math.max(0, f.dip - dt * 1.6);
           f.g.position.set(p[0], -0.1 + Math.sin(t * 1.3 + f.ph) * 0.045 - Math.sin(f.dip * Math.PI) * 0.22, p[1]);
-          f.g.rotation.set(Math.sin(t * 1.1 + f.ph) * 0.03 + f.dip * 0.12 * Math.sin(t * 14), 0, Math.cos(t * 0.9 + f.ph) * 0.03);
+          f.tip = Math.max(0, f.tip - dt * 0.5); f.glow = Math.max(0, f.glow - dt * 2.6); const on = !f.on && st.want.includes(f.id), hm = halo[f.i].material; hm.opacity += ((on ? (st.lv === 2 ? 0.75 + Math.sin(t * 9) * 0.25 : st.lv ? 0.75 : 0.42) : 0) + f.glow - hm.opacity) * Math.min(1, dt * 12);
+          f.g.rotation.set(Math.sin(t * 1.1 + f.ph) * 0.03 + f.dip * 0.12 * Math.sin(t * 14) + f.tip * 0.13 * Math.sin(t * 8), 0, Math.cos(t * 0.9 + f.ph) * 0.03 + f.tip * 0.13 * Math.cos(t * 6.5));
           if (f.pop > 0 && f.pop < 1) { f.pop = Math.min(1, f.pop + dt * 3.2); f.sit.scale.setScalar(1.25 * Stage.ease.back(f.pop)); if (f.pop === 1) f.pop = 0; }
         }
         if (fly) {
@@ -165,6 +175,10 @@ const Sushi3D = (() => {
           shari.position.set(0.7 + (fly.to[0] - 0.7) * e, 1.9 + (0.45 - 1.9) * e + Math.sin(k * Math.PI) * 2.3, 1.0 + (fly.to[1] - 1.0) * e);
           shari.rotation.set(t * 7, t * 3, 0); shari.scale.setScalar(1.25);
         }
+        if (ball2) {                                         // 流氷も動くので、行き先を追いながら跳ぶ
+          ball2.t += dt; const k = Math.min(1, ball2.t / ball2.sec), q = at(ball2.f), y = 0.62 + ball2.f.g.position.y; bp.set(from.x + (q[0] - from.x) * k, from.y + (y - from.y) * k + Math.sin(k * Math.PI) * ball2.h, from.z + (q[1] - from.z) * k); if (k === 1) { wob = Math.max(0, wob - dt); bp.x += Math.sin(t * 6.5) * 0.2 * ball2.f.tip; bp.z += Math.cos(t * 8) * 0.14 * ball2.f.tip; }
+          shari.position.copy(bp); shari.rotation.set(t * (k < 1 ? 9 : 0) + ball2.f.tip * Math.sin(t * 8) * 0.5, t * 2, ball2.f.tip * Math.cos(t * 6.5) * 0.5); shari.scale.setScalar(1.25); foc.copy(bp);
+        } else if (st.aim) { foc.set(-0.2, 1.4, 0.9); }
         for (const r of rings) { r.t += dt; const k = r.t / 1.1; r.m.material.opacity = k < 1 ? (1 - k) * 0.7 : 0; r.m.scale.setScalar(1 + k * 1.3); }
         st.lookT -= dt; if (st.lookT <= 0) st.look = st.near > 0 ? 'watch' : 'idle';
         chef.pose(st.look, t, dt);
@@ -178,10 +192,14 @@ const Sushi3D = (() => {
         st.near = Math.max(0, st.near - dt); st.big = Math.max(0, st.big - dt);
         near += ((st.near > 0 ? 1 : 0) - near) * Math.min(1, dt * 2.4); down += ((st.fish ? 1 : 0) - down) * Math.min(1, dt * 3);
         const cy = 10.9 - near * 1.1 - down * 3.9, cz = 21.5 - near * 2.4 - down * 1.6;
-        camera.position.set(Math.sin(t * 0.2) * 0.5 * (1 - down), cy, cz); camera.lookAt(0, 0.75 + down * 0.3, -1.0 + near * 0.8 + down * 7.6);
+        // さいごの1貫：まわりを暗くして、玉に寄る。止まる前ほど、近い
+        const want = st.lv === 2 && !st.fish ? (st.aim ? 0.35 : ball2 ? 0.25 + 0.75 * Math.pow(st.k, 1.5) : 0.85) : 0; cam += (want - cam) * Math.min(1, dt * (want > cam ? 2.6 : 1.8)); st.flash = Math.max(0, st.flash - dt * 1.5);
+        const bk = Stage.clamp01((RZ - foc.z) / (2 * RZ)); eye.set(foc.x * 0.92, 5 + 6.6 * bk, foc.z + 8.2 - 2.4 * bk); aimAt.lerp(foc, Math.min(1, dt * 5)); lamp.position.set(foc.x, 2.6, foc.z + 0.4); lamp.intensity = cam * 1.1; out.exposure = 0.88 - cam * 0.42 + st.flash * 0.9;
+        camera.position.set(Math.sin(t * 0.2) * 0.5 * (1 - down) * (1 - cam), cy, cz).lerp(eye, cam * 0.9); camera.lookAt(aimAt.x * cam, (0.75 + down * 0.3) * (1 - cam) + aimAt.y * cam, (-1.0 + near * 0.8 + down * 7.6) * (1 - cam) + aimAt.z * cam);
         board.set(...st.board); paper.tick(dt); coins.tick(dt);
       },
     };
+    return out;
   }
 
   const sit = () => { if (A) who.forEach((g, i) => A.seat(i, g.id)); };
@@ -192,17 +210,24 @@ const Sushi3D = (() => {
     hide: () => stage.hide(),
     get ok() { return !!stage && stage.ok; },
     guests(list) { who = list; sit(); },
-    begin() { st.board = ['流氷亭', '']; },
+    begin() { st.board = ['流氷亭', '']; st.lv = 0; st.aim = 0; },
+    // 欲しいネタの輪を光らせる。lv 2 で、さいごの1貫の暗さと寄り
+    want(ids, lv) { st.want = ids; st.lv = lv; st.aim = 0; st.k = 0; if (lv) st.board = ['あと', '1貫']; },
+    aim(on) { st.aim = on ? 1 : 0; st.near = 5; look('watch', 5); },
+    hop(i, sec, first, k) { st.aim = 0; if (A) A.hop(i, sec, first, k); },
+    touch(i) { if (A) A.touch(i); }, wobble(sec) { if (A) A.wobble(sec); },
+    flash() { st.flash = 1; if (A) A.paper.emit(90, [0, 9, 2], { spread: [14, 1, 6], up: 0, out: 2, every: 0.01, life: 5 }); },
+    bonus() { st.lv = 0; st.board = ['おまけ', '+1']; st.flash = 0.6; look('win', 1.2); },
     toss(i, sec, slow) { if (slow) st.near = sec + 0.7; if (A) A.toss(i, sec); },
     land(i) { if (A) A.land(i); if (FL[i] === 'hole') Sfx.splash(); else Sfx.mark(); },
     happy(i) { if (A) A.seats[i].hop = 1.6; },
-    win(k) { look('win', 2.4); if (A) { A.coins.emit(Math.min(56, 10 + Math.round(k * 4)), [0, 1.2, 2.2], { spread: [3, 0.3, 0.6], up: 9, out: 3.5, dir: [0, 0, 2], every: 0.02, life: 2.4 }); if (k >= 10) A.paper.emit(120, [0, 9, 2], { spread: [14, 1, 6], up: 0, out: 2, every: 0.02, life: 6 }); } },
-    sad() { look('lose', 1.3); },
+    win(k) { look('win', 2.4); st.lv = 0; st.want = []; if (A) { A.coins.emit(Math.min(56, 10 + Math.round(k * 4)), [0, 1.2, 2.2], { spread: [3, 0.3, 0.6], up: 9, out: 3.5, dir: [0, 0, 2], every: 0.02, life: 2.4 }); if (k >= 10) A.paper.emit(120, [0, 9, 2], { spread: [14, 1, 6], up: 0, out: 2, every: 0.02, life: 6 }); } },
+    sad() { look('lose', 1.3); st.lv = 0; st.want = []; },
     bid(m, n) { st.board = ['競り', `×${m}`]; if (A && n) A.seats[(n * 2) % 3].hop = 0.5; },
     sold(m) { st.board = ['落札', `×${m}`]; look('win', 1.6); if (A) A.coins.emit(Math.min(56, Math.round(m * 12)), [0, 1.4, 2.2], { spread: [3, 0.3, 0.6], up: 9, out: 3, dir: [0, 0, 2], every: 0.02, life: 2.4 }); },
     bust() { st.board = ['値崩れ', '半額']; look('lose', 1.5); },
     fishing(on) { st.fish = on ? 1 : 0; if (on) st.board = ['一本', '釣り']; },
     hook(h, k) { if (A) A.hook(h, k); },
-    reset() { st.board = ['流氷亭', '']; if (A) A.reset(); },
+    reset() { st.board = ['流氷亭', '']; st.lv = 0; st.want = []; st.aim = 0; if (A) A.reset(); },
   };
 })();
