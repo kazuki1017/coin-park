@@ -391,6 +391,7 @@ const Stage = (() => {
     const st = { o, host: null, view: null, t: 0, failed: false, ready: false, warm: null };
     return {
       get ok() { return !!st.view && !dead; },
+      get ready() { return st.ready || dead; },
       get view() { return st.view; },
       show() {
         if (dead || st.failed || !renderer()) return false;

@@ -12,20 +12,43 @@
   const shape = () => (full() ? [box.clientWidth, box.clientHeight] : portrait() ? [360, 450] : [960, 540]);
   let shown = false, timer = 0, last = null, amb = 0;
 
-  Hall3D.init({ w: shape()[0], h: shape()[1], enter: (id, high) => { if (window.App && App.current === 'hall') { App.select(id); if (high && App.current === id) { Booth.high = id; Games[id].hide(); Games[id].show(); } } }, talk: (n) => talkTo(n), leave: () => Talk.close(), door: go });
+  Hall3D.init({ w: shape()[0], h: shape()[1], enter: (id, high) => { if (window.App && App.current === 'hall') { App.select(id); if (high && App.current === id) { Booth.high = id; Games[id].hide(); Games[id].show(); } } }, talk: (n) => talkTo(n), leave: () => Talk.close(), door: (s) => (s.door === 'lift' ? openLift(s) : go(s)), ride: board });
 
   /* ───── 別のフロアへ。VIPルームは、持ち金が足りないと、用心棒に止められる ───── */
   const fade = Booth.mk('div', 'hall-fade'); box.append(fade);
   function go(s) {
     if (!shown) return;
     if (s.door === 'vip' && !Booth.vip.ok()) { Hall3D.stay(s.id); Sfx.thud(0.6, 0.6); talkTo(null, 'vip', `ごめんね。この先は、${Booth.vip.need.toLocaleString('ja-JP')}枚もってる人だけなんだ。きみは、いま${Wallet.get().toLocaleString('ja-JP')}枚だね。`); return; }
-    fade.classList.add('on'); Sfx.gate(); held.clear(); drop();
+    Talk.close(); liftBox.hidden = true; fade.classList.add('on'); Sfx.gate(); held.clear(); drop();
     setTimeout(() => {
       if (!shown) { fade.classList.remove('on'); return; }
-      last = who = null; prompt.hidden = talkBtn.hidden = true; hideTip(); Hall3D.travel(s.door, s.at); place(); setTimeout(() => fade.classList.remove('on'), 60);
+      if (Hall3D.riding) { rideBar.hidden = true; box.classList.remove('riding'); Hall3D.endRide(); }      // 乗ったまま移るときは、先に降りる
+      last = who = null; prompt.hidden = talkBtn.hidden = true; hideTip(); Hall3D.travel(s.door, s.at); place(); const t0 = performance.now(), lift = () => { if (Hall3D.ready || performance.now() - t0 > 6000) fade.classList.remove('on'); else setTimeout(lift, 50); }; setTimeout(lift, 60);      // はじめて行くフロアは、用意ができるまで幕をあけない
       if (s.door === 'vip') { Progress.event('vipIn'); Sfx.gold(); }
-    }, Stage.calm ? 0 : 280);
+      if (s.door !== 'hall') Progress.event('fl_' + s.door);
+    }, Stage.calm ? 0 : s.hold || 280);
   }
+  /* ───── エレベーター ───── */
+  const liftBox = Booth.mk('div', 'hall-lift'), rideBar = Booth.mk('div', 'hall-ride'), rideSay = Booth.mk('p'), rideEnd = Booth.btn('ghost', 'おりる'), floorNo = Booth.mk('b'); let from = null; liftBox.hidden = rideBar.hidden = true; rideBar.append(rideSay, rideEnd); fade.append(floorNo); box.append(liftBox, rideBar);
+  function openLift(s) {
+    from = s; held.clear(); drop(); unlock(); Hall3D.stay(s.id, true); prompt.hidden = talkBtn.hidden = true; hideTip(); Sfx.kane(1);
+    liftBox.replaceChildren(Booth.mk('b', '', '何階へ？'), ...Floors3D.LIFT.map(([area, at, no, name], i) => { const e = Booth.btn('', ''); e.append(Booth.mk('i', no.length > 1 ? 'k' : '', no), Booth.mk('span', '', name)); e.dataset.to = area; e.disabled = area === Hall3D.area.id; e.addEventListener('click', () => { closeLift(); ride(area, at, no, i); }); return e; }), (() => { const e = Booth.btn('ghost', 'やめる'); e.addEventListener('click', closeLift); return e; })());
+    liftBox.hidden = false;
+  }
+  function closeLift() { liftBox.hidden = true; from = null; last = who = null; }
+  // 階の数字が変わりながら、動く
+  function ride(area, at, no, to) {
+    const LF = Floors3D.LIFT, a = LF.findIndex((l) => l[0] === Hall3D.area.id), n = Math.abs(to - a), d = Math.sign(to - a); floorNo.textContent = LF[a][2]; for (let i = 1; i <= n; i++) setTimeout(() => { floorNo.textContent = LF[a + d * i][2]; Sfx.ball(); }, 330 + i * 230);
+    go({ door: area, at, hold: 420 + n * 230 + 260 }); setTimeout(() => { floorNo.textContent = ''; Sfx.kane(1); }, 420 + n * 230 + 420);
+  }
+
+  /* ───── 乗りもの・眺める所 ───── */
+  function board(s) {
+    if (!shown) return; fade.classList.add('on'); held.clear(); drop(); prompt.hidden = talkBtn.hidden = true; hideTip(); Sfx.lever();
+    setTimeout(() => { if (!shown) { fade.classList.remove('on'); return; } const d = s.area === Hall3D.area.id && Hall3D.startRide(s.id, leaveRide); if (d) { rideSay.textContent = d.say; rideBar.hidden = false; box.classList.add('riding'); rideEnd.textContent = s.id === 'wheel' ? 'おりる' : s.id === 'furo' ? 'あがる' : 'もどる'; Progress.event('rideSee'); } fade.classList.remove('on'); }, Stage.calm ? 0 : 300);
+  }
+  function leaveRide() { if (!Hall3D.riding || rideBar.hidden) return; rideBar.hidden = true; fade.classList.add('on'); setTimeout(() => { Hall3D.endRide(); box.classList.remove('riding'); last = who = null; fade.classList.remove('on'); }, Stage.calm ? 0 : 300); }
+  rideEnd.addEventListener('click', leaveRide);
   const place = () => { $('#floorName').textContent = Hall3D.area.name; };
 
   /* ───── ペンギンと話す ───── */
@@ -58,7 +81,7 @@
     drag = null; box.classList.toggle('locked', on);
   });
   box.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.hall-pad, .hall-say') || drag) return;
+    if (e.target.closest('.hall-pad, .hall-say, .hall-lift') || drag) return;
     const mouse = e.pointerType === 'mouse', onButton = !!e.target.closest('button');
     swiped = false;
     if (mouse && (e.button !== 0 || onButton)) return;
@@ -75,6 +98,7 @@
   box.addEventListener('pointerup', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag; drag = null; swiped = d.far;
+    if (!liftBox.hidden) { closeLift(); return; } if (Hall3D.riding) { if (d.mouse && !d.far && !d.onButton && !locked() && box.requestPointerLock) lock(e); return; }
     if (Talk.on) { if (!d.far) Talk.next(); return; }          // 話しているあいだに画面を押したら、言葉を最後まで出す
     if (locked()) {
       const r = box.getBoundingClientRect();
@@ -84,7 +108,7 @@
     else walkTo(e);
   });
   /* 指でなぞったり長押ししたりしても、文字の選択・コピーの吹き出し・拡大鏡を出さない（「遊ぶ」は、押したことが伝わるよう残す） */
-  box.addEventListener('touchstart', (e) => { if (e.cancelable && !e.target.closest('#hallGo, #hallTalk, .hall-say')) e.preventDefault(); }, { passive: false });
+  box.addEventListener('touchstart', (e) => { if (e.cancelable && !e.target.closest('#hallGo, #hallTalk, .hall-say, .hall-lift, .hall-ride')) e.preventDefault(); }, { passive: false });
   box.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   box.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('selectstart', (e) => { if (shown && !(e.target instanceof Element && e.target.closest('input, textarea'))) e.preventDefault(); });
@@ -99,6 +123,8 @@
     if (!shown || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     const k = e.key.toLowerCase();
     K.run = e.shiftKey;
+    if (!liftBox.hidden) { if (k === 'enter' || k === 'tab' || k === ' ') return; const i = { r: 0, 3: 1, 2: 2, 1: 3, b: 4 }[k]; e.preventDefault(); if (i !== undefined) { const v = liftBox.querySelectorAll('button')[i]; if (!v.disabled) v.click(); } else closeLift(); return; }
+    if (Hall3D.riding) { if (k === 'escape' || k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); leaveRide(); } return; }
     if (Talk.on) { if (k === 'escape') { e.preventDefault(); Talk.close(); return; } if (/^[1-3]$/.test(k)) { e.preventDefault(); Talk.answer(k - 1); return; } if ((k === 'e' || k === ' ' || k === 't') && !e.repeat) { e.preventDefault(); Talk.next(); return; } if (k === 'enter') return; if (MAP[k]) Talk.close(); }
     if (MAP[k]) { e.preventDefault(); held.add(MAP[k]); sync(); return; }
     if (k === 't' && !e.repeat && who) { e.preventDefault(); chatHere(); return; }
@@ -164,7 +190,7 @@
   function tick() {
     if (!Hall3D.ok) { fallback(); return; }
     if (tipAt && (Talk.on || Math.hypot(Hall3D.me.x - tipAt[0], Hall3D.me.z - tipAt[1]) > 1.5)) hideTip();
-    if (Talk.on) { drawMap(); return; }
+    if (Talk.on || !liftBox.hidden || Hall3D.riding) { drawMap(); if (Hall3D.riding) ambient(Hall3D.area.id); return; }
     const s = Hall3D.facing(), n = Hall3D.guestNear(), w = n ? { n } : s && Talk.staff(s.id) ? { id: s.id } : null;
     if (!w !== !who || (w && (w.n !== who.n || w.id !== who.id))) { talkBtn.hidden = !w; if (w) $('#hallWho').textContent = nameOf(w); }
     who = w; talkBtn.classList.toggle('up', !!s);
@@ -173,11 +199,20 @@
     if (++amb % 9 === 0) {
       const m = Hall3D.me, vol = (id) => { const p = Hall3D.SPOTS.find((q) => q.id === id || q.like === id); return !p ? 0 : Math.max(0, 1 - Math.hypot(p.x - m.x, p.z - m.z) / 7); };
       const a = vol('pusher'), b = vol('slot'), c = vol('bingo'), d = Hall3D.area.id;
-      if (d === 'under' && Math.random() < 0.1) Sfx.wood(0.12, 0.6 + Math.random() * 0.5); else if (d === 'vip' && Math.random() < 0.16) Sfx.clink(0.1, 1.2, 0, true); else if (d === 'ennichi') hayashi();
+      ambient(d);
       if (a > 0.1 && Math.random() < 0.7) Sfx.clink(a * 0.16, 0.9 + Math.random() * 0.5, Math.random() * 0.4, true);
       if (b > 0.25 && Math.random() < 0.12) Sfx.lamp(0.35);
       if (c > 0.25 && Math.random() < 0.3) Sfx.ball();
     }
+  }
+  // そのフロアの、遠くの音
+  let beat = 0;
+  function ambient(d) {
+    const r = Math.random(); beat++;
+    if (d === 'under') { if (r < 0.1) Sfx.wood(0.12, 0.6 + Math.random() * 0.5); } else if (d === 'vip') { if (r < 0.16) Sfx.clink(0.1, 1.2, 0, true); } else if (d === 'ennichi') hayashi();
+    else if (d === 'okujo') { const n = beat % 24, k = [784, 0, 659, 659, 0, 0, 698.5, 0, 587.3, 587.3, 0, 0, 523.3, 587.3, 659.3, 698.5, 784, 784, 880, 0, 784, 0, 0, 0][n]; if (k) Sfx.fue(k, 0.42, 0.09); if (r < 0.05) { Sfx.chirp(1900); setTimeout(() => Sfx.chirp(2200), 130); } }      // 手まわしオルガンと、小鳥
+    else if (d === 'suizoku') { if (r < 0.34) Sfx.plip(0.05 + Math.random() * 0.06); if (r > 0.965) Sfx.wind(2.2); } else if (d === 'onsen') { if (beat % 9 === 0) { Sfx.wood(0.34, 0.92); setTimeout(() => Sfx.wood(0.13, 0.9), 210); } if (r < 0.28) Sfx.plip(0.05); }      // かぽーん
+    else if (d === 'obake') { if (r < 0.05) Sfx.wind(2.4); else if (r < 0.1) Sfx.fue(330 + Math.random() * 60, 1.1, 0.09); else if (r < 0.15) Sfx.wood(0.13, 0.42); }
   }
   // 縁日：遠くのおはやし。ときどき、ひとふし
   let haya = 0;
@@ -204,9 +239,9 @@
       Hall3D.shape(...shape()); place();
       clearInterval(timer); timer = setInterval(tick, 100); tick(); showTip();
     },
-    hide() { shown = false; hideTip(); Talk.close(); unlock(); held.clear(); drop(); drag = null; clearInterval(timer); Hall3D.hide(); },
+    hide() { shown = false; liftBox.hidden = rideBar.hidden = true; box.classList.remove('riding'); from = null; hideTip(); Talk.close(); unlock(); held.clear(); drop(); drag = null; clearInterval(timer); Hall3D.hide(); },
     from: (id) => Hall3D.from(id),
     // 一覧の「行き先」から、そのフロアへ
-    visit(id) { const s = { hall: { door: 'hall', at: 'deguchi' }, ennichi: { door: 'ennichi', at: 'modoru' }, under: { door: 'under', at: 'up' } }[id]; if (s) go(s); },
+    visit(id) { const s = { hall: { door: 'hall', at: 'deguchi' }, ennichi: { door: 'ennichi', at: 'modoru' }, under: { door: 'under', at: 'up' }, okujo: { door: 'okujo', at: 'liftR' }, suizoku: { door: 'suizoku', at: 'lift3' }, onsen: { door: 'onsen', at: 'lift2' }, obake: { door: 'obake', at: 'deru' } }[id]; if (s) go(s); },
   });
 })();

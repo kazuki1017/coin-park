@@ -7,51 +7,39 @@
  */
 const Hall3D = (() => {
   const { INK, FONT, TAU, lin, seeded, paint } = Stage;
-  const ROOM = { x: 20.5, z0: -13, z1: 9 }, WX = ROOM.x * 2, WZ = ROOM.z1 - ROOM.z0, MZ = (ROOM.z0 + ROOM.z1) / 2, EYE = 1.55, R = 0.34;
+  const ROOM = { x: 15.5, z0: -13, z1: 9 }, WX = ROOM.x * 2, WZ = ROOM.z1 - ROOM.z0, MZ = (ROOM.z0 + ROOM.z1) / 2, EYE = 1.55, R = 0.34;
   // ry: 正面の向き（0 で手前 +z）。w・d: 床をふさぐ大きさ
   const SPOTS = [
     { id: 'pusher', name: 'コインプッシャー', x: 0, z: 1.2, ry: 0, w: 2.8, d: 2.0, h: 2.7 },
     { id: 'horse', name: 'ペンギンダービー', x: 0, z: -11.1, ry: 0, w: 6.0, d: 3.2, h: 3.6 },
-    { id: 'hyozan', name: '氷山クルーン', x: -8.0, z: -10.9, ry: 0, w: 2.6, d: 2.6, h: 3.4 },
-    { id: 'bingo', name: 'ボール抽選', x: 7.8, z: -11.2, ry: 0, w: 2.6, d: 2.2, h: 3.3 },
-    { id: 'slot', name: 'ペンギンスロット', x: -19.5, z: -5.4, ry: Math.PI / 2, w: 3.2, d: 1.5, h: 2.6 },
-    { id: 'dice', name: 'チンチロ', x: -19.0, z: 4.9, ry: Math.PI / 2, w: 3.0, d: 2.6, h: 2.9 },
-    { id: 'sushi', name: '流氷亭', x: 19.1, z: -5.4, ry: -Math.PI / 2, w: 3.2, d: 2.2, h: 2.9 },
-    { id: 'zukan', name: '図鑑・ガチャ', x: 19.6, z: 4.9, ry: -Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
-    { id: 'toss', name: 'コイントス', x: -9.9, z: 1.4, ry: 0, w: 1.6, d: 1.6, h: 2.7 },
-    { id: 'catch', name: 'メダルキャッチ', x: 9.9, z: 1.4, ry: 0, w: 1.8, d: 1.4, h: 2.7 },
-    { id: 'seal', name: 'アザラシたたき', x: -5.2, z: 1.5, ry: 0, w: 2.4, d: 2.0, h: 2.8 },
-    { id: 'crane', name: '氷上クレーン', x: 5.2, z: 1.4, ry: 0, w: 2.2, d: 1.8, h: 2.9 },
+    { id: 'hyozan', name: '氷山クルーン', x: -7.2, z: -10.9, ry: 0, w: 2.6, d: 2.6, h: 3.4 },
+    { id: 'bingo', name: 'ボール抽選', x: 7.2, z: -11.2, ry: 0, w: 2.6, d: 2.2, h: 3.3 },
+    { id: 'slot', name: 'ペンギンスロット', x: -14.5, z: -7.2, ry: Math.PI / 2, w: 3.2, d: 1.5, h: 2.6 },
+    { id: 'dice', name: 'チンチロ', x: -14.0, z: 0, ry: Math.PI / 2, w: 3.0, d: 2.6, h: 2.9 },
+    { id: 'yuki', name: '雪合戦', x: -14.5, z: 5.4, ry: Math.PI / 2, w: 2.6, d: 1.7, h: 2.9 },
+    { id: 'sushi', name: '流氷亭', x: 14.1, z: -7.2, ry: -Math.PI / 2, w: 3.2, d: 2.2, h: 2.9 },
+    { id: 'zukan', name: '図鑑・ガチャ', x: 14.6, z: 0, ry: -Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
+    { id: 'cave', name: '氷の洞くつ', x: 14.1, z: 5.0, ry: -Math.PI / 2, w: 3.2, d: 2.6, h: 3.1 },
     { id: 'roulette', name: 'オーロラルーレット', x: -6.2, z: -4.9, ry: 0, w: 3.4, d: 2.8, h: 2.9 },
     { id: 'poker', name: 'ペンギンポーカー', x: 0, z: -4.9, ry: 0, w: 3.2, d: 2.4, h: 2.8 },
     { id: 'hockey', name: 'エアホッケー', x: 6.2, z: -4.9, ry: 0, w: 2.2, d: 3.4, h: 2.8 },
-    { id: 'smart', name: 'スマートボール', x: -13.0, z: -11.4, ry: 0, w: 3.4, d: 2.0, h: 2.8 },
-    { id: 'cave', name: '氷の洞くつ', x: -19.1, z: -0.3, ry: Math.PI / 2, w: 3.2, d: 2.6, h: 3.1 },
-    { id: 'fish', name: '氷穴つり', x: 19.0, z: -0.3, ry: -Math.PI / 2, w: 3.2, d: 2.6, h: 3.0 },
-    { id: 'jump', name: '流氷ジャンプ走', x: -9.5, z: 5.2, ry: Math.PI / 2, w: 2.8, d: 1.7, h: 2.8 },
-    { id: 'shoot', name: '射的', x: -14.9, z: -5.0, ry: 0, w: 3.0, d: 1.9, h: 3.0 },
-    { id: 'mochi', name: 'もちつき', x: -14.9, z: 1.5, ry: 0, w: 2.9, d: 1.7, h: 2.8 },
-    { id: 'curl', name: 'やかんカーリング', x: 14.9, z: -5.0, ry: 0, w: 1.9, d: 3.2, h: 2.8 },
-    { id: 'stack', name: 'つみ氷', x: 14.9, z: 1.5, ry: 0, w: 2.6, d: 1.7, h: 3.1 },
-    { id: 'daruma', name: 'だるま落とし', x: 9.5, z: 5.2, ry: -Math.PI / 2, w: 2.4, d: 1.6, h: 3.0 },
-    { id: 'iai', name: '居合斬り', x: 14.6, z: 5.6, ry: -Math.PI / 2, w: 2.6, d: 1.7, h: 2.9 },
-    { id: 'yuki', name: '雪合戦', x: -14.6, z: 5.6, ry: Math.PI / 2, w: 2.6, d: 1.7, h: 2.9 },
-    // like: 同じゲームの、2台目の島
-    { id: 'slot2', like: 'slot', name: 'ペンギンスロット', x: -10.8, z: -5.2, ry: -Math.PI / 2, w: 3.2, d: 1.5, h: 2.6 },
-    { id: 'zukan2', like: 'zukan', name: '図鑑・ガチャ', x: 10.3, z: -5.2, ry: Math.PI / 2, w: 3.0, d: 1.4, h: 2.5 },
+    { id: 'toss', name: 'コイントス', x: -6.0, z: 1.4, ry: 0, w: 1.6, d: 1.6, h: 2.7 },
+    { id: 'crane', name: '氷上クレーン', x: 6.0, z: 1.4, ry: 0, w: 2.2, d: 1.8, h: 2.9 },
     { id: 'rank', name: 'ランキング', x: -6.4, z: 8.7, ry: Math.PI, w: 3.4, d: 0.5, h: 2.6 },
     { id: 'quest', name: 'ミッション受付', x: 6.4, z: 8.0, ry: Math.PI, w: 3.4, d: 1.7, h: 2.6 },
-    { id: 'down', name: '地下メダル場', x: 12.7, z: -12.6, ry: 0, w: 2.4, d: 0.8, h: 3.0, door: 'under', at: 'up', verb: '降りる' },
+    { id: 'lift1', name: 'エレベーター', x: -11.0, z: -12.6, ry: 0, w: 2.6, d: 0.8, h: 3.0, door: 'lift', verb: '乗る', floor: '1階' },
+    { id: 'down', name: '地下メダル場', x: 10.6, z: -12.6, ry: 0, w: 2.4, d: 0.8, h: 3.0, door: 'under', at: 'up', verb: '降りる' },
     { id: 'deguchi', name: '縁日', x: 0, z: 8.78, ry: Math.PI, w: 2.7, d: 0.4, h: 3.0, door: 'ennichi', at: 'modoru', verb: '出かける' },
   ];
   const front = (s, m = 1.6, side = 0) => { const f = [Math.sin(s.ry), Math.cos(s.ry)], k = s.d / 2 + m; return [s.x + f[0] * k + f[1] * side, s.z + f[1] * k - f[0] * side]; };
 
   /* ───── ぶつかる所と、道さがし（0.5m のます目） ───── */
-  const PROPS = [[18.0, -12.2, 1.9, 0.75], [-10.4, 7.9, 1.0, 0.45], [10.4, 7.9, 1.0, 0.45], [-2.9, 8.5, 0.3, 0.3], [2.9, 8.5, 0.3, 0.3]];       // 自動販売機・ベンチ・植木（中心と、半分の大きさ）
+  const PROPS = [[13.8, -12.2, 1.6, 0.75], [-10.4, 7.9, 1.0, 0.45], [10.4, 7.9, 1.0, 0.45], [-2.9, 8.5, 0.3, 0.3], [2.9, 8.5, 0.3, 0.3]];       // 自動販売機・ベンチ・植木（中心と、半分の大きさ）
 
-  /* フロアは4つ（hall: 1階 / under: 地下メダル場 / vip: VIPルーム / ennichi: 縁日）。地下とVIPは under3d.js、縁日は matsuri.js。
+  /* フロアは8つ（hall: 1階 / under: 地下メダル場 / vip: VIPルーム / ennichi: 縁日 / okujo: 屋上 / suizoku: 水族館 / onsen: 温泉 / obake: おばけ屋敷）。
+     地下とVIPは under3d.js、縁日は matsuri.js、あとの4つは floors3d.js。
      A: いま居るフロア。台の id は、全部のフロアで重ならない */
-  const AREAS = { hall: { id: 'hall', name: 'フロア', x0: -ROOM.x, x1: ROOM.x, z0: ROOM.z0, z1: ROOM.z1, spots: SPOTS, props: PROPS }, ...Under3D.areas, ...Matsuri.area };
+  const AREAS = { hall: { id: 'hall', name: 'フロア', x0: -ROOM.x, x1: ROOM.x, z0: ROOM.z0, z1: ROOM.z1, spots: SPOTS, props: PROPS }, ...Under3D.areas, ...Matsuri.area, ...Floors3D.areas };
   let A = AREAS.hall;
   const by = {}, G = 0.5;
   const free = (x, z, r = R) => x > A.x0 + r && x < A.x1 - r && z > A.z0 + r && z < A.z1 - r && !A.boxes.some((b) => Math.abs(x - b[0]) < b[2] + r && Math.abs(z - b[1]) < b[3] + r);
@@ -96,7 +84,7 @@ const Hall3D = (() => {
   /* ───── 自分の位置 ───── */
   const me = { x: 0, z: 7.4, yaw: 0, pitch: -0.05, path: [], goal: null, step: 0, fx: 0, fz: 0, vx: 0, vz: 0 };
   const key = { f: 0, s: 0, t: 0, tilt: 0, run: false };
-  let stage = null, V = null, zoom = null, back = 0, onEnter = () => {}, onTalk = () => {}, onLeave = () => {}, onDoor = () => {}, def = null;
+  let stage = null, V = null, zoom = null, back = 0, onEnter = () => {}, onTalk = () => {}, onLeave = () => {}, onDoor = () => {}, onRide = () => {}, def = null, ride = null;       // ride: 乗っているもの { id, t, d, lx, ly }
   let talk = null, chase = null;                                // 話している相手 / 話しかけに歩いている相手
 
   /* ───── 絵 ───── */
@@ -317,18 +305,18 @@ const Hall3D = (() => {
     [[0xffb468, 0, 2.9, 3.4], [0x79c8ff, -8, 3.0, -8.4], [0xff8a5a, 8, 3.0, -8.6], [0xffcf90, 0, 3.1, -8.4]].forEach(([c, x, y, z]) => Stage.lamp(scene, c, 0.8, 8, x, y - 0.5, z + 0.9));
 
     /* 部屋 */
-    const floorT = paint(560, 560, Decor.carpet); floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(12, 8);
+    const floorT = paint(560, 560, Decor.carpet); floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(9, 7);
     Stage.plane(WX, WZ, mat.print(floorT, { roughness: 0.95 }), scene, 0, 0, MZ, -Math.PI / 2);
     const wallT = paint(1024, 512, (x, w, h) => {
       x.fillStyle = '#5a2b22'; x.fillRect(0, 0, w, h);
       [INK.cream, INK.red, INK.gold, '#2f7f86'].forEach((c, i) => { x.fillStyle = c; x.fillRect(0, h * 0.34 + i * 19, w, 15); });
       x.save(); x.beginPath(); x.rect(0, h * 0.66, w, h); x.clip(); x.translate(0, h * 0.66); Stage.wood(x, w, h * 0.34, 23, '#4a2a17'); x.restore(); x.fillStyle = '#c79a45'; x.fillRect(0, h * 0.655, w, 6);
-    }); wallT.wrapS = THREE.RepeatWrapping; wallT.repeat.set(5, 1);
+    }); wallT.wrapS = THREE.RepeatWrapping; wallT.repeat.set(4, 1);
     const wm = mat.print(wallT, { roughness: 0.85 });
     Stage.plane(WX, 4, wm, scene, 0, 2, ROOM.z0); Stage.plane(WX, 4, wm, scene, 0, 2, ROOM.z1, 0, Math.PI);
     Stage.plane(WZ, 4, wm, scene, -ROOM.x, 2, MZ, 0, Math.PI / 2); Stage.plane(WZ, 4, wm, scene, ROOM.x, 2, MZ, 0, -Math.PI / 2);
     Stage.plane(WX, WZ, new THREE.MeshBasicMaterial({ map: paint(512, 512, (x, w, h) => { x.fillStyle = '#4a352a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#33231b'; x.lineWidth = 3; for (let i = 0; i <= 12; i++) { x.beginPath(); x.moveTo((i * w) / 12, 0); x.lineTo((i * w) / 12, h); x.moveTo(0, (i * h) / 12); x.lineTo(w, (i * h) / 12); x.stroke(); } }) }), scene, 0, 4, MZ, Math.PI / 2);
-    const tubes = Stage.bin(); for (const x of [-17.5, -12.5, -7.5, -2.5, 2.5, 7.5, 12.5, 17.5]) for (const z of [-9.5, -4.5, 0, 4.5]) tubes.add(box(0.3, 0.06, 2.4), 0xffffff, x, 3.95, z);
+    const tubes = Stage.bin(); for (const x of [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5]) for (const z of [-9.5, -4.5, 0, 4.5]) tubes.add(box(0.3, 0.06, 2.4), 0xffffff, x, 3.95, z);
     const tm = new THREE.Mesh(tubes.geo(), new THREE.MeshBasicMaterial({ color: lin(0xfff0d2).multiplyScalar(1.5), toneMapped: false })); scene.add(tm);
     // 入口のガラス戸と、マット
     Stage.plane(3.2, 2.7, mat.lit(paint(512, 432, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1b2f55'); g.addColorStop(1, '#5a4a6a'); x.fillStyle = g; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.8})`; x.beginPath(); x.arc(rnd() * w, rnd() * h, 1 + rnd() * 2.4, 0, TAU); x.fill(); } x.fillStyle = '#c9c4ba'; for (const a of [0, w / 2 - 7, w - 14]) x.fillRect(a, 0, 14, h); x.fillRect(0, 0, w, 14); }), 0.7), scene, 0, 1.36, ROOM.z1 - 0.02, 0, Math.PI);
@@ -345,15 +333,15 @@ const Hall3D = (() => {
       x.save(); x.translate(w / 2, h * 0.42); Slot3D.sym(x, id, 240); x.restore(); x.fillStyle = INK.brown; x.fillRect(0, h * 0.72, w, h);
       Stage.letters(x, s1, w / 2, h * 0.81, 48, INK.cream, null, INK.red); x.font = `900 27px ${FONT}`; x.fillStyle = INK.gold; x.fillText(s2, w / 2, h * 0.92); x.strokeStyle = INK.cream; x.lineWidth = 12; x.strokeRect(6, 6, w - 12, h - 12);
     });
-    [['#1f5c58', '#2f7f86', 'peng', '足もと注意', 'ペンギンが通ります', -ROOM.x + 0.03, -2.75, 1], ['#8f2415', '#b5321a', 'seven', '7がそろう日', 'スロットは左のかべ', -ROOM.x + 0.03, 2.3, 1], ['#27476b', '#35608c', 'berg', '氷山クルーン', 'つめたくて、あつい', ROOM.x - 0.03, -2.75, -1], ['#7d5a22', '#96702f', 'fish', '本日の入荷', '流氷亭でどうぞ', ROOM.x - 0.03, 2.3, -1]]
+    [['#1f5c58', '#2f7f86', 'peng', '足もと注意', 'ペンギンが通ります', -ROOM.x + 0.03, -3.55, 1], ['#8f2415', '#b5321a', 'seven', '7がそろう日', 'スロットは左のかべ', -ROOM.x + 0.03, 2.8, 1], ['#27476b', '#35608c', 'berg', '氷山クルーン', 'つめたくて、あつい', ROOM.x - 0.03, -3.55, -1], ['#7d5a22', '#96702f', 'fish', '本日の入荷', '流氷亭でどうぞ', ROOM.x - 0.03, 2.45, -1]]
       .forEach(([a, b, id, s1, s2, x, z, s]) => Stage.plane(1.05, 1.46, mat.print(poster(a, b, id, s1, s2), { roughness: 0.4 }), scene, x, 1.95, z, 0, s * Math.PI / 2));
     [[-4.6, 'peng', '#8f2415', '#a93420', '拾ったメダルは', '受付へ'], [4.6, 'shell', '#1f5c58', '#2a706a', '図鑑 20種', 'ガチャは右のかべ']].forEach(([x, id, a, b, s1, s2]) => Stage.plane(1.05, 1.46, mat.print(poster(a, b, id, s1, s2), { roughness: 0.4 }), scene, x, 1.95, ROOM.z0 + 0.03));
-    { const L = []; for (let x = -20.2; x <= 20.3; x += 0.6) L.push([x, 3.72, ROOM.z0 + 0.1], [x, 3.72, ROOM.z1 - 0.1]); for (let z = -12.6; z <= 8.6; z += 0.6) L.push([-ROOM.x + 0.1, 3.72, z], [ROOM.x - 0.1, 3.72, z]); const bb = Stage.bulbs(scene, L, 0.05); ticks.push((t) => bb.tick(t)); }
+    { const L = []; for (let x = -15.2; x <= 15.3; x += 0.6) L.push([x, 3.72, ROOM.z0 + 0.1], [x, 3.72, ROOM.z1 - 0.1]); for (let z = -12.6; z <= 8.6; z += 0.6) L.push([-ROOM.x + 0.1, 3.72, z], [ROOM.x - 0.1, 3.72, z]); const bb = Stage.bulbs(scene, L, 0.05); ticks.push((t) => bb.tick(t)); }
 
     /* 自動販売機・ベンチ・植木 */
     {
       const b = Stage.bin(), can = paint(256, 380, (x, w, h) => { x.fillStyle = '#f3efe2'; x.fillRect(0, 0, w, h); for (let i = 0; i < 18; i++) { const px = 28 + (i % 6) * 40, py = 34 + Math.floor(i / 6) * 96; x.fillStyle = [INK.red, '#2f7f86', INK.gold, '#3f8a5c', '#27476b', '#7a5a92'][(i * 5) % 6]; x.fillRect(px - 13, py, 26, 58); x.fillStyle = '#f7f1df'; x.fillRect(px - 13, py + 20, 26, 12); x.fillStyle = '#2b1a10'; x.fillRect(px - 13, py + 66, 26, 9); } x.fillStyle = INK.brown; x.fillRect(0, 316, w, 64); Stage.letters(x, 'つめた〜い', w / 2, 350, 34, INK.cream, null, '#27476b'); });
-      [[17.1, 0x27476b], [18.9, 0xb83018]].forEach(([x, c]) => { b.add(slab(1.15, 2.1, 0.9, 0.06, 0.03), lin(c), x, 1.08, -12.35); lit(scene, can, 0.95, 1.4, x, 1.3, -11.88, 0.75); b.add(box(0.8, 0.22, 0.06), DK, x, 0.32, -11.9); });
+      [[13.05, 0x27476b], [14.55, 0xb83018]].forEach(([x, c]) => { b.add(slab(1.15, 2.1, 0.9, 0.06, 0.03), lin(c), x, 1.08, -12.35); lit(scene, can, 0.95, 1.4, x, 1.3, -11.88, 0.75); b.add(box(0.8, 0.22, 0.06), DK, x, 0.32, -11.9); });
       for (const s of [-1, 1]) { b.add(slab(1.9, 0.12, 0.55, 0.05, 0.03), TL, s * 10.4, 0.46, 7.9); b.add(slab(1.9, 0.5, 0.1, 0.05, 0.03), TL, s * 10.4, 0.82, 8.2, -0.12); for (const q of [-1, 1]) b.add(box(0.08, 0.42, 0.5), DK, s * 10.4 + q * 0.75, 0.21, 7.9); b.add(cyl(0.26, 0.46, 20, 0.19), RD, s * 2.9, 0.23, 8.5); for (let i = 0; i < 13; i++) { const a = i * 2.4; b.add(ball(0.12, 8, 6), i % 2 ? lin(0x2f6e4c) : lin(0x3f8a5c), s * 2.9 + Math.cos(a) * 0.17, 0.62 + i * 0.055, 8.5 + Math.sin(a) * 0.17, 0.5, a, 0.4, [0.5, 2.1, 0.9]); } }
       b.mesh(plasM, scene);
     }
@@ -361,17 +349,18 @@ const Hall3D = (() => {
     const people = [[0x22304e, 0xc4391f], [0x3a2f4e, 0xe0a93a], [0x22304e, 0x2f7f86], [0x4a3428, 0x3f8a5c], [0x2f4a5a, 0xe8872e], [0x3a3f4e, 0x7a5a92]].slice(0, Stage.small ? 3 : 6).map(([body, color]) => ({ body, color }));
     return finish({ scene, camera, K, MODEL: { ...K.MODEL, down: Under3D.down(K, ticks), deguchi: Matsuri.deguchi(K) }, ticks, people });
   }
-  // 地下とVIPルームと、縁日
+  // 1階のほかのフロア
   function buildUnder() {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, def.w / def.h, 0.05, 60), ticks = [], K = kit(ticks, seeded(41)); camera.rotation.order = 'YXZ';
-    return finish({ scene, camera, K, ticks, ...(A.id === 'ennichi' ? Matsuri : Under3D).build(A, scene, K, ticks) });
+    return finish({ scene, camera, K, ticks, ...(A.id === 'ennichi' ? Matsuri : Floors3D.areas[A.id] ? Floors3D : Under3D).build(A, scene, K, ticks) });
   }
 
   // 台・床・お客を置いて、カメラを動かす。どのフロアも同じ
-  function finish({ scene, camera, K, MODEL, ticks, people, exposure = 1.1 }) {
+  function finish({ scene, camera, K, MODEL, ticks, people, exposure = 1.1, rides = {} }) {
+    const DOOR = Floors3D.doors(K, ticks);
     const hits = A.spots.map((s) => {
       const g = new THREE.Group(), b = Stage.bin(), m = Stage.bin(); g.position.set(s.x, 0, s.z); g.rotation.y = s.ry; scene.add(g);
-      m.add(Stage.box(0.01, 0.01, 0.01), K.ST); b.add(Stage.box(0.01, 0.01, 0.01), K.ST); (MODEL[s.id] || MODEL[s.like])(g, b, m); b.mesh(K.plasM, g); m.mesh(K.metM, g);
+      m.add(Stage.box(0.01, 0.01, 0.01), K.ST); b.add(Stage.box(0.01, 0.01, 0.01), K.ST); (DOOR[s.id] || MODEL[s.id] || MODEL[s.like])(g, b, m); b.mesh(K.plasM, g); m.mesh(K.metM, g);
       const h = new THREE.Mesh(Stage.box(s.w, s.h, s.d), new THREE.MeshBasicMaterial()); h.visible = false; h.position.y = s.h / 2; h.userData.id = s.id; g.add(h); return h;
     });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(A.x1 - A.x0, A.z1 - A.z0), new THREE.MeshBasicMaterial()); ground.rotation.x = -Math.PI / 2; ground.position.set((A.x0 + A.x1) / 2, 0, (A.z0 + A.z1) / 2); ground.visible = false; ground.userData.floor = true; scene.add(ground);
@@ -400,7 +389,7 @@ const Hall3D = (() => {
       n.p.root.position.set(n.x, 0, n.z); n.p.root.rotation.y = n.yaw;
     }
 
-    V = A.V = { hits, ground, guests };
+    V = A.V = { hits, ground, guests, rides };
     let bob = 0;
     return {
       scene, camera, exposure, shade: 2,
@@ -414,8 +403,9 @@ const Hall3D = (() => {
         if (zoom || back > 0) {                               // 台へ寄る・台から離れる
           const s = by[zoom ? zoom.id : back.id || me.last], k = zoom ? Stage.ease.inOut(Math.min(1, (zoom.t += dt / 0.75))) : Stage.ease.inOut(Math.max(0, (back -= dt / 0.6)));
           if (s) { const c = front(s, 0.22); x += (c[0] - x) * k; z += (c[1] - z) * k; y += (1.42 - y) * k; yaw += Math.atan2(Math.sin(s.ry - yaw), Math.cos(s.ry - yaw)) * k; pitch *= 1 - k; }
-          if (zoom && zoom.t >= 1) { const s2 = by[zoom.id], id = s2.like || s2.id; me.via = s2.id; zoom = null; setTimeout(() => (s2.door ? onDoor(s2) : onEnter(id, !!s2.vip)), 0); }
+          if (zoom && zoom.t >= 1) { const s2 = by[zoom.id], id = s2.like || s2.id; me.via = s2.id; zoom = null; setTimeout(() => (s2.door ? onDoor(s2) : s2.ride ? onRide(s2) : onEnter(id, !!s2.vip)), 0); }
         }
+        if (ride) { ride.t += dt; const [a, b, c, d, e] = ride.d.at(Math.min(1, ride.t / ride.d.sec), dt); camera.position.set(a, b, c); camera.rotation.set(e + ride.ly, d + ride.lx, 0); mark.visible = false; if (ride.t >= ride.d.sec && ride.end) { const f = ride.end; ride.end = null; setTimeout(f, 0); } return; }
         camera.position.set(x, y, z); camera.rotation.set(pitch, yaw, 0);
       },
     };
@@ -424,7 +414,7 @@ const Hall3D = (() => {
   /* ───── 歩く。壁や台には、すべるように沿う ───── */
   function move(dt) {
     me.moving = false;
-    if (zoom) { me.vx = me.vz = 0; return; }
+    if (zoom || ride) { me.vx = me.vz = 0; return; }
     if (talk) {                                                 // 話しているあいだは、相手を見る。歩き出したら、おわり
       if (key.f || key.s) { onLeave(); } else {
         const [x, y, z] = talk.eye(), dx = x - me.x, dz = z - me.z, a = Math.atan2(-dx, -dz), q = Math.min(1, dt * 6); me.vx = me.vz = 0; me.yaw += Math.atan2(Math.sin(a - me.yaw), Math.cos(a - me.yaw)) * q; me.pitch += (Math.atan2(y - EYE, Math.hypot(dx, dz)) - 0.2 - me.pitch) * q; return;
@@ -455,10 +445,10 @@ const Hall3D = (() => {
     if (free(nx, me.z, r)) { me.x = nx; me.moving = true; } else me.vx = 0; if (free(me.x, nz, r)) { me.z = nz; me.moving = true; } else me.vz = 0;
     if (me.moving) { const o = me.step; me.step += Math.hypot(vx, vz) * sp * dt * 0.72; if (Math.floor(o * 2) !== Math.floor(me.step * 2)) Sfx.step(); }
   }
-  function enter(id) { if (!zoom && by[id] && by[id].area === A.id) { if (talk) onLeave(); chase = null; me.path = []; me.goal = null; back = 0; zoom = { id, t: Stage.calm ? 1 : 0 }; } }
+  function enter(id) { if (!zoom && !ride && by[id] && by[id].area === A.id) { if (talk) onLeave(); chase = null; me.path = []; me.goal = null; back = 0; zoom = { id, t: Stage.calm ? 1 : 0 }; } }
   // 目の前の台（近くて、だいたい前を向いているもの）
   function facing() {
-    if (zoom) return null;
+    if (zoom || ride) return null;
     let best = null, bs = 0;
     for (const s of A.spots) {
       const turn = Math.abs(Math.sin(s.ry)) > 0.5, hw = (turn ? s.d : s.w) / 2, hd = (turn ? s.w : s.d) / 2;
@@ -472,7 +462,7 @@ const Hall3D = (() => {
   /* ───── ペンギンと話す ───── */
   // 目の前にいるお客（近くて、だいたい前を向いているもの）
   function guestNear() {
-    if (zoom || !V) return null; let best = null, bs = 0;
+    if (zoom || ride || !V) return null; let best = null, bs = 0;
     for (const n of V.guests) { const dx = n.x - me.x, dz = n.z - me.z, L = Math.hypot(dx, dz) || 0.01, dot = (-Math.sin(me.yaw) * dx - Math.cos(me.yaw) * dz) / L, k = L < 2.4 && dot > 0.72 ? dot / (0.4 + L) : 0; if (k > bs) { bs = k; best = n; } }
     return best;
   }
@@ -500,21 +490,27 @@ const Hall3D = (() => {
     endTalk() { if (!talk) return; if (talk.n) talk.n.wait = Math.max(talk.n.wait, 3); talk = null; },
     init(o) {
       for (const a of Object.values(AREAS)) { a.def = { host: '#hallBox', w: o.w, h: o.h, build: a.id === 'hall' ? build : buildUnder }; a.stage = Stage.define(a.def); }
-      onEnter = o.enter; onTalk = o.talk; onLeave = o.leave; onDoor = o.door; to('hall');
+      onEnter = o.enter; onTalk = o.talk; onLeave = o.leave; onDoor = o.door; onRide = o.ride; to('hall');
     },
     shape(w, h) { for (const a of Object.values(AREAS)) { a.def.w = w; a.def.h = h; if (a.stage.view) { const c = a.stage.view.camera; c.aspect = w / h; c.fov = fov(w / h); c.updateProjectionMatrix(); } } },
     show() { zoom = null; chase = null; return stage.show(); },
     // 扉の前で止められた：その場に戻る
-    stay(id) { me.last = id; back = 0; },
+    stay(id, soft) { me.last = id; back = soft && !Stage.calm ? 1 : 0; },
+    // 乗りもの（観覧車・お風呂・大水槽・井戸）。end: 時間が来たときに呼ぶ
+    startRide(id, end) { const d = V.rides[id]; if (!d) return false; ride = { id, t: 0, d, lx: 0, ly: 0, end }; d.start(); return d; },
+    endRide() { if (!ride) return; const s = by[ride.id]; ride.d.stop(); ride = null; [me.x, me.z] = front(s); me.yaw = s.ry; me.pitch = -0.05; },
+    get riding() { return !!ride; },
+    get ready() { return !stage.ok || stage.ready; },
     // ほかのフロアへ。at: 出てくる扉
     travel(id, at) { stage.hide(); to(id); const s = by[at]; [me.x, me.z] = front(s, 0.9); me.yaw = s.ry + Math.PI; me.pitch = -0.05; me.path = []; me.goal = null; me.vx = me.vz = back = 0; const { w, h } = def, ok = this.show(); this.shape(w, h); return ok; },
-    hide() { key.f = key.s = key.t = key.tilt = me.vx = me.vz = 0; key.run = false; me.path = []; me.goal = null; stage.hide(); },
+    hide() { if (ride) this.endRide(); key.f = key.s = key.t = key.tilt = me.vx = me.vz = 0; key.run = false; me.path = []; me.goal = null; stage.hide(); },
     get ok() { return !!stage && stage.ok; },
     // 台から戻る：その台の前に立って、台を見ている
     from(id) { const v = by[me.via], s = v && (v.like === id || v.id === id) ? v : by[id] || Object.values(by).find((q) => q.like === id); me.via = null; if (!s) return; if (s.area !== A.id) { stage.hide(); to(s.area); } [me.x, me.z] = front(s); me.yaw = s.ry; me.pitch = -0.05; me.last = s.id; back = Stage.calm ? 0 : 1; },
-    goTo(id) { const s = A.spots.find((q) => q.id === id || q.like === id) || by[id]; if (!s || zoom) return; if (s.area !== A.id) { onEnter(id, false); return; } id = s.id; chase = null; const n = facing(); if (n && n.id === id) { enter(id); return; } me.look = false; me.path = route([me.x, me.z], front(s)); me.goal = id; if (!me.path.length) enter(id); },
+    goTo(id) { const s = A.spots.find((q) => q.id === id || q.like === id) || by[id]; if (!s || zoom || ride) return; if (s.area !== A.id) { onEnter(id, false); return; } id = s.id; chase = null; const n = facing(); if (n && n.id === id) { enter(id); return; } me.look = false; me.path = route([me.x, me.z], front(s)); me.goal = id; if (!me.path.length) enter(id); },
     tap(e) {
       const h = stage.hit(e, [...V.hits, V.ground]);
+      if (ride) return true;
       if (!h || zoom) return !!zoom;
       if (h.object.userData.guest !== undefined) { this.meet(V.guests[h.object.userData.guest]); return true; }
       chase = null;
@@ -522,7 +518,7 @@ const Hall3D = (() => {
       else { me.look = false; me.goal = null; me.path = route([me.x, me.z], [h.point.x, h.point.z]); }
       return true;
     },
-    turn(dx, dy) { if (zoom) return; me.look = true; me.yaw += dx; me.pitch = Math.max(-0.9, Math.min(0.7, me.pitch + dy)); },
+    turn(dx, dy) { if (ride) { ride.lx = Math.max(-2.4, Math.min(2.4, ride.lx + dx)); ride.ly = Math.max(-0.7, Math.min(0.7, ride.ly + dy)); return; } if (zoom) return; me.look = true; me.yaw += dx; me.pitch = Math.max(-0.9, Math.min(0.7, me.pitch + dy)); },
     get guests() { return V ? V.guests : []; },
     route, front, free,
   };

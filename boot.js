@@ -80,7 +80,7 @@
       b.addEventListener('click', () => { o.click(); b.textContent = o.textContent; });
       return b;
     }));
-    if (Hall3D.ok) $('#tabGo').replaceChildren(...[['hall', 'お店'], ['ennichi', '縁日'], ['under', '地下']].map(([id, t]) => { const b = document.createElement('button'); b.className = 'seg'; b.dataset.to = id; b.textContent = t; b.addEventListener('click', () => { openList(false); select('hall'); Games.hall.visit(id); }); return b; }));
+    if (Hall3D.ok) $('#tabGo').replaceChildren(...[['hall', 'お店'], ['okujo', '屋上'], ['suizoku', '水族館'], ['onsen', '温泉'], ['ennichi', '縁日'], ['obake', 'おばけ屋敷'], ['under', '地下']].map(([id, t]) => { const b = document.createElement('button'); b.className = 'seg'; b.dataset.to = id; b.textContent = t; b.addEventListener('click', () => { openList(false); select('hall'); Games.hall.visit(id); }); return b; }));
   }
   // つぎの台：一覧の順に、1つ進む
   function next() { const l = tabs.map((t) => t.dataset.game).filter((g) => !NOT_PLAY.has(g) && !(Games[g].vip && !Booth.vip.ok())); select(l[(l.indexOf(current) + 1) % l.length]); }

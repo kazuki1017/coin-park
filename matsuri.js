@@ -74,6 +74,7 @@ const Matsuri = (() => {
         { id: 'hajiki', name: 'メダルはじき', x: -9.4, z: 3.4, ry: PI / 2, w: 3.0, d: 1.8, h: 2.9 },
         { id: 'janken', name: 'じゃんけん', x: 9.4, z: -1.4, ry: -PI / 2, w: 3.0, d: 1.8, h: 2.9 },
         { id: 'hata', name: '旗あげ', x: 9.4, z: 3.4, ry: -PI / 2, w: 3.0, d: 1.8, h: 2.9 },
+        { id: 'obakein', name: 'おばけ屋敷', x: -9.7, z: -6.3, ry: PI / 2, w: 2.6, d: 1.3, h: 3.0, door: 'obake', at: 'deru', verb: '入る' },
         { id: 'modoru', name: '店の中', x: 0, z: 6.6, ry: PI, w: 2.6, d: 0.8, h: 3.0, door: 'hall', at: 'deguchi', verb: '戻る' },
       ],
       props: [[0, -7.0, 1.5, 0.9], [-3.6, 5.6, 1.0, 0.45], [3.6, 5.6, 1.0, 0.45]],
