@@ -340,7 +340,9 @@ const Race3D = (() => {
           face(GP.T.len * GP.LAPS + 27, me.x > 0 ? 8.4 : -8.4, 0.95, o); cam.position.set(o.x, o.y, o.z); GP.pos(me.p, me.x, 0.6, o); cam.lookAt(o.x, o.y, o.z); want = 46; first = true;
         } else if (S.ph === 'show') { GP.pos(me.p + 7.2 - S.pt * 0.45, GP.clamp(me.x + (me.x > 0 ? -1 : 1) * (2.2 + S.pt * 0.5), -7, 7), 1.25, o); cam.position.set(o.x, o.y, o.z); GP.pos(me.p, me.x, 0.75, o); cam.lookAt(o.x, o.y, o.z); want = 42; first = true; }
         else if (S.ph === 'grid') { const k = Stage.ease.inOut(clamp01(S.pt / 2)); face(me.p + mix(46, -3, k), mix(6.4, 5.2, k), mix(0.7, 1.6, k), o); cam.position.set(o.x, o.y, o.z); face(me.p + mix(30, 1.5, k), 0, 0.6, o); cam.lookAt(o.x, o.y, o.z); want = 50; }
-        else { const a = q.a + PI + 0.62 + S.turn; GP.pos(me.p, me.x, 0, o); cam.position.set(o.x - Math.cos(a) * 7.2, o.y + 1.75, o.z - Math.sin(a) * 7.2); cam.lookAt(o.x, o.y + (S.tall() ? -0.35 : 0.36), o.z); want = S.tall() ? 46 : 40; first = true; }
+        else { const a = q.a + PI + 0.62 + S.turn; GP.pos(me.p, me.x, 0, o); cam.position.set(o.x - Math.cos(a) * 7.2, o.y + 1.75, o.z - Math.sin(a) * 7.2); const g = S.room(), F = Stage.F; let ly = S.tall() ? -0.35 : 0.36; want = S.tall() ? 46 : 40; first = true;
+          if (g && F) { const u = Math.max(4.9 / Math.max(120, g[2] - 104), 1.85 / Math.max(50, g[1] - g[0])); want = GP.clamp((2 * Math.atan((u * F.h) / 14.4) * 180) / PI, 20, 100); ly = 0.55 - (F.y + F.h / 2 - (g[0] + g[1]) / 2) * u; }     // 空きの大きさから、車の大きさと高さを決める
+          cam.lookAt(o.x, o.y + ly, o.z); }
         // カメラの目の前をふさぐ車は、描かない
         if (!seat) R.cars.forEach((c, i) => { if (!c.me) { const r = cars[i].root; r.visible = r.position.distanceTo(cam.position) > (S.ph === 'race' ? 3.9 : 3.2) && !(S.ph === 'show' && c.p - me.p > 0.5 && c.p - me.p < 11); } }); else cars.forEach((c) => { c.root.visible = true; });
         fov += (want - fov) * (S.ph === 'race' || S.ph === 'count' ? Math.min(1, dt0 * 5) : 1); if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }

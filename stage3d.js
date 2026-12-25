@@ -291,6 +291,7 @@ const Stage = (() => {
     const F = { W, H, w, h, x: (x0 + x1 - w) / 2, y: (y0 + y1 - h) / 2, vw: x1, vh: y1 };      // vw, vh: パネルに隠れない範囲
     frames.set(host, F);
     for (const k of ['x', 'y', 'w', 'h']) host.style.setProperty('--f' + k, `${F[k]}px`);
+    host.style.setProperty('--pw', `${x1}px`); host.style.setProperty('--ph', `${y1}px`);      // パネルに隠れない広さ
     return F;
   }
   function aim(cam, F, ar) {
