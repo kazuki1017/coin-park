@@ -1,6 +1,6 @@
 /* 書体：看板は太い筆文字、本文は手書きのPOP（fonts/make.py で、使う字だけに縮めてある） */
-@font-face { font-family: "CP Sign"; src: url("fonts/sign.woff2?v=5") format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: "CP Pop"; src: url("fonts/pop.woff2?v=5") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "CP Sign"; src: url("fonts/sign.woff2?v=6") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "CP Pop"; src: url("fonts/pop.woff2?v=6") format("woff2"); font-weight: 100 900; font-display: swap; }
 
 :root {
   --sign: "CP Sign", "CP Pop", "Hiragino Sans", Meiryo, sans-serif;
@@ -1300,3 +1300,20 @@ h1, h2, h3, .logo .word, .primary, .tab, .tab-h, .toast b, .pjp-win, .modal-card
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) { .gp-met { width: 98px; height: 72px; right: -26px; bottom: 2px; } }
 /* 幅のせまいスマホ：コインの枚数が増えても、上のボタンに重ならない */
 @media (max-aspect-ratio: 1/1) and (max-width: 430px) { .dock .floorbar { padding: 8px 5px; } .dock .floorbar .fb-r { gap: 5px; } .dock .floorbar .fb-r > button { min-width: 0; padding-inline: 6px; font-size: .78rem; } .dock .top { right: 4px; } .dock .top .wallet { padding-inline: 6px; gap: 4px; } .dock .top .wallet .count { font-size: .98rem; letter-spacing: 0; } .dock .top .wallet .coin-icon { width: 17px; height: 17px; } }
+
+/* ───── ペンギンGP：コースえらび・ドリフト ───── */
+.gp-crs { display: grid; gap: 6px; width: 100%; } .gp-crs[hidden], .gp-tile[hidden] { display: none; } .gp-kinds .seg { flex: 1; }
+.gp-shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.gp-tile { display: grid; justify-items: center; gap: 0; min-width: 0; padding: 4px 2px 5px; border: 3px solid #3a2418; border-radius: 4px; background: #6d8a5c; color: #fff6dc; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .gp-tile.on { border-color: #ffd23a; background: #c3271b; }
+.gp-tile canvas { width: 100%; max-width: 78px; height: auto; aspect-ratio: 132 / 84; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; pointer-events: none; } .gp-tile b { max-width: 100%; font-size: .82rem; font-weight: 400; line-height: 1.15; white-space: nowrap; overflow: hidden; }
+.gp-curtain { position: absolute; inset: 0; z-index: 4; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 0 14px; background: rgba(18,10,6,.9); color: #fff6dc; text-align: center; } .gp-curtain[hidden] { display: none; } .gp-curtain b { font-size: 2.6rem; line-height: 1.15; color: #ffd23a; } .gp-curtain span { font-size: 1rem; } .gp-curtain p { margin: 0; font-size: 1.05rem; } .gp-curtain i { margin-top: 10px; font-size: .9rem; font-style: normal; opacity: .7; }
+.gp-slide { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; color: #fff6dc; --c: #ffe9b0; } .gp-slide[data-lv="1"] { --c: #5cc8ff; } .gp-slide[data-lv="2"] { --c: #ff8a1c; }
+.gp-slide b { font-size: 1.5rem; font-style: italic; font-weight: 400; line-height: 1; color: var(--c); -webkit-text-stroke: 6px #1c1410; paint-order: stroke fill; } .gp-slide i { position: relative; width: 132px; height: 13px; border: 2px solid #1c1410; background: rgba(18,10,6,.8); transform: skewX(-14deg); overflow: hidden; } .gp-slide i::before { content: ""; position: absolute; inset: 0; background: var(--c); transform-origin: 0 0; transform: scaleX(var(--v, 0)); }
+.gp-pads .gp-b { background: linear-gradient(#3f7f9c, #2b5f79); box-shadow: 0 5px 0 #193c4e; } .gp-pads .gp-b.now { background: linear-gradient(#ff8a3a, #d8501c); box-shadow: 0 5px 0 #7c2a0c; }
+@media (max-aspect-ratio: 1/1) { .gp-curtain b { font-size: 1.8rem; } .gp-curtain p { font-size: .92rem; } .gp-slide { bottom: 26px; } .gp-slide b { font-size: 1.15rem; } .gp-slide i { width: 96px; height: 10px; } }
+@media (min-width: 521px) and (min-height: 521px) and (min-aspect-ratio: 1/1) { .gp-shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .gp-tile b { font-size: .68rem; } .gp-tile { padding: 2px 1px 3px; border-width: 2px; } .gp-tile canvas { max-width: 56px; } .gp-crs { gap: 4px; } }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .gp-tile b { font-size: .68rem; } .gp-tile { padding: 1px; border-width: 2px; } .gp-tile canvas { max-width: 44px; } .gp-curtain b { font-size: 1.7rem; } .gp-slide b { font-size: 1.05rem; } .gp-slide i { width: 92px; height: 9px; } .gp-slide { bottom: 8px; } }
+/* 画面が低いとき、待っているあいだは視点の切りかえと案内をたたんで、コースと賭け金を一度に見せる */
+@media (max-height: 620px) { .dock:has(.gp-gar:not([hidden])) #game-gp > .gp-views { display: none; } }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .dock:has(.gp-gar:not([hidden])) #game-gp > .msg:not(.win):not(.lose) { display: none; } .gp-tile b { font-size: .6rem; } .gp-slide { bottom: 34px; } }

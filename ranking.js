@@ -88,11 +88,13 @@ const Ranking = (() => {
   const nameOf = (v) => [...String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').trim()].slice(0, 8).join('');
   const sraw = store.get(SKEY, null) || {};
   const scores = {};
-  for (const g of Object.keys(LABEL)) { const l = sraw.list && Array.isArray(sraw.list[g]) ? sraw.list[g] : []; scores[g] = l.filter((e) => e && num(e.v) > 0).map((e) => ({ n: nameOf(e.n) || 'あなた', v: num(e.v), ts: num(e.ts), mine: true })).sort((a, b) => b.v - a.v).slice(0, SKEEP); }
+  const loadScores = (g) => { const l = sraw.list && Array.isArray(sraw.list[g]) ? sraw.list[g] : []; scores[g] = l.filter((e) => e && num(e.v) > 0).map((e) => ({ n: nameOf(e.n) || 'あなた', v: num(e.v), ts: num(e.ts), mine: true })).sort((a, b) => b.v - a.v).slice(0, SKEEP); };
+  for (const g of Object.keys(LABEL)) loadScores(g);
+  const nameOfGame = (g) => (HOME[g] && HOME[g].name) || LABEL[g];
   let who = nameOf(sraw.name) || 'あなた', shown = '';
-  const saveScores = () => store.set(SKEY, { name: who, list: Object.fromEntries(Object.entries(scores).filter((e) => e[1].length).map(([g, l]) => [g, l.map(({ n, v, ts }) => ({ n, v, ts }))])) });
-  // o: { low: 小さいほど上（時間など）, text: 書き方 }
-  function house(g, unit, list, o = {}) { HOME[g] = { unit, list, ...o }; shown = shown || g; buildScores(); }
+  const saveScores = () => store.set(SKEY, { name: who, list: { ...Object.fromEntries(Object.entries(sraw.list && typeof sraw.list === 'object' ? sraw.list : {}).filter((e) => !scores[e[0]])), ...Object.fromEntries(Object.entries(scores).filter((e) => e[1].length).map(([g, l]) => [g, l.map(({ n, v, ts }) => ({ n, v, ts }))])) } });
+  // o: { low: 小さいほど上（時間など）, text: 書き方, name: 1つの台に記録がいくつもあるときの名前 }
+  function house(g, unit, list, o = {}) { if (!scores[g]) loadScores(g); HOME[g] = { unit, list, ...o }; shown = shown || g; buildScores(); }
   const by = (g) => (HOME[g].low ? (a, b) => a.v - b.v : (a, b) => b.v - a.v), text = (g, v) => (HOME[g].text ? HOME[g].text(v) : `${v.toLocaleString('ja-JP')}${HOME[g].unit}`);
   const top = (g, n = SKEEP) => [...scores[g], ...HOME[g].list].sort((a, b) => by(g)(a, b) || (b.mine ? 1 : 0) - (a.mine ? 1 : 0)).slice(0, n);
   // 記録する。{ rank: 表の中の順位（10位より下なら 0）, best: 自己ベストか }
@@ -115,7 +117,7 @@ const Ranking = (() => {
   }
   function buildScores() {
     const box = $('#rkScoreTabs'); if (!box) return;
-    box.replaceChildren(...Object.keys(HOME).map((g) => { const b = h('button', 'chip', LABEL[g]); b.type = 'button'; b.dataset.rkscore = g; b.addEventListener('click', () => { shown = g; renderScores(); }); return b; }));
+    box.replaceChildren(...Object.keys(HOME).map((g) => { const b = h('button', 'chip', nameOfGame(g)); b.type = 'button'; b.dataset.rkscore = g; b.addEventListener('click', () => { shown = g; renderScores(); }); return b; }));
     renderScores();
   }
   const nameBox = $('#rkName');
@@ -282,5 +284,5 @@ const Ranking = (() => {
   window.addEventListener('pagehide', () => { leave(); save(); });
   registerGame('rank', { show: render, hide() {} });
 
-  return { hit, enter, leave, labels: LABEL, house, score, top, text, unit: (g) => HOME[g].unit };
+  return { hit, enter, leave, labels: LABEL, name: nameOfGame, house, score, top, text, unit: (g) => HOME[g].unit };
 })();

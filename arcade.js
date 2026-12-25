@@ -12,9 +12,11 @@ const Arcade = (() => {
   const step = (table, v) => { let k = -1; table.forEach(([n], i) => { if (v >= n) k = i; }); return k; };
 
   // 絵の上の帳面（上位5人）
+  // id: 台の名前。コースのように途中で変わるときは、名前を返す関数
   function board(b, id) {
+    const key = typeof id === 'function' ? id : () => id;
     const box = Booth.mk('div', 'ar-board'), ol = Booth.mk('ol'); box.append(Booth.mk('b', '', '記録'), ol); b.hud.append(box);
-    const draw = () => ol.replaceChildren(...Ranking.top(id, 5).map((e) => { const li = Booth.mk('li', e.mine ? 'me' : ''); li.append(Booth.mk('span', '', e.n), Booth.mk('i', '', Ranking.text(id, e.v))); return li; }));
+    const draw = () => ol.replaceChildren(...Ranking.top(key(), 5).map((e) => { const li = Booth.mk('li', e.mine ? 'me' : ''); li.append(Booth.mk('span', '', e.n), Booth.mk('i', '', Ranking.text(key(), e.v))); return li; }));
     draw(); return { draw, set hidden(v) { if (!v) draw(); box.hidden = v; } };
   }
 
