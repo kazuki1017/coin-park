@@ -76,7 +76,7 @@ const Slot3D = (() => {
       const tip = (a, c, k) => { const px = Math.cos(a) * 0.52, py = Math.sin(a) * 0.4; x.save(); x.translate(px * s, py * s); x.rotate(Math.atan2(Math.cos(a) * 0.4, -Math.sin(a) * 0.52)); poly([[-0.02 * k, -0.2 * k], [0.26 * k, 0], [-0.02 * k, 0.2 * k]], c); x.restore(); };
       arc(-2.7, -0.55); arc(0.44, 2.6); tip(-0.55, INK.brown, 1.25); tip(2.6, INK.brown, 1.25);
       x.lineWidth = 0.12 * s; x.strokeStyle = SEA.teal; arc(-2.7, -0.55); arc(0.44, 2.6); tip(-0.55, SEA.teal, 0.85); tip(2.6, SEA.teal, 0.85);
-      x.font = `900 ${0.24 * s}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 0.09 * s; x.strokeStyle = INK.cream; x.strokeText('REPLAY', 0, 0.01 * s); x.fillStyle = INK.brown; x.fillText('REPLAY', 0, 0.01 * s);
+      x.font = `900 ${0.24 * s}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 0.09 * s; x.strokeStyle = INK.cream; x.strokeText('もう1回', 0, 0.01 * s); x.fillStyle = INK.brown; x.fillText('もう1回', 0, 0.01 * s);
     }
   }
 

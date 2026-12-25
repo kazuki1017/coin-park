@@ -25,7 +25,7 @@ const Arcade = (() => {
     Ranking.house(id, unit, o.house.map((v, i) => ({ n: HOUSE[i], v })));
     const b = Booth.open(id, {
       bets: [10, 50, 100, 500], ...o, start,
-      rules: [...o.rules, `配当（ベットに対する倍率）は、スコアで決まります：${table.map(([n, m]) => `${n}${unit} ×${m}`).join(' ／ ')}。`, '記録は、この端末の中のランキングに残ります。はじめから載っている5つは、店の常連が決めた目標です。名前は「ランキング」で変えられます。'],
+      rules: [...o.rules, `もらえる枚数は ${table.map(([n, m]) => `${n}${unit}で${m}倍`).join('、')}。`, '記録はこの端末に残ります。最初から載っている5つは、店の常連の記録です。'],
     });
     const bd = board(b, id); a.b = b; a.board = bd;
     a.mult = () => (a.lv < 0 ? 0 : table[a.lv][1]);
@@ -72,7 +72,7 @@ const Arcade = (() => {
       }
     }
     // キーと、絵を押したとき：待っている間は「はじめる」、遊んでいる間は、その台の操作
-    a.keys = (code, down, up) => b.key(code, (e) => { if (a.ph === 'play') { if (a.wait <= 0) down(e); } else if (code === 'Space' && a.ph === 'idle' && !b.go.disabled) start(); }, up);
+    a.keys = (code, down, up) => b.key(code, (e) => { if (a.ph === 'play') { if (a.wait <= 0) down(e); } else if (code === 'Space' && a.ph === 'idle' && !b.go.disabled) b.go.click(); }, up);
     a.live = () => a.ph === 'play' && a.wait <= 0;
     b.box.classList.add('play');
     return a;

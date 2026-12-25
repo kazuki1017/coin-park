@@ -34,7 +34,7 @@ const JPChallenge = (() => {
     x.restore(); x.globalAlpha = 1;
     const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(25,10,2,.5)'); g.addColorStop(0.25, 'rgba(25,10,2,0)'); g.addColorStop(1, 'rgba(25,10,2,.35)');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
-    letters(x, 'JACKPOT CHANCE', W / 2, 30, 25, INK.cream, INK.brown, INK.red);
+    letters(x, 'ジャックポット抽選', W / 2, 30, 25, INK.cream, INK.brown, INK.red);
     for (let r = 0; r < ROWS; r++) {
       const n = r % 2 ? 5 : 6, x0 = W / 2 - ((n - 1) * SPACING) / 2;
       for (let i = 0; i < n; i++) {

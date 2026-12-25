@@ -12,8 +12,8 @@
   let A = null;
   const act = Booth.btn('primary bt-hold', '合わせる'), gauge = Booth.mk('div', 'fs-gauge'), safe = Booth.mk('i', 'fs-safe'), pin = Booth.mk('i', 'fs-pin'), bar = Booth.mk('i', 'fs-bar'); gauge.append(safe, pin, bar);
   const b = Booth.open('fish', {
-    lead: 'うきが沈んだら、合わせる。糸の張りを見ながら、巻いて釣り上げる。',
-    w: 360, h: 320, bets: [10, 50, 100, 500], go: '糸をおろす', hello: 'ベットを決めて、糸をおろす。', start, swap: act, release, space: false,
+    lead: 'うきが沈んだら、すぐ押す。',
+    w: 360, h: 320, bets: [10, 50, 100, 500], go: '糸をおろす', start, swap: act, release, space: false,
     rules: ['うきが大きく沈んだら、すぐに「合わせる」（絵のどこを押しても、スペースキーでも）。小さくゆれるだけのときは、まだ待ちます。', 'かかったら、「巻く」を押している間だけ糸を巻きます。張りが上がりすぎると糸が切れ、ゆるみすぎると逃げられます。', '下の目盛りの針が、緑の間にあるときだけ、魚が近づきます。', `倍率：${FISH.map((f) => `${f[0]} ×${f[2]}`).join(' ／ ')}。`, `かかる割合：${FISH.map((f) => `${f[0]} ${f[1] * 100}%`).join(' ／ ')}。大きい魚ほど、強く引きます。`, 'スペースキーで、すべて操作できます。全部釣り上げたときの還元率は、97%です。'],
     build,
   });

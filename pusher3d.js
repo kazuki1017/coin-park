@@ -209,7 +209,7 @@ const Pusher3D = (() => {
     for (let i = -8; i <= 8; i++) { x.beginPath(); x.moveTo(w / 2, h * 1.9); x.lineTo(w / 2 + i * 190 - 46, -10); x.lineTo(w / 2 + i * 190 + 46, -10); x.fill(); }
     letters(x, 'COIN PARK', w / 2, h * 0.53, 158, INK.cream, INK.brown, INK.gold);
     letters(x, 'メダル', 250, h * 0.3, 60, INK.cream, INK.brown, null); letters(x, 'コーナー', 250, h * 0.7, 60, INK.gold, INK.brown, null);
-    letters(x, 'MEDAL', w - 250, h * 0.3, 60, INK.cream, INK.brown, null); letters(x, 'PUSHER', w - 250, h * 0.7, 60, INK.gold, INK.brown, null);
+    letters(x, 'メダル', w - 250, h * 0.3, 60, INK.cream, INK.brown, null); letters(x, 'プッシャー', w - 250, h * 0.7, 60, INK.gold, INK.brown, null);
     const g = x.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, 'rgba(30,6,0,.5)'); g.addColorStop(0.4, 'rgba(255,220,150,.12)'); g.addColorStop(1, 'rgba(30,6,0,.45)');
     x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -245,7 +245,7 @@ const Pusher3D = (() => {
     x.fillStyle = lucky ? '#1d7a55' : INK.gold; x.fillRect(0, 0, w, h);
     x.fillStyle = lucky ? '#2a9a6c' : '#f3c65a';
     for (let i = 0; i < 9; i += 2) { x.beginPath(); x.moveTo(w / 2, -60); x.lineTo(i * 62 - 20, h); x.lineTo(i * 62 + 42, h); x.fill(); }
-    letters(x, lucky ? 'LUCKY JP' : 'JACKPOT', w / 2, h * 0.52, 84, lucky ? '#f4ffe9' : INK.red, lucky ? '#0b3323' : INK.cream, INK.brown);
+    letters(x, lucky ? '大チャンス' : '大当たり', w / 2, h * 0.52, 84, lucky ? '#f4ffe9' : INK.red, lucky ? '#0b3323' : INK.cream, INK.brown);
   });
   const lipTex = () => paint(256, 64, (x, w, h) => {
     x.fillStyle = INK.gold; x.fillRect(0, 0, w, h);

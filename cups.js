@@ -26,8 +26,8 @@ const Cups = (() => {
   const picks = N.map((n, i) => { const e = btn('primary', n); e.addEventListener('click', () => pick(i)); return e; }), take = btn('primary', 'もらう'), more = btn('primary', 'つづける'), three = mk('div', 'ar-three'), two = mk('div', 'ar-two'), swap = mk('div', 'cu-swap'), lad = mk('div', 'cv-lad cu-lad'), rungs = Cups.MULT.map((m) => { const s = mk('span', '', `×${m}`); lad.append(s); return s; });
   three.append(...picks); two.append(take, more); swap.append(three, two); take.addEventListener('click', collect); more.addEventListener('click', () => { if (S.ph === 'ask') { S.lv++; round(); } });
   const b = Booth.open('cups', {
-    lead: '玉の入ったカップを、目で追って当てる。続けるほど、速くなる。',
-    w: 400, h: 310, bets: [10, 50, 100, 500], go: '勝負', hello: 'ベットを決めて、勝負。', start, swap, space: false, panel: [lad], build,
+    lead: '玉の入ったカップを目で追って。',
+    w: 400, h: 310, bets: [10, 50, 100, 500], go: '勝負', start, swap, space: false, panel: [lad], build,
     rules: ['はじめに、玉の入ったカップを見せます。カップが動きおわったら、玉のあるカップを選びます（カップを押しても、←↓→キーでも選べます）。', '当たると倍率が上がります。「もらう」と、その倍率で終わり。「つづける」と、次はもっと速くなります。外れると、配当はありません。', `倍率は、1回目から順に ${Cups.MULT.map((m) => '×' + m).join('、')} です。6回目を当てると、そこで終わりです。`, '3回目からは、動くふりだけのことがあります。4回目からは、3つが同時に動くことがあります。', '玉は、いつも、はじめに入れたカップの中にあります。すり替えはしません。外れたときも、どこにあったかを見せます。'],
   });
   const lamps = () => rungs.forEach((e, i) => { e.classList.toggle('on', S.won > i); e.classList.toggle('next', S.ph !== 'idle' && S.lv === i && S.won <= i); });

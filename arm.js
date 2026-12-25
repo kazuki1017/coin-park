@@ -47,8 +47,8 @@ const Arm = (() => {
   let V = null, r = Arm.make(), wait = 0, mode = '', kick = 0, x = 0;
   const act = Booth.btn('primary bt-hold', '押す'), bar = Booth.mk('div', 'am-bar'), pin = Booth.mk('i'), time = Booth.mk('u'), face = Booth.mk('div', 'ar-sign am-sign'); bar.append(Booth.mk('b', '', '勝ち'), pin, Booth.mk('b', '', '負け'), time); bar.hidden = face.hidden = true;
   const a = Arcade.open('arm', {
-    lead: '連打で、相手の腕を倒す。「！」が出たら止まる。「ふう」で一気に押す。',
-    w: 400, h: 310, go: '組む', hello: 'ベットを決めて、手を組む。', swap: act, space: false, unit: '点', at: [0, 5, 0],
+    lead: '連打で押しこむ。「！」が出たら手を止めて。',
+    w: 400, h: 310, go: '組む', swap: act, space: false, unit: '点', at: [0, 5, 0],
     table: [[30, 0.2], [60, 0.5], [110, 0.8], [150, 1], [210, 1.4], [290, 1.9], [390, 2.5], [520, 3.3], [680, 4.2], [880, 5]], house: [540, 380, 240, 140, 60],
     rules: ['「押す」か、画面のどこかを、続けて押します（スペースキーでも）。腕が左まで倒れたら、勝ちです。', '相手の頭に「！」が出たら、すぐに手を止めます。止めずに押すと、はね返されて、大きく戻されます。', '「ふう」と息を吐いたら、相手の力がぬけます。押すと、よくきいて、ほとんど押し返されません。', `1羽倒すと、相手ごとに ${Arm.FOES.map((f) => f.pt).join('・')}点。残った時間（最大${Arm.TIME}秒）が、1秒1点で足されます。`, `腕が右まで倒れるか、${Arm.TIME}秒たつと、負けで終わりです。5羽ぬくと、もっと強くなって、もう一度出てきます。`],
     begin() { reset(); }, ready() { reset(); }, live() { bar.hidden = false; V.foe(r.n); b.say(Arm.foe(r).name); }, build,

@@ -649,7 +649,7 @@
       renderStats();
     });
     Sfx.jackpot();
-    bigWin('JACKPOT!', `${jpcLabel(color)}  +${pay.toLocaleString('ja-JP')} コイン`);
+    bigWin('ジャックポット！', `${jpcLabel(color)}  +${pay.toLocaleString('ja-JP')} コイン`);
     confetti(90);
     buzz([60, 40, 60, 40, 140]);
     shake = 0.6; flash = 1;
@@ -693,12 +693,12 @@
         setJp(`${o.name} ×3　+${prize.toLocaleString('ja-JP')}` + (o.fever ? `　FEVER ${o.fever}秒（獲得2倍）` : ''), 'hit');
         if (o.id === 'seven') {
           Sfx.jackpot();
-          bigWin('JACKPOT!', `+${prize.toLocaleString('ja-JP')} コイン`);
+          bigWin('ジャックポット！', `+${prize.toLocaleString('ja-JP')} コイン`);
           confetti(90);
           buzz([60, 40, 60, 40, 140]);
         } else if (o.id === 'star') {
           Sfx.jackpot();
-          bigWin('BIG WIN!', `+${prize} コイン ＆ FEVER`);
+          bigWin('大当たり！', `+${prize} コイン ＆ FEVER`);
           confetti(50);
           buzz([40, 30, 80]);
         } else {
@@ -1240,7 +1240,7 @@
     g.font = `700 12px ${Type.pop}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('P A Y O U T', SW / 2, (fy + SH) / 2 + 4);
+    g.fillText('払い出し', SW / 2, (fy + SH) / 2 + 4);
 
     // 上の枠（マゼンタの斜め枠 + リベット）
     g.beginPath();
@@ -1290,7 +1290,7 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = lucky ? `rgba(200,255,230,${0.6 + glow * 0.4})` : `rgba(255,241,176,${0.6 + glow * 0.4})`;
-    ctx.fillText(lucky ? 'LUCKY JACKPOT' : 'JACKPOT', 0, 0);
+    ctx.fillText(lucky ? '大チャンス' : '大当たり', 0, 0);
     ctx.restore();
   }
 

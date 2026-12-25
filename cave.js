@@ -10,8 +10,8 @@
   let A = null;
   const step = [['左', 0], ['まん中', 1], ['右', 2]].map(([n, i]) => { const e = Booth.btn('seg', n); e.addEventListener('click', () => go(i)); return e; }), ladder = Booth.mk('div', 'cv-lad'), rungs = Array.from({ length: ROWS }, (_, i) => { const e = Booth.mk('span', '', `×${mult(i + 1)}`); ladder.append(e); return e; });
   const b = Booth.open('cave', {
-    lead: '3枚の氷から1枚を選んで、奥へ進む。進むほど配当が上がる。薄氷にのると、全部なくなる。',
-    w: 360, h: 330, bets: [10, 50, 100, 500], go: '入る', hello: 'ベットを決めて、洞くつに入る。', start, panel: [ladder, Booth.row('cv-step', '進む氷', ...step)],
+    lead: '割れる氷をよけて奥へ。帰りどきは自分で決める。',
+    w: 360, h: 330, bets: [10, 50, 100, 500], go: '入る', start, panel: [ladder, Booth.row('cv-step', '進む氷', ...step)],
     rules: ['1段に3枚の氷があり、1枚だけが薄氷です。左・まん中・右を選ぶか、氷を押して進みます（1〜3キー、←↑→キーでも）。', '「持ち帰る」で、その段の配当を受け取って終わります。', `配当（ベットに対する倍率）：${Array.from({ length: ROWS }, (_, i) => `${i + 1}段 ×${mult(i + 1)}`).join(' ／ ')}。8段目には宝箱があります。`, '薄氷の場所は、入ったときに決まっています。見分ける方法はありません。', 'どこで引き返しても、還元率は約94%で変わりません。'],
     build,
   });

@@ -11,8 +11,8 @@
   let A = null;
   const lv = LEVEL.map(([n, k], i) => { const e = Booth.btn('seg', `${n} ×${k}`); e.addEventListener('click', () => { if (b.busy) return; S.lv = i; render(); }); return e; });
   const b = Booth.open('hockey', {
-    lead: 'マレットを動かして、パックをペンギンのゴールへ。先に5点で勝ち。',
-    w: 360, h: 400, bets: [10, 50, 100, 500], go: '試合開始', hello: '相手の強さとベットを決めて、試合開始。', start, panel: [Booth.row('', '相手の強さ', ...lv)],
+    lead: '先に5点取ったら勝ち。',
+    w: 360, h: 400, bets: [10, 50, 100, 500], go: '試合開始', start, panel: [Booth.row('', '相手の強さ', ...lv)],
     rules: ['手前の赤いマレットを、指かマウスで動かします。矢印キーやWASDでも動きます。', '先に5点をとるか、60秒たったときに点が多いほうが勝ちです。', '勝つと、よわい ×1.3 ／ ふつう ×1.8 ／ つよい ×3。同点なら、ベットが戻ります。', '自分のマレットは、まん中の線をこえられません。'],
     build,
   });

@@ -1,6 +1,6 @@
 /* 書体：看板は太い筆文字、本文は手書きのPOP（fonts/make.py で、使う字だけに縮めてある） */
-@font-face { font-family: "CP Sign"; src: url("fonts/sign.woff2?v=1") format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: "CP Pop"; src: url("fonts/pop.woff2?v=1") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "CP Sign"; src: url("fonts/sign.woff2?v=2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "CP Pop"; src: url("fonts/pop.woff2?v=2") format("woff2"); font-weight: 100 900; font-display: swap; }
 
 :root {
   --sign: "CP Sign", "CP Pop", "Hiragino Sans", Meiryo, sans-serif;
@@ -1107,8 +1107,8 @@ body.chal #addCoins { display: none; }
 .jr-bar u { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; border-radius: 2px; background: #ff6a4a; } .jr-bar u[hidden] { display: none; }
 .dock .jr-bar { top: 62px; height: 14px; }
 @media (max-aspect-ratio: 1/1) { .dock .jr-bar { top: 48px; height: 10px; } }
-@media (min-aspect-ratio: 1/1) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active, #game-iai.active, #game-yuki.active, #game-arm.active, #game-cups.active, #game-fuse.active, #game-baccarat.active) #toasts { top: 156px; } }
-@media (min-aspect-ratio: 1/1) and (max-height: 520px) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active, #game-iai.active, #game-yuki.active, #game-arm.active, #game-cups.active, #game-fuse.active, #game-baccarat.active) #toasts { top: auto; bottom: 8px; } }
+@media (min-aspect-ratio: 1/1) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active, #game-iai.active, #game-yuki.active, #game-arm.active, #game-cups.active, #game-fuse.active, #game-baccarat.active, #game-janken.active, #game-hajiki.active, #game-taiko.active, #game-kingyo.active, #game-hata.active, #game-korobu.active) #toasts { top: 156px; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) { .dock:has(#game-jump.active, #game-stack.active, #game-daruma.active, #game-shoot.active, #game-curl.active, #game-mochi.active, #game-iai.active, #game-yuki.active, #game-arm.active, #game-cups.active, #game-fuse.active, #game-baccarat.active, #game-janken.active, #game-hajiki.active, #game-taiko.active, #game-kingyo.active, #game-hata.active, #game-korobu.active) #toasts { top: auto; bottom: 8px; } }
 
 /* ───── スコアを競う台：絵の上の帳面 ───── */
 .ar-board { position: absolute; left: 10px; top: 10px; width: 156px; padding: 7px 10px 8px; background: #ece0c2; color: #2b1a10; border-left: 5px solid #a83a26; font-weight: 700; font-size: .8rem; line-height: 1.55; text-align: left; transform: rotate(-.8deg); }
@@ -1155,7 +1155,7 @@ body.chal #addCoins { display: none; }
 .tab-re { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 6px; }
 .tab-re[hidden], .tab-set { display: none; }
 .full .tab-set { grid-column: 1 / -1; display: flex; gap: 8px; }
-.tab-set .ghost { flex: 1; min-height: 42px; }
+.tab-set .ghost { flex: 1 1 auto; min-height: 42px; padding: 6px 4px; white-space: nowrap; }
 #listBack { display: none; }
 .full.list-open #listBack { display: block; position: fixed; inset: 0; z-index: 21; background: rgba(10,5,3,.45); }
 .full.list-open .tabs { overscroll-behavior: contain; box-shadow: 0 0 0 2px #8d8778, 0 12px 40px rgba(0,0,0,.6); }
@@ -1217,3 +1217,28 @@ h1, h2, h3, .logo .word, .primary, .tab, .tab-h, .toast b, .pjp-win, .modal-card
 #game-hyozan button { white-space: nowrap; } #game-hyozan .hy-launch { white-space: normal; } .dock #hyAuto { padding-left: 4px; padding-right: 4px; font-size: .92rem; }
 @media (max-height: 520px) { .dock #game-hyozan .hy-panel { padding: 2px 3px; } .dock #game-hyozan .hy-panel b { font-size: 1rem; } .dock #game-hyozan .hy-panel span { font-size: .68rem; white-space: nowrap; } }
 @media (max-width: 480px), (max-height: 480px) { .dock .ar-board, .ar-board { width: 142px; } }
+/* ───── 縁日の台 ───── */
+.mt-pads { display: flex; gap: 8px; width: 100%; } .mt-pads[hidden] { display: none; }
+.deck > .controls > .primary.mt-pad, .mt-pads .mt-pad { flex: 1 1 0; min-width: 0; min-height: 66px; padding: 6px 4px; font-size: 1.35rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+.mt-pad.blue { background: linear-gradient(#3b78b3, #27588a); box-shadow: 0 5px 0 #173552, inset 0 2px 0 rgba(210,232,255,.4); } .mt-pad.green { background: linear-gradient(#3f8a5c, #2c6843); box-shadow: 0 5px 0 #193d27, inset 0 2px 0 rgba(214,245,224,.4); } .mt-pad.white { background: linear-gradient(#fbf6e6, #ded4ba); color: #2b1a10; text-shadow: none; box-shadow: 0 5px 0 #8d8168, inset 0 2px 0 #fff; }
+.mt-pad.blue:active:not(:disabled) { background: #27588a; } .mt-pad.green:active:not(:disabled) { background: #2c6843; } .mt-pad.white:active:not(:disabled) { background: #d2c7aa; } .mt-pad:disabled { opacity: .5; }
+.mt-say { position: absolute; left: 50%; top: 13%; transform: translateX(-50%); padding: 5px 20px 7px; background: #f3ead2; color: #2b1a10; border-bottom: 5px solid #a83a26; font-family: var(--sign); font-size: 2.1rem; font-weight: 400; white-space: nowrap; }
+.mt-say[hidden], .mt-judge[hidden], .mt-sec[hidden], .mt-life[hidden] { display: none; }
+.mt-say.go { animation: mtSay .16s ease-out; } @keyframes mtSay { from { transform: translateX(-50%) scale(1.35) rotate(-3deg); } }
+.mt-say.chant { left: 50%; top: 12%; min-width: 0; font-size: 1.7rem; } .mt-say.chant.end { background: #a83a26; color: #fbf1d8; border-color: #2b1a10; }
+.mt-time { position: absolute; left: 22%; right: 22%; bottom: 14px; height: 12px; background: #d2a02f; box-shadow: 0 0 0 2px #2b1a10; transform-origin: left; } .mt-time.low { background: #c8452c; }
+.mt-life { position: absolute; left: 10px; top: 54px; display: flex; gap: 5px; } .mt-life i { width: 17px; height: 17px; border-radius: 50%; border: 2px solid #2b1a10; background: #5b4a3e; } .mt-life i.on { background: #d8452a; }
+.mt-sec { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); min-width: 2.2em; padding: 2px 10px; text-align: center; background: #f3ead2; color: #2b1a10; font-size: 1.3rem; }
+.mt-judge { position: absolute; left: 17%; top: 38%; transform: translate(-50%, 0); font-family: var(--sign); font-size: 2.2rem; -webkit-text-stroke: 6px #2b1a10; paint-order: stroke fill; animation: mtSay .12s ease-out; } .mt-judge.good { color: #ffd46a; } .mt-judge.ok { color: #f6efdc; } .mt-judge.bad { color: #9fb4c8; font-size: 1.7rem; }
+.dock .mt-say { font-size: 3rem; } .dock .mt-say.chant { font-size: 2.5rem; } .dock .mt-life { top: 66px; } .dock .mt-life i { width: 24px; height: 24px; } .dock .mt-sec { font-size: 1.8rem; } .dock .mt-pads .mt-pad { min-height: 84px; font-size: 1.6rem; } .dock .mt-judge { font-size: 3rem; }
+@media (max-aspect-ratio: 1/1) { .dock .mt-say { font-size: 1.75rem; padding: 4px 12px 6px; } .dock .mt-say.chant { font-size: 1.5rem; } .dock .mt-judge { font-size: 2.1rem; } .dock .mt-sec { font-size: 1.4rem; } }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .dock .mt-pads .mt-pad { min-height: 62px; font-size: 1.2rem; } .dock .mt-say { font-size: 1.7rem; } .dock .mt-say.chant { font-size: 1.4rem; } .dock .mt-life { top: 46px; } }
+/* ───── いつも窓いっぱい：上の帯は「戻る・つぎの台・一覧」とコインだけ。音などは一覧の中 ───── */
+.full #fullBtn, .in-hall #nextGame, .no-hall #toHall { display: none; }
+.dock .top .wallet #mute, .dock .top .wallet #vib, .dock .top .wallet #addCoins { display: none; } .dock.broke .top .wallet #addCoins:not([hidden]) { display: inline-block; background: #d2a02f; color: #2b1a10; }
+.dock .top { width: auto; } .dock .top .wallet { width: auto; min-width: 128px; justify-content: flex-end; }
+.tab-go .seg { flex: 1; min-height: 44px; font-weight: 800; background: #a83a26; color: #fbf1d8; } .tab-go:empty { display: none; }
+.tabs .prefs { grid-column: 1 / -1; margin: 6px 0 0; padding: 0; justify-content: flex-start; } .tabs .prefs span { min-width: 7em; text-align: left; }
+.howto .stats { margin: 10px 0 4px; } .primary.gift { background: linear-gradient(#e0ac3c, #c08a22) !important; color: #2b1a10; text-shadow: none; box-shadow: 0 5px 0 #6d4a10; }
+@media (max-aspect-ratio: 1/1) { .dock #listBtn { display: inline-block; } .dock .top .wallet { min-width: 0; } }
+@media (max-height: 460px) and (min-aspect-ratio: 1/1) { .dock .deck .sl-stop { height: 46px; border-radius: 14px; } .dock .deck .sl-stops { margin: 10px 0; } }

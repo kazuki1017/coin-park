@@ -34,8 +34,8 @@ const Otoshi = (() => {
   let V = null, r = Otoshi.make(), swing = 1, drop = 0, moved = 0;
   const two = Booth.mk('div', 'ar-two'), L = Booth.btn('primary bt-hold', '左から'), R = Booth.btn('primary bt-hold', '右から'); two.append(L, R);
   const a = Arcade.open('daruma', {
-    lead: 'いちばん下の輪を、左か右から叩いて抜く。横に出ている棒の、反対側から叩く。',
-    w: 400, h: 330, go: '叩く', hello: 'ベットを決めて、叩きはじめる。', swap: two, space: false, unit: '個', at: [0, 4.6, 1.4],
+    lead: '棒が出ているほうの反対側をたたく。',
+    w: 400, h: 330, go: '叩く', swap: two, space: false, unit: '個', at: [0, 4.6, 1.4],
     table: [[15, 0.2], [30, 0.5], [45, 0.8], [60, 1], [80, 1.3], [105, 1.7], [135, 2.2], [170, 3], [220, 4], [280, 5]], house: [230, 150, 95, 60, 30],
     rules: ['「左から」「右から」で、その側へ回って叩きます（←→キー、画面の左半分・右半分でも）。スペースキーは、今いる側から叩きます。', '輪には、左か右に棒が出ているものがあります。ペンギンのいる側に棒が落ちてくると、頭に当たって終わりです。', '上の線香がなくなっても終わりです。叩くと少し戻り、数が増えるほど早く燃えます。'],
     begin() { reset(); bar.hidden = false; }, ready() { reset(); bar.hidden = true; }, build,

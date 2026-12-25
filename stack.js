@@ -33,8 +33,8 @@ const Tumi = (() => {
   let V = null, r = Tumi.make(), fall = 0, res = null, cam = 0;
   const act = Booth.btn('primary bt-hold', '落とす');
   const a = Arcade.open('stack', {
-    lead: '左右にゆれる角氷を、下の氷に合わせて落とす。はみ出した分は切れて、だんだん細くなる。',
-    w: 400, h: 330, go: '積む', hello: 'ベットを決めて、積みはじめる。', swap: act, space: false, unit: '段', at: [0, 3, 0],
+    lead: 'ぴったり重なるところで落とす。',
+    w: 400, h: 330, go: '積む', swap: act, space: false, unit: '段', at: [0, 3, 0],
     table: [[4, 0.2], [7, 0.5], [10, 0.8], [13, 1], [17, 1.3], [22, 1.7], [28, 2.2], [36, 3], [46, 4], [60, 5]], house: [48, 32, 21, 14, 7],
     rules: ['「落とす」か、画面のどこかを押すと、氷が真下に落ちます（スペースキーでも）。', '下の氷からはみ出した分は、切れて落ちます。氷がまったく乗らなかったら終わりです。', 'ずれがほとんどなければ「ぴったり」で、切れません。3回つづけると、そのたびに氷が少し太くなります。'],
     begin() { r = Tumi.make(); fall = 0; res = null; V.reset(); }, ready() { r = Tumi.make(); fall = 0; res = null; V.reset(); },

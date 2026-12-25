@@ -24,8 +24,8 @@ const Baccarat = (() => {
   const cells = {}, box = mk('div', 'bc-side'), log = mk('div', 'fu-log bc-log');
   for (const k of ['p', 't', 'b']) { const e = btn('bc-c ' + k, SIDE[k]); e.append(mk('small', '', `×${Baccarat.PAY[k]}`)); e.addEventListener('click', () => { if (b.busy) return; S.side = k; Sfx.coin(); marks(); V && V.chip(); }); cells[k] = e; box.append(e); }
   const b = Booth.open('baccarat', {
-    lead: '「お客」と「店」、点が9に近いほうを当てる。',
-    w: 400, h: 310, bets: [1000, 5000, 10000, 50000], go: '勝負', text: (q) => `${SIDE[S.side]}に ${num(q.bet)}`, hello: '賭ける所と、枚数を選ぶ。', start, build, panel: [box, log], vip: true,
+    lead: '9に近いのは「お客」？　それとも「店」？',
+    w: 400, h: 310, bets: [1000, 5000, 10000, 50000], go: '勝負', text: (q) => `${SIDE[S.side]}に ${num(q.bet)}`, start, build, panel: [box, log], vip: true,
     rules: ['「お客」と「店」に、2枚ずつ配ります。点の合計の、1の位が9に近いほうの勝ちです。どちらに賭けても、かまいません。', '点は、A が1、2〜9は数字のとおり、10・J・Q・K は0です。', '最初の2枚で8か9なら、そこで勝負。そうでなければ、決まりにしたがって、3枚目を引きます。お客は、5点以下で引きます。店は、店の点と、お客の3枚目で決まります。', '配当は、お客 ×2、店 ×1.95、引き分け ×9 です。引き分けのとき、お客と店の賭けは、そのまま戻ります。', '札をしぼっているあいだに、もう一度ボタンを押すと、すぐにめくれます。', '還元率は、お客 約98.8%、店 約98.9%、引き分け 約85.6%です。毎回、8組を混ぜ直します。'],
   });
   const marks = () => { for (const [k, e] of Object.entries(cells)) { e.classList.toggle('on', k === S.side); e.setAttribute('aria-pressed', String(k === S.side)); e.disabled = b.busy; } b.refresh(); };

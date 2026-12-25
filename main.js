@@ -499,6 +499,18 @@ const Sfx = (() => {
     ring(t, rnd(2400, 4300), 0.008 + 0.03 * v, 0.06);
     if (v > 0.4) ring(t, 760 * rnd(0.98, 1.03), 0.016 * v, 0.28);
   }
+  /* ── 縁日の音 ── */
+  function don(v = 0.7) { if (!ac()) return; kick(0, 0.75 * v); osc('sine', 118, 66, 0, 0.5, 0.4 * v, { atk: 0.002, wet: 0.12 }); osc('triangle', 236, 150, 0, 0.12, 0.13 * v); hiss('lowpass', 700, 260, 0, 0.07, 0.2 * v); }      // 太鼓の皮
+  function ka(v = 0.7) { if (!ac()) return; osc('triangle', 1180, 860, 0, 0.05, 0.22 * v, { atk: 0.001 }); osc('sine', 2360, 1900, 0, 0.03, 0.09 * v, { atk: 0.001 }); hiss('bandpass', 2600, 1700, 0, 0.035, 0.24 * v, { q: 1.4 }); }      // 太鼓のふち
+  function kane(v = 0.3) { if (!ac()) return; const f = rnd(2050, 2090); osc('square', f, f, 0, 0.07, 0.035 * v, { lp: 6000, atk: 0.001 }); osc('sine', f * 1.51, f * 1.51, 0, 0.16, 0.1 * v, { atk: 0.001 }); osc('sine', f * 2.73, f * 2.73, 0, 0.09, 0.06 * v, { atk: 0.001 }); }      // 手がね
+  function fue(f, dur, v = 0.5) {                                        // しの笛。息の音と、ゆっくりしたゆれ
+    if (!ac()) return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(), g2 = ctx.createGain();
+    o.type = 'sine'; o2.type = 'triangle'; g2.gain.value = 0.3; o.frequency.setValueAtTime(f * 0.95, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.045); o2.frequency.value = f * 2; l.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.011, t + Math.min(0.4, dur)); l.connect(lg); lg.connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.15 * v, t + 0.03); g.gain.setValueAtTime(0.13 * v, t + Math.max(0.04, dur * 0.75)); g.gain.linearRampToValueAtTime(0.0001, t + dur); o.connect(g); o2.connect(g2).connect(g); g.connect(out); send(g, 0.25); for (const n of [o, o2, l]) { n.start(t); n.stop(t + dur + 0.03); } hiss('bandpass', f * 2, f * 2, 0, Math.min(0.12, dur), 0.035 * v, { q: 2 });
+  }
+  function plip(v = 0.7) { if (!ac()) return; osc('sine', 420, 980, 0, 0.09, 0.16 * v, { atk: 0.004 }); osc('sine', 620, 1500, 0.07, 0.07, 0.09 * v, { atk: 0.004 }); hiss('bandpass', 900, 2200, 0, 0.12, 0.08 * v, { q: 1.2 }); }      // 水に入る：ちゃぽ
+  function rip(v = 0.8) { if (!ac()) return; for (let i = 0; i < 5; i++) hiss('bandpass', rnd(1400, 3200), rnd(900, 1800), i * 0.028, 0.045, 0.2 * v, { q: 1.6 }); osc('sine', 520, 210, 0.12, 0.2, 0.08 * v); }      // 紙がやぶれる
   function step() {                                                      // じゅうたんの上の、足音
     if (!ac()) return;
     burst(ctx.currentTime, 'lowpass', rnd(300, 460), 0.022, 0.05);
@@ -705,7 +717,7 @@ const Sfx = (() => {
     },
     win,
     bigWin,
-    megaJackpot,
+    megaJackpot, don, ka, kane, fue, plip, rip,
     jackpot: bigWin,
     lose() {                                                  // 外れ：短く、中立（祝わない）
       if (!ac()) return;

@@ -6,11 +6,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <meta name="referrer" content="no-referrer">
 <title>COIN PARK - コインゲーム広場</title>
-<meta name="description" content="コインプッシャー・氷山クルーン・ボール抽選・ペンギンダービー・コイントス・コインキャッチが遊べるコインゲームサイト。図鑑・ミッション・期間限定イベントも。">
+<meta name="description" content="ペンギンのいるメダルゲーム場。店内を歩いて、プッシャーや射的、縁日の金魚すくいまで35台を遊べます。">
 <script src="guard.js?v=20261222p"></script>
-<link rel="preload" href="fonts/sign.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/pop.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261226c">
+<link rel="preload" href="fonts/sign.woff2?v=2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/pop.woff2?v=2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=20261227a">
 </head>
 <body>
 
@@ -34,15 +34,16 @@
 <div class="bulbs" aria-hidden="true"></div>
 
 <div class="pjp" id="pjpBar" role="status" aria-label="共通ジャックポット">
-  <span class="pjp-l">PARK JACKPOT</span>
+  <span class="pjp-l">ジャックポット</span>
   <b id="pjpAmt">300</b>
   <small id="pjpNote">全ゲームのベットから貯まる</small>
 </div>
 <div class="season" id="seasonBar" hidden></div>
-<div class="pjp-win" id="pjpWin" hidden role="alert"><b>PARK JACKPOT!!</b><span id="pjpWinAmt"></span><small id="pjpWinGame"></small></div>
+<div class="pjp-win" id="pjpWin" hidden role="alert"><b>ジャックポット！</b><span id="pjpWinAmt"></span><small id="pjpWinGame"></small></div>
 
 <div class="floorbar">
   <button class="seg" id="toHall">フロアへ<span class="lo">戻る</span></button>
+  <button class="seg" id="nextGame">つぎの台</button>
   <b id="floorName">フロア</b>
   <span class="fb-r">
     <button class="seg" id="fullBtn" aria-pressed="false" aria-label="全画面で表示"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span id="fullLbl">全画面</span></button>
@@ -53,6 +54,7 @@
   <button class="tab" role="tab" data-game="quest">ミッション</button>
   <button class="tab" role="tab" data-game="zukan">図鑑</button>
   <button class="tab" role="tab" data-game="rank">ランキング</button>
+  <div class="tab-set tab-go" id="tabGo" role="presentation"></div>
   <div class="tab-set" id="tabSet" role="presentation"></div>
   <div class="tab-re" id="recent" role="presentation" hidden></div>
   <p class="tab-h" role="presentation">メダルの定番</p>
@@ -61,6 +63,13 @@
   <button class="tab" role="tab" data-game="bingo">ボール抽選</button>
   <button class="tab" role="tab" data-game="horse">ペンギンダービー</button>
   <button class="tab" role="tab" data-game="slot">ペンギンスロット</button>
+  <p class="tab-h" role="presentation">縁日</p>
+  <button class="tab" role="tab" data-game="janken">じゃんけん</button>
+  <button class="tab" role="tab" data-game="hajiki">メダルはじき</button>
+  <button class="tab" role="tab" data-game="taiko">太鼓</button>
+  <button class="tab" role="tab" data-game="kingyo">金魚すくい</button>
+  <button class="tab" role="tab" data-game="hata">旗あげ</button>
+  <button class="tab" role="tab" data-game="korobu">だるまさんがころんだ</button>
   <p class="tab-h" role="presentation">スコアを競う</p>
   <button class="tab" role="tab" data-game="stack">つみ氷</button>
   <button class="tab" role="tab" data-game="daruma">だるま落とし</button>
@@ -133,7 +142,7 @@
     </div>
 
     <div class="row controls"><button class="primary" id="flipBtn" data-key>コインを投げる（<span id="betLabel">10</span>）</button></div>
-    <p id="tossMsg" class="msg" aria-live="polite">表か裏を選んで、コインを投げよう。</p>
+    <p id="tossMsg" class="msg" aria-live="polite">表？　それとも裏？</p>
     <div class="history" id="history" aria-label="直近の結果"></div>
   </section>
 
@@ -180,7 +189,7 @@
     <div class="canvas-box wide">
       <canvas id="pusherGl" aria-hidden="true"></canvas>
       <canvas id="pusherCv"></canvas>
-      <div class="banner" id="feverBanner" hidden>FEVER! 獲得2倍</div>
+      <div class="banner" id="feverBanner" hidden>フィーバー！　獲得2倍</div>
       <div class="bigwin" id="bigWin" hidden><b id="bigWinTitle"></b><span id="bigWinSub"></span></div>
     </div>
 
@@ -206,7 +215,7 @@
         <span class="pw-name">ホイール</span><span class="pw-cost">チケット <b class="wheel-tickets">0</b></span>
       </button>
     </div>
-    <p id="pusherMsg" class="msg" aria-live="polite">画面をタップして位置を決め、投入。</p>
+    <p id="pusherMsg" class="msg" aria-live="polite">好きなところを押すと、コインが落ちる。</p>
 
     <div class="stats">
       <div>投入 <b id="stIn">0</b></div>
@@ -220,7 +229,7 @@
       <ul>
         <li>投入したコインは、上の台の奥にある投入口から出て、上の台を前へ流れ、前の縁から手前の台へ落ちます。動く板（プッシャー）が台の上のコインを前へ押し出します。</li>
         <li>前面から落ちたコインがそのまま獲得に。銀貨は3枚分、赤い大コインは10枚分です。</li>
-        <li>前面中央の <b>JACKPOT</b> ポケットに入るとスロット抽選。</li>
+        <li>前面中央の <b>ジャックポット</b>の穴に入るとスロット抽選。</li>
         <li>★が3つ以上そろうと <b>FEVER</b>。しばらくの間、獲得コインが2倍になります。7が3つそろうと<b>ジャックポットチャレンジ</b>。ボール抽選で青・緑・赤のポットが決まり、40秒以内に光るJPポケットへコインを入れるとそのポットを獲得（青=1回、緑=3回、赤=最初の1枚が中央なら全額・左右なら半分）。3つのポットは、投入のたびに貯まります。</li>
         <li>台（または「コインを入れる」ボタン）を押したままにすると、連続でコインが入ります。台の状態は自動保存されます。</li>
         <li>短い間隔で続けて落とすと<b>コンボ</b>。6コンボごとにボーナスコインがもらえます。</li>
@@ -283,7 +292,7 @@
       <div><i class="hy-dot g"></i><b id="hyTg">○○○</b></div>
       <div>◆<b id="hyDia">0</b>/8</div>
     </div>
-    <p id="hyMsg" class="msg" aria-live="polite">ベットを決めて、ボール発射。</p>
+    <p id="hyMsg" class="msg" aria-live="polite">赤いボタンでボールが出る。</p>
     <div class="stats">
       <div>投入 <b id="hyIn">0</b></div>
       <div>獲得 <b id="hyWon">0</b></div>
@@ -335,7 +344,7 @@
       <button class="seg toggle" id="bnAuto" aria-pressed="false">オート</button>
       <button class="seg" id="bnSkip" hidden>結果へ</button>
     </div>
-    <p id="bnMsg" class="msg" aria-live="polite">ベットとカードの枚数を決めて、抽選スタート。</p>
+    <p id="bnMsg" class="msg" aria-live="polite">カードを買って、抽選スタート。</p>
     <div class="stats">
       <div>投入 <b id="bnIn">0</b></div>
       <div>獲得 <b id="bnWon">0</b></div>
@@ -384,7 +393,7 @@
       <button class="primary" id="hrCheer" data-key hidden>応援　<b id="hrCheerN">0</b></button>
       <button class="seg" id="hrSkip" hidden>結果へ</button>
     </div>
-    <p id="hrMsg" class="msg" aria-live="polite">賭けるペンギンと賭け式を選んで、レーススタート。</p>
+    <p id="hrMsg" class="msg" aria-live="polite">1着になりそうなペンギンは？</p>
     <div class="history" id="hrHist" aria-label="直近の1着"></div>
     <div class="stats">
       <div>投入 <b id="hrIn">0</b></div>
@@ -415,7 +424,7 @@
       <button class="primary" id="zkPull1">1回引く<small id="zkCost1"></small></button>
       <button class="primary" id="zkPull10">10回引く<small id="zkCost10"></small></button>
     </div>
-    <p id="zkMsg" class="msg" aria-live="polite">ハンドルか、下のボタンで1回。10回まとめて引くと、R以上が1つ以上確定。</p>
+    <p id="zkMsg" class="msg" aria-live="polite">ハンドルを回すと1回。10回まとめると、いいものが1つは出る。</p>
     <p class="zk-prog" id="zkProg"></p>
     <div class="zk-grid" id="zkGrid" aria-label="図鑑"></div>
     <details class="howto">
@@ -451,7 +460,7 @@
       <button class="primary" id="slLever" data-key>レバー</button>
       <button class="seg toggle" id="slAuto" aria-pressed="false">オート</button>
     </div>
-    <p id="slMsg" class="msg" aria-live="polite">ベットを決めて、レバー。</p>
+    <p id="slMsg" class="msg" aria-live="polite">レバーをたたいて、3つ止める。</p>
     <div class="stats">
       <div>投入 <b id="slIn">0</b></div>
       <div>獲得 <b id="slWon">0</b></div>
@@ -489,7 +498,7 @@
     <div class="row controls">
       <button class="primary" id="dcGo" data-key>勝負</button>
     </div>
-    <p id="dcMsg" class="msg" aria-live="polite">ベットを決めて、勝負。</p>
+    <p id="dcMsg" class="msg" aria-live="polite">親より強い目が出たら勝ち。</p>
     <div class="stats">
       <div>投入 <b id="dcIn">0</b></div>
       <div>獲得 <b id="dcWon">0</b></div>
@@ -585,7 +594,7 @@
   <!-- ───── ミッション・成長 ───── -->
   <section class="game" id="game-quest">
     <div class="q-level">
-      <div class="q-lv"><span>LEVEL</span><b id="questLv">Lv 1</b></div>
+      <div class="q-lv"><span>レベル</span><b id="questLv">Lv 1</b></div>
       <div class="q-xp">
         <span class="bar"><i id="questXp"></i></span>
         <small id="questXpText">0 / 40 XP</small>
@@ -671,72 +680,79 @@
   このサイトのコインはゲーム内だけで使える仮想コインです。お金や賞品とは交換できません。
 </footer>
 
-<script defer src="main.js?v=20261226c"></script>
-<script defer src="season.js?v=20261226c"></script>
-<script defer src="progress.js?v=20261226c"></script>
-<script defer src="sharedjp.js?v=20261226c"></script>
-<script defer src="ranking.js?v=20261226c"></script>
+<script defer src="main.js?v=20261227a"></script>
+<script defer src="season.js?v=20261227a"></script>
+<script defer src="progress.js?v=20261227a"></script>
+<script defer src="sharedjp.js?v=20261227a"></script>
+<script defer src="ranking.js?v=20261227a"></script>
 <script defer src="three.min.js?v=20261224a"></script>
-<script defer src="finish3d.js?v=20261226c"></script>
-<script defer src="pusher3d.js?v=20261226c"></script>
-<script defer src="stage3d.js?v=20261226c"></script>
-<script defer src="figures3d.js?v=20261226c"></script>
-<script defer src="slot3d.js?v=20261226c"></script>
-<script defer src="dice3d.js?v=20261226c"></script>
-<script defer src="toss3d.js?v=20261226c"></script>
-<script defer src="catch3d.js?v=20261226c"></script>
-<script defer src="bingo3d.js?v=20261226c"></script>
-<script defer src="gacha3d.js?v=20261226c"></script>
-<script defer src="horse3d.js?v=20261226c"></script>
-<script defer src="sushi3d.js?v=20261226c"></script>
-<script defer src="toss.js?v=20261226c"></script>
-<script defer src="catch.js?v=20261226c"></script>
-<script defer src="pusher.js?v=20261226c"></script>
-<script defer src="doubleup.js?v=20261226c"></script>
-<script defer src="jpchallenge.js?v=20261226c"></script>
-<script defer src="hyozan-core.js?v=20261226c"></script>
-<script defer src="hyozan-phys.js?v=20261226c"></script>
-<script defer src="hyozan3d.js?v=20261226c"></script>
-<script defer src="hyozan-sfx.js?v=20261226c"></script>
-<script defer src="hyozan.js?v=20261226c"></script>
-<script defer src="bingo.js?v=20261226c"></script>
-<script defer src="horse.js?v=20261226c"></script>
-<script defer src="slot.js?v=20261226c"></script>
-<script defer src="dice.js?v=20261226c"></script>
-<script defer src="sushi.js?v=20261226c"></script>
-<script defer src="drama.js?v=20261226c"></script>
-<script defer src="booth.js?v=20261226c"></script>
-<script defer src="seal.js?v=20261226c"></script>
-<script defer src="crane.js?v=20261226c"></script>
-<script defer src="roulette.js?v=20261226c"></script>
-<script defer src="poker.js?v=20261226c"></script>
-<script defer src="smart.js?v=20261226c"></script>
-<script defer src="fish.js?v=20261226c"></script>
-<script defer src="hockey.js?v=20261226c"></script>
-<script defer src="cave.js?v=20261226c"></script>
-<script defer src="jump.js?v=20261226c"></script>
-<script defer src="craft.js?v=20261226c"></script>
-<script defer src="arcade.js?v=20261226c"></script>
-<script defer src="stack.js?v=20261226c"></script>
-<script defer src="daruma.js?v=20261226c"></script>
-<script defer src="shoot.js?v=20261226c"></script>
-<script defer src="curl.js?v=20261226c"></script>
-<script defer src="mochi.js?v=20261226c"></script>
-<script defer src="iai.js?v=20261226c"></script>
-<script defer src="yuki.js?v=20261226c"></script>
-<script defer src="ura.js?v=20261226c"></script>
-<script defer src="fuse.js?v=20261226c"></script>
-<script defer src="cups.js?v=20261226c"></script>
-<script defer src="arm.js?v=20261226c"></script>
-<script defer src="baccarat.js?v=20261226c"></script>
-<script defer src="collection.js?v=20261226c"></script>
-<script defer src="wheel.js?v=20261226c"></script>
-<script defer src="decor.js?v=20261226c"></script>
-<script defer src="under3d.js?v=20261226c"></script>
-<script defer src="hall3d.js?v=20261226c"></script>
-<script defer src="talk.js?v=20261226c"></script>
-<script defer src="hall.js?v=20261226c"></script>
-<script defer src="deck.js?v=20261226c"></script>
-<script defer src="boot.js?v=20261226c"></script>
+<script defer src="finish3d.js?v=20261227a"></script>
+<script defer src="pusher3d.js?v=20261227a"></script>
+<script defer src="stage3d.js?v=20261227a"></script>
+<script defer src="figures3d.js?v=20261227a"></script>
+<script defer src="slot3d.js?v=20261227a"></script>
+<script defer src="dice3d.js?v=20261227a"></script>
+<script defer src="toss3d.js?v=20261227a"></script>
+<script defer src="catch3d.js?v=20261227a"></script>
+<script defer src="bingo3d.js?v=20261227a"></script>
+<script defer src="gacha3d.js?v=20261227a"></script>
+<script defer src="horse3d.js?v=20261227a"></script>
+<script defer src="sushi3d.js?v=20261227a"></script>
+<script defer src="toss.js?v=20261227a"></script>
+<script defer src="catch.js?v=20261227a"></script>
+<script defer src="pusher.js?v=20261227a"></script>
+<script defer src="doubleup.js?v=20261227a"></script>
+<script defer src="jpchallenge.js?v=20261227a"></script>
+<script defer src="hyozan-core.js?v=20261227a"></script>
+<script defer src="hyozan-phys.js?v=20261227a"></script>
+<script defer src="hyozan3d.js?v=20261227a"></script>
+<script defer src="hyozan-sfx.js?v=20261227a"></script>
+<script defer src="hyozan.js?v=20261227a"></script>
+<script defer src="bingo.js?v=20261227a"></script>
+<script defer src="horse.js?v=20261227a"></script>
+<script defer src="slot.js?v=20261227a"></script>
+<script defer src="dice.js?v=20261227a"></script>
+<script defer src="sushi.js?v=20261227a"></script>
+<script defer src="drama.js?v=20261227a"></script>
+<script defer src="booth.js?v=20261227a"></script>
+<script defer src="seal.js?v=20261227a"></script>
+<script defer src="crane.js?v=20261227a"></script>
+<script defer src="roulette.js?v=20261227a"></script>
+<script defer src="poker.js?v=20261227a"></script>
+<script defer src="smart.js?v=20261227a"></script>
+<script defer src="fish.js?v=20261227a"></script>
+<script defer src="hockey.js?v=20261227a"></script>
+<script defer src="cave.js?v=20261227a"></script>
+<script defer src="jump.js?v=20261227a"></script>
+<script defer src="craft.js?v=20261227a"></script>
+<script defer src="arcade.js?v=20261227a"></script>
+<script defer src="stack.js?v=20261227a"></script>
+<script defer src="daruma.js?v=20261227a"></script>
+<script defer src="shoot.js?v=20261227a"></script>
+<script defer src="curl.js?v=20261227a"></script>
+<script defer src="mochi.js?v=20261227a"></script>
+<script defer src="iai.js?v=20261227a"></script>
+<script defer src="yuki.js?v=20261227a"></script>
+<script defer src="ura.js?v=20261227a"></script>
+<script defer src="matsuri.js?v=20261227a"></script>
+<script defer src="fuse.js?v=20261227a"></script>
+<script defer src="cups.js?v=20261227a"></script>
+<script defer src="arm.js?v=20261227a"></script>
+<script defer src="baccarat.js?v=20261227a"></script>
+<script defer src="janken.js?v=20261227a"></script>
+<script defer src="hajiki.js?v=20261227a"></script>
+<script defer src="taiko.js?v=20261227a"></script>
+<script defer src="kingyo.js?v=20261227a"></script>
+<script defer src="hata.js?v=20261227a"></script>
+<script defer src="korobu.js?v=20261227a"></script>
+<script defer src="collection.js?v=20261227a"></script>
+<script defer src="wheel.js?v=20261227a"></script>
+<script defer src="decor.js?v=20261227a"></script>
+<script defer src="under3d.js?v=20261227a"></script>
+<script defer src="hall3d.js?v=20261227a"></script>
+<script defer src="talk.js?v=20261227a"></script>
+<script defer src="hall.js?v=20261227a"></script>
+<script defer src="deck.js?v=20261227a"></script>
+<script defer src="boot.js?v=20261227a"></script>
 </body>
 </html>

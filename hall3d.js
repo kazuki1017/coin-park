@@ -42,15 +42,16 @@ const Hall3D = (() => {
     { id: 'rank', name: 'ランキング', x: -6.4, z: 8.7, ry: Math.PI, w: 3.4, d: 0.5, h: 2.6 },
     { id: 'quest', name: 'ミッション受付', x: 6.4, z: 8.0, ry: Math.PI, w: 3.4, d: 1.7, h: 2.6 },
     { id: 'down', name: '地下メダル場', x: 12.7, z: -12.6, ry: 0, w: 2.4, d: 0.8, h: 3.0, door: 'under', at: 'up', verb: '降りる' },
+    { id: 'deguchi', name: '縁日', x: 0, z: 8.78, ry: Math.PI, w: 2.7, d: 0.4, h: 3.0, door: 'ennichi', at: 'modoru', verb: '出かける' },
   ];
   const front = (s, m = 1.6, side = 0) => { const f = [Math.sin(s.ry), Math.cos(s.ry)], k = s.d / 2 + m; return [s.x + f[0] * k + f[1] * side, s.z + f[1] * k - f[0] * side]; };
 
   /* ───── ぶつかる所と、道さがし（0.5m のます目） ───── */
   const PROPS = [[18.0, -12.2, 1.9, 0.75], [-10.4, 7.9, 1.0, 0.45], [10.4, 7.9, 1.0, 0.45], [-2.9, 8.5, 0.3, 0.3], [2.9, 8.5, 0.3, 0.3]];       // 自動販売機・ベンチ・植木（中心と、半分の大きさ）
 
-  /* フロアは3つ（hall: 1階 / under: 地下メダル場 / vip: VIPルーム）。地下とVIPの部屋と台は under3d.js。
+  /* フロアは4つ（hall: 1階 / under: 地下メダル場 / vip: VIPルーム / ennichi: 縁日）。地下とVIPは under3d.js、縁日は matsuri.js。
      A: いま居るフロア。台の id は、全部のフロアで重ならない */
-  const AREAS = { hall: { id: 'hall', name: 'フロア', x0: -ROOM.x, x1: ROOM.x, z0: ROOM.z0, z1: ROOM.z1, spots: SPOTS, props: PROPS }, ...Under3D.areas };
+  const AREAS = { hall: { id: 'hall', name: 'フロア', x0: -ROOM.x, x1: ROOM.x, z0: ROOM.z0, z1: ROOM.z1, spots: SPOTS, props: PROPS }, ...Under3D.areas, ...Matsuri.area };
   let A = AREAS.hall;
   const by = {}, G = 0.5;
   const free = (x, z, r = R) => x > A.x0 + r && x < A.x1 - r && z > A.z0 + r && z < A.z1 - r && !A.boxes.some((b) => Math.abs(x - b[0]) < b[2] + r && Math.abs(z - b[1]) < b[3] + r);
@@ -334,7 +335,7 @@ const Hall3D = (() => {
     Stage.plane(1.3, 0.38, mat.lit(paint(520, 152, (x, w, h) => { x.fillStyle = '#1f6b4a'; x.fillRect(0, 0, w, h); x.font = `900 88px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f4ecda'; x.fillText('出入口', w / 2, h * 0.54); }), 0.8), scene, 0, 2.98, ROOM.z1 - 0.03, 0, Math.PI);
     Stage.plane(3, 1.3, mat.print(paint(600, 260, (x, w, h) => { x.fillStyle = '#7d1b10'; x.fillRect(0, 0, w, h); x.strokeStyle = INK.gold; x.lineWidth = 10; x.strokeRect(14, 14, w - 28, h - 28); Stage.letters(x, 'COIN PARK', w / 2, h / 2, 84, INK.cream, null, INK.brown); }), { roughness: 0.95 }), scene, 0, 0.012, 7.9, -Math.PI / 2);
     // 天井からの、共通ジャックポットの表示
-    const jp = Stage.screen(1024, 256, (x, w, h, n) => { x.fillStyle = '#120a06'; x.fillRect(0, 0, w, h); x.strokeStyle = INK.gold; x.lineWidth = 12; x.strokeRect(8, 8, w - 16, h - 16); x.font = `900 46px ${FONT}`; x.textAlign = 'center'; x.fillStyle = INK.gold; x.fillText('PARK JACKPOT', w / 2, 66); const s = String(n).padStart(7, ' '); Stage.seg(x, s, w / 2 - s.length * 47, 98, 60, 118, '#ff6a3a', '#2c130b'); });
+    const jp = Stage.screen(1024, 256, (x, w, h, n) => { x.fillStyle = '#120a06'; x.fillRect(0, 0, w, h); x.strokeStyle = INK.gold; x.lineWidth = 12; x.strokeRect(8, 8, w - 16, h - 16); x.font = `900 46px ${FONT}`; x.textAlign = 'center'; x.fillStyle = INK.gold; x.fillText('ジャックポット', w / 2, 66); const s = String(n).padStart(7, ' '); Stage.seg(x, s, w / 2 - s.length * 47, 98, 60, 118, '#ff6a3a', '#2c130b'); });
     for (const s of [0, 1]) { const p = Stage.plane(3, 0.75, mat.lit(jp.tex, 0.9), scene, 0, 3.42, 3.3 + (s ? -0.07 : 0.07), 0, s * Math.PI); p.receiveShadow = false; }
     { const b = Stage.bin(); b.add(slab(3.14, 0.88, 0.12, 0.06, 0.03), DK, 0, 3.42, 3.3); for (const s of [-1, 1]) b.add(cyl(0.02, 0.3, 8), ST, s * 1.2, 3.9, 3.3); b.mesh(plasM, scene); }
 
@@ -358,12 +359,12 @@ const Hall3D = (() => {
     }
     let jpT = 0; ticks.push((t) => { if (t > jpT) { jpT = t + 0.5; jp.set($('#pjpAmt').textContent.replace(/\D/g, '')); } });
     const people = [[0x22304e, 0xc4391f], [0x3a2f4e, 0xe0a93a], [0x22304e, 0x2f7f86], [0x4a3428, 0x3f8a5c], [0x2f4a5a, 0xe8872e], [0x3a3f4e, 0x7a5a92]].slice(0, Stage.small ? 3 : 6).map(([body, color]) => ({ body, color }));
-    return finish({ scene, camera, K, MODEL: { ...K.MODEL, down: Under3D.down(K, ticks) }, ticks, people });
+    return finish({ scene, camera, K, MODEL: { ...K.MODEL, down: Under3D.down(K, ticks), deguchi: Matsuri.deguchi(K) }, ticks, people });
   }
-  // 地下とVIPルーム
+  // 地下とVIPルームと、縁日
   function buildUnder() {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, def.w / def.h, 0.05, 60), ticks = [], K = kit(ticks, seeded(41)); camera.rotation.order = 'YXZ';
-    return finish({ scene, camera, K, ticks, ...Under3D.build(A, scene, K, ticks) });
+    return finish({ scene, camera, K, ticks, ...(A.id === 'ennichi' ? Matsuri : Under3D).build(A, scene, K, ticks) });
   }
 
   // 台・床・お客を置いて、カメラを動かす。どのフロアも同じ

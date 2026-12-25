@@ -20,8 +20,8 @@
   const table = Booth.mk('div', 'pk-pay'), rows = PAY.map(([n, k]) => { const e = Booth.mk('div'); e.append(Booth.mk('span', '', n), Booth.mk('b', '', '×' + k)); table.append(e); return e; });
   const keep = [0, 1, 2, 3, 4].map((i) => { const e = Booth.btn('seg', '残す'); e.addEventListener('click', () => toggle(i)); return e; }), keepRow = Booth.row('pk-keep', '残すカード', ...keep);
   const b = Booth.open('poker', {
-    lead: '5枚のうち、残すカードを選んで、1回だけ取りかえる。J以上のワンペアから配当。',
-    w: 360, h: 290, bets: [10, 50, 100, 500], high: [1000, 5000, 10000, 50000], go: '配る', hello: 'ベットを決めて、配る。', start, panel: [keepRow, table],
+    lead: '残す札を押して、1回だけ取りかえる。',
+    w: 360, h: 290, bets: [10, 50, 100, 500], high: [1000, 5000, 10000, 50000], go: '配る', start, panel: [keepRow, table],
     rules: ['配られた5枚から、残すカードを押します（1〜5キーでも選べます）。「取りかえる」で、残りが新しい札になります。', 'マークは、魚・貝・氷山・星。数字は、Aから13（K）まで、1枚ずつあります。', 'ワンペアは、J・Q・K・A だけが配当の対象です。', 'A は、いちばん下（A-2-3-4-5）にも、いちばん上（10-J-Q-K-A）にも使えます。', '山は、毎回52枚を混ぜ直します。還元率は、残し方が最善のとき約95%です。'],
     build,
   });
@@ -77,7 +77,7 @@
   function build() {
     const { scene, camera } = Booth.hall({ fov: 32, w: 360, h: 290, cam: [0, 11.6, 13.2], at: [0, 1.0, -1.2], r: 11, sun: [-5, 16, 6], k: 1.4, room: [-13, -6, 24] });
     const { slab, box, cyl, lathe, lin, mat, INK, TAU } = Stage, P = Stage.bin(), M = Stage.bin(), rnd = Stage.seeded(5);
-    const felt = Stage.paint(1600, 1000, (x, w, h) => { x.fillStyle = '#6a2030'; x.fillRect(0, 0, w, h); for (let i = 0; i < 12000; i++) { x.fillStyle = i % 2 ? 'rgba(255,220,200,.05)' : 'rgba(0,0,0,.1)'; x.fillRect(rnd() * w, rnd() * h, 2, 2); } x.strokeStyle = '#d9ad58'; x.lineWidth = 6; x.strokeRect(40, 40, w - 80, h - 80); for (let i = 0; i < 5; i++) { x.strokeStyle = 'rgba(217,173,88,.75)'; x.lineWidth = 5; x.strokeRect(w / 2 + (i - 2) * 211 - 98, 607, 196, 272); } Stage.letters(x, 'PENGUIN POKER', w / 2, 400, 84, '#d9ad58', null, '#3d0f19'); });
+    const felt = Stage.paint(1600, 1000, (x, w, h) => { x.fillStyle = '#6a2030'; x.fillRect(0, 0, w, h); for (let i = 0; i < 12000; i++) { x.fillStyle = i % 2 ? 'rgba(255,220,200,.05)' : 'rgba(0,0,0,.1)'; x.fillRect(rnd() * w, rnd() * h, 2, 2); } x.strokeStyle = '#d9ad58'; x.lineWidth = 6; x.strokeRect(40, 40, w - 80, h - 80); for (let i = 0; i < 5; i++) { x.strokeStyle = 'rgba(217,173,88,.75)'; x.lineWidth = 5; x.strokeRect(w / 2 + (i - 2) * 211 - 98, 607, 196, 272); } Stage.letters(x, 'ペンギンポーカー', w / 2, 400, 84, '#d9ad58', null, '#3d0f19'); });
     P.add(slab(18, 11.6, 0.8, 1.4, 0.2), 0x4a2a17, 0, -0.52, -0.6, Math.PI / 2); P.add(cyl(3, 5, 30, 4), 0x2b1a10, 0, -3.4, -0.6); Stage.plane(17.4, 10.9, mat.print(felt, { roughness: 0.95 }), scene, 0, -0.1, -0.6, -Math.PI / 2);
     // 奥：カウンターの棚
     P.add(box(15, 5, 0.6), 0x3b2114, 0, 1, -7.4); for (const y of [1.6, 3.6]) P.add(slab(15, 0.24, 1.2, 0.05, 0.04), 0x6b3a1c, 0, y, -6.9);

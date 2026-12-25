@@ -173,12 +173,15 @@
     if (++amb % 9 === 0) {
       const m = Hall3D.me, vol = (id) => { const p = Hall3D.SPOTS.find((q) => q.id === id || q.like === id); return !p ? 0 : Math.max(0, 1 - Math.hypot(p.x - m.x, p.z - m.z) / 7); };
       const a = vol('pusher'), b = vol('slot'), c = vol('bingo'), d = Hall3D.area.id;
-      if (d === 'under' && Math.random() < 0.1) Sfx.wood(0.12, 0.6 + Math.random() * 0.5); else if (d === 'vip' && Math.random() < 0.16) Sfx.clink(0.1, 1.2, 0, true);
+      if (d === 'under' && Math.random() < 0.1) Sfx.wood(0.12, 0.6 + Math.random() * 0.5); else if (d === 'vip' && Math.random() < 0.16) Sfx.clink(0.1, 1.2, 0, true); else if (d === 'ennichi') hayashi();
       if (a > 0.1 && Math.random() < 0.7) Sfx.clink(a * 0.16, 0.9 + Math.random() * 0.5, Math.random() * 0.4, true);
       if (b > 0.25 && Math.random() < 0.12) Sfx.lamp(0.35);
       if (c > 0.25 && Math.random() < 0.3) Sfx.ball();
     }
   }
+  // 縁日：遠くのおはやし。ときどき、ひとふし
+  let haya = 0;
+  function hayashi() { const n = haya++ % 14, k = [[880, 0.4], 0, [1046.5, 0.25], [1174.7, 0.25], [1318.5, 0.6], 0, [1174.7, 0.3], [1046.5, 0.3], [880, 0.7]][n]; if (n % 2 === 0) Sfx.don(0.12); else if (n % 4 === 1) Sfx.ka(0.09); if (k) Sfx.fue(k[0], k[1], 0.12); }
   function fallback() {
     if (!shown) return;
     document.body.classList.add('no-hall'); Decor.hang();
@@ -203,5 +206,7 @@
     },
     hide() { shown = false; hideTip(); Talk.close(); unlock(); held.clear(); drop(); drag = null; clearInterval(timer); Hall3D.hide(); },
     from: (id) => Hall3D.from(id),
+    // 一覧の「行き先」から、そのフロアへ
+    visit(id) { const s = { hall: { door: 'hall', at: 'deguchi' }, ennichi: { door: 'ennichi', at: 'modoru' }, under: { door: 'under', at: 'up' } }[id]; if (s) go(s); },
   });
 })();

@@ -21,8 +21,8 @@ const Fuse = (() => {
   const log = mk('div', 'fu-log'), big = mk('div', 'fu-x'); big.hidden = true;
   const marks = () => autos.forEach((c, i) => { c.classList.toggle('active', AUTO[i] === auto); c.setAttribute('aria-pressed', String(AUTO[i] === auto)); c.disabled = b.busy; });
   const b = Booth.open('fuse', {
-    lead: '爆発する前に、導火線を切る。待つほど、倍率が上がる。',
-    w: 400, h: 310, bets: [10, 50, 100, 500], go: '火をつける', hello: 'ベットを決めて、火をつける。', start, build, panel: [Booth.row('fu-auto', '自動で切る倍率', ...autos), log],
+    lead: 'ドカンの前に切る。待つほど高い。',
+    w: 400, h: 310, bets: [10, 50, 100, 500], go: '火をつける', start, build, panel: [Booth.row('fu-auto', '自動で切る倍率', ...autos), log],
     rules: ['火をつけると、倍率が ×1.00 から上がっていきます。「切る」を押したときの倍率が、配当です（スペースキーでも、絵を押しても切れます）。', '切る前に爆発したら、配当はありません。つけてすぐに爆発することもあります。', '火は、ときどき弱まります。そのまま持ち直すことも、爆発することもあります。', '「自動で切る」を選ぶと、その倍率になったときに、ひとりでに切ります。×50 まで行くと、必ず切れます。', 'm 倍まで行く確率は、96% ÷ m です。どこで切っても、還元率は96%です。下に並ぶ数字は、前に爆発した倍率です。次の回には関係しません。'],
   });
   b.hud.append(big); marks();

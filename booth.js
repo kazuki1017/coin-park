@@ -11,9 +11,9 @@ const Booth = (() => {
   const btn = (cls, text) => { const e = mk('button', cls, text); e.type = 'button'; return e; };
   const row = (cls, label, ...kids) => { const e = mk('div', 'row ' + cls); if (label) { e.setAttribute('role', 'group'); e.setAttribute('aria-label', label); } e.append(...kids); return e; };
 
-  // o: lead, w, h, bets, go, panel: 絵の下に置く部品, keys: スタートの横に置くボタン, rules: 遊び方, build(b): 3D, best: 最高記録の単位
+  // o: lead（はじめに出す、ひとことの遊び方）, w, h, bets, go, panel: 絵の下に置く部品, keys: スタートの横に置くボタン, rules: 遊び方, build(b): 3D, best: 最高記録の単位
   function open(id, o) {
-    const sec = mk('section', 'game'), box = mk('div', 'canvas-box bt-box'), hud = mk('div', 'over bt-hud'), msg = mk('p', 'msg', o.hello), go = btn('primary');
+    const sec = mk('section', 'game'), box = mk('div', 'canvas-box bt-box'), hud = mk('div', 'over bt-hud'), msg = mk('p', 'msg', o.lead), go = btn('primary');
     go.dataset.key = ''; if (o.swap) { o.swap.dataset.key = ''; o.swap.hidden = true; }                 // o.swap: 勝負中に、大きいボタンと入れかわるボタン
     sec.id = `game-${id}`; box.id = `${id}Box`; msg.setAttribute('aria-live', 'polite');
     const hl = mk('b', 'bt-l'), hr = mk('b', 'bt-r'); hud.append(hl, hr); hl.hidden = hr.hidden = true;
@@ -21,26 +21,31 @@ const Booth = (() => {
     const st = { in: 0, won: 0, best: 0 }, out = {};
     const stats = mk('div', 'stats');
     for (const [k, t] of [['in', '投入'], ['won', '獲得'], ['net', '収支'], ['best', '最高']]) { const d = mk('div', '', t + ' '); out[k] = mk('b', '', '0'); d.append(out[k]); stats.append(d); }
-    const how = mk('details', 'howto'), ul = mk('ul'); how.append(mk('summary', '', o.sum || '遊び方'), ul); for (const r of o.rules) ul.append(mk('li', '', r));
+    const how = mk('details', 'howto'), ul = mk('ul'); how.append(mk('summary', '', o.sum || '遊び方と成績'), stats, ul); for (const r of o.rules) ul.append(mk('li', '', r));
     // o.high: VIPルームの台から入ったときの、高い賭け金
     let high = false; const keyOf = () => `coinpark.bet.${id}${high ? '.vip' : ''}`;
-    const chips = [...o.bets.map((n) => [n, false]), ...(o.high || []).map((n) => [n, true])].map(([n, hi]) => { const c = btn('chip', num(n)); c.hidden = hi; c.addEventListener('click', () => { if (busy) return; b.bet = n; store.set(keyOf(), n); refresh(); if (o.onBet) o.onBet(); }); return [n, c, hi]; });
+    const chips = [...o.bets.map((n) => [n, false]), ...(o.high || []).map((n) => [n, true])].map(([n, hi]) => { const c = btn('chip', num(n)); c.hidden = hi; c.addEventListener('click', () => { if (busy) return; b.bet = want = n; store.set(keyOf(), n); refresh(); if (o.onBet) o.onBet(); }); return [n, c, hi]; });
     function tier(on) {
       on = !!(on && o.high); if (on === high || busy) return; high = on; sec.classList.toggle('vip', on); for (const c of chips) c[1].hidden = c[2] !== on;
-      const l = on ? o.high : o.bets, v = Number(store.get(keyOf(), 0)); b.bet = l.includes(v) ? v : l[0]; if (o.onTier) o.onTier(); refresh();
+      const l = on ? o.high : o.bets, v = Number(store.get(keyOf(), 0)); b.bet = want = l.includes(v) ? v : l[0]; if (o.onTier) o.onTier(); refresh();
     }
     const betRow = row('bets', 'ベット', ...chips.map((c) => c[1]));
-    sec.append(mk('p', 'lead', o.lead), box, ...(o.panel || []), betRow, row('controls', '', go, ...(o.swap ? [o.swap] : []), ...(o.keys || [])), msg, stats, how);
+    sec.append(mk('p', 'lead', o.lead), box, ...(o.panel || []), betRow, row('controls', '', go, ...(o.swap ? [o.swap] : []), ...(o.keys || [])), msg, how);
     $('main').append(sec);
 
+    let want = 0, staking = false;                                      // want: 選んだ賭け金。足りないあいだは、払える額まで下げておく
+    const tierOf = () => (high ? o.high : o.bets), broke = () => !busy && !o.cost && !Wallet.challenge && Wallet.get() < Math.min(...tierOf());
+    function fitBet() { if (busy || staking || o.cost) return; const l = tierOf().filter((n) => n <= Wallet.get()), n = l.includes(want) ? want : l.length ? Math.max(...l.filter((v) => v <= want), l[0]) : tierOf()[0]; if (n !== b.bet) { b.bet = n; if (o.onBet) o.onBet(); } }
     let busy = false, off = false, timers = [], stage = null;
     const saved = Number(store.get(`coinpark.bet.${id}`, 0));
     const cost = () => (o.cost ? o.cost() : b.bet);
     function refresh() {
+      fitBet();
       for (const [n, c] of chips) { c.classList.toggle('active', n === b.bet); c.setAttribute('aria-pressed', String(n === b.bet)); c.disabled = busy; }
       go.textContent = busy && b.label ? b.label : o.text ? o.text(b) : `${o.go}（${num(cost())}）`;
       if (o.swap) { go.hidden = busy; o.swap.hidden = !busy; }
-      go.disabled = off || (busy ? !b.live : cost() < 1 || Wallet.get() < cost());
+      const poor = !off && broke(); go.classList.toggle('gift', poor); if (poor) go.textContent = 'コインをもらう';
+      go.disabled = !poor && (off || (busy ? !b.live : cost() < 1 || Wallet.get() < cost()));
       for (const k of ['in', 'won', 'best']) out[k].textContent = num(st[k]);
       out.net.textContent = num(st.won - st.in);
     }
@@ -50,13 +55,14 @@ const Booth = (() => {
       get busy() { return busy; },
       get on() { return !!stage && stage.ok && window.App && App.current === id; },
       // 勝負中にする。label: 勝負中の、大きいボタンの文字 / live: 勝負中も押せる
-      lock(on, label = '', live = false) { busy = on; b.label = label; b.live = live; refresh(); },
+      lock(on, label = '', live = false) { busy = on; staking = false; b.label = label; b.live = live; refresh(); },
       say(text, cls = '') { msg.textContent = text; msg.className = 'msg ' + cls; },
       show(l = '', r = '') { if (hl.textContent !== l) hl.textContent = l; if (hr.textContent !== r) hr.textContent = r; hl.hidden = !l; hr.hidden = !r; },
       refresh,
       // 賭ける。足りなければ false
       stake(n = cost()) {
-        if (!Wallet.spend(n)) { b.say('コインが足りません。', 'lose'); return false; }
+        staking = true;
+        if (!Wallet.spend(n)) { staking = false; b.say('コインが足りません。', 'lose'); return false; }
         b.cost = n; st.in += n; SharedJP.bet(n, id, high || o.vip ? 0.03 : 0.2); Progress.addXp(2); Progress.event(id + 'Play'); refresh();
         return true;
       },
@@ -99,8 +105,10 @@ const Booth = (() => {
       },
     };
     window.addEventListener('blur', () => { if (o.release) o.release(); });
-    go.addEventListener('click', () => { if (!off) o.start(); });
-    if (o.space !== false) b.key('Space', () => { if (!go.disabled) o.start(); });
+    const start = () => { if (broke()) $('#addCoins').click(); else o.start(); };
+    want = b.bet;
+    go.addEventListener('click', () => { if (!off) start(); });
+    if (o.space !== false) b.key('Space', () => { if (!go.disabled) start(); });
     Wallet.onChange(refresh);
     refresh();
     stage = Stage.define({

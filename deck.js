@@ -55,5 +55,13 @@ const Deck = (() => {
   const chips = $$('.bets .chip').map((c) => [c, Number(c.textContent.replace(/,/g, ''))]).filter((q) => q[1] > 0);
   const poor = () => { const n = Wallet.get(); for (const [c, v] of chips) c.classList.toggle('poor', v > n); };
   Wallet.onChange(poor); poor();
+  // 持ち金が足りなくなったら、払える賭け金まで下げる（booth.js の台は、自分で下げる）。いちばん安い賭け金も払えないときは、上の「+10,000枚」を出す
+  const wide = $$('.game.deck').filter((g) => !$('.bt-box', g));
+  setInterval(() => {
+    const g = $('.game.deck.active'), n = Wallet.get(); document.body.classList.toggle('broke', !Wallet.challenge && n < 10); if (!g || document.hidden || !wide.includes(g)) return;
+    for (const row of $$('.bets', g)) { const l = chips.filter((q) => q[0].parentElement === row && !q[0].disabled), now = l.find((q) => q[0].classList.contains('active') && q[1] > n), to = l.filter((q) => q[1] <= n).pop(); if (now && to) to[0].click(); }
+  }, 700);
+  // 成績（投入・獲得・収支）は、「遊び方」の中へ
+  for (const g of wide) { const s = $('.stats', g), h = $('.howto', g); if (s && h) { $('summary', h).textContent = '遊び方と成績'; $('summary', h).after(s); } }
   return { main };
 })();

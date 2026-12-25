@@ -41,8 +41,8 @@
   const pull = Booth.btn('primary bt-hold', '押して引く・はなして打つ'), gauge = Booth.mk('div', 'fs-gauge sm'), bar = Booth.mk('i', 'fs-bar'), pin = Booth.mk('i', 'fs-pin'); gauge.append(bar, pin); gauge.hidden = true;
   const pow = Booth.mk('div', 'sm-pow'); pow.append(gauge);
   const b = Booth.open('smart', {
-    lead: 'ばねを引いて、玉をはじく。9つの穴に入れて、1列そろえる。',
-    w: 360, h: 420, bets: [10, 50, 100, 500], go: '玉を出す', hello: 'ベットを決めて、玉を出す。', start, swap: pull, panel: [pow], release,
+    lead: 'ばねを引いて、はなす。玉を1列そろえる。',
+    w: 360, h: 420, bets: [10, 50, 100, 500], go: '玉を出す', start, swap: pull, panel: [pow], release,
     rules: ['玉は7つ。「引く」を押している間、ばねが引かれ、はなすと玉が飛びます（スペースキーでも）。台の絵を下へなぞると、引いた長さで強さを決められます。白い印は、前に打った強さです。強さで、落ちる場所が変わります。', '同じ穴に、玉は1つだけ。うまった穴の上は、玉が通りすぎます。', `タテ・ヨコ・ナナメの8本のうち、そろった列の数で配当が決まります：${PAY.slice(1, 6).map((k, i) => `${i + 1}列 ×${k}`).join(' ／ ')}（玉7つでは、5列が最高）。`, '勢いが足りずに戻ってきた玉は、打ち直しです。', '還元率は、強さをでたらめにして打つと約78%。落ちやすい場所をねらって打つと、上がります。'],
     build, space: false,
   });

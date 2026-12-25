@@ -14,9 +14,9 @@
   // 時計回りに、真上から順に並ぶ
   const PRIZES = [
     { label: '+10', w: 30, kind: 'coin', v: 10, color: '#3b2f7a' },
-    { label: 'FEVER', w: 11, kind: 'fever', color: '#a8203a' },
+    { label: 'フィーバー', w: 11, kind: 'fever', color: '#a8203a' },
     { label: '+20', w: 24, kind: 'coin', v: 20, color: '#2c5f8a' },
-    { label: 'SHOWER', w: 11, kind: 'shower', color: '#0f6b57' },
+    { label: 'シャワー', w: 11, kind: 'shower', color: '#0f6b57' },
     { label: '+30', w: 14, kind: 'coin', v: 30, color: '#3b2f7a' },
     { label: 'もう1回', w: 6, kind: 'again', color: '#2c5f8a' },
     { label: '+50', w: 8, kind: 'coin', v: 50, color: '#7a5a12' },

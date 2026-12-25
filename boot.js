@@ -72,15 +72,19 @@
       return b;
     }));
   }
-  // 全画面で上のボタンが隠れているときも、音・振動・コインを、一覧から変えられる
+  // 行き先と、音・振動・コイン・全画面
   function drawSet() {
-    $('#tabSet').replaceChildren(...['#mute', '#vib', '#addCoins'].map((q) => $(q)).filter((o) => !o.hidden && !(o.id === 'addCoins' && Wallet.challenge)).map((o) => {
+    $('#tabSet').replaceChildren(...['#mute', '#vib', '#fullBtn', '#addCoins'].map((q) => $(q)).filter((o) => !o.hidden && !(o.id === 'addCoins' && Wallet.challenge)).map((o) => {
       const b = document.createElement('button');
       b.className = 'ghost'; b.dataset.of = o.id; b.textContent = o.textContent; b.setAttribute('aria-label', o.getAttribute('aria-label'));
       b.addEventListener('click', () => { o.click(); b.textContent = o.textContent; });
       return b;
     }));
+    if (Hall3D.ok) $('#tabGo').replaceChildren(...[['hall', 'お店'], ['ennichi', '縁日'], ['under', '地下']].map(([id, t]) => { const b = document.createElement('button'); b.className = 'seg'; b.dataset.to = id; b.textContent = t; b.addEventListener('click', () => { openList(false); select('hall'); Games.hall.visit(id); }); return b; }));
   }
+  // つぎの台：一覧の順に、1つ進む
+  function next() { const l = tabs.map((t) => t.dataset.game).filter((g) => !NOT_PLAY.has(g) && !(Games[g].vip && !Booth.vip.ok())); select(l[(l.indexOf(current) + 1) % l.length]); }
+  $('#nextGame').addEventListener('click', next);
 
   // 全画面で台を開いている間は、台を画面いっぱいに映して、操作は上に重ねる（3Dが使えるときだけ）
   function dock() {
@@ -96,40 +100,38 @@
   tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.game)));
   window.App = { select, get current() { return current; } };
 
-  /* 全画面：フロアは画面いっぱい、台は画面の高さに合わせて大きくする。
-   * 全画面にできないブラウザ（iPhone など）では、ブラウザの窓いっぱいに広げる。 */
+  /* 3Dが使えるときは、いつもブラウザの窓いっぱいに出す（body.full）。全画面ボタンは、ブラウザの枠も消す。
+   * 全画面にできないブラウザ（iPhone など）では、ボタンを出さない。 */
   const root = document.documentElement, fullBtn = $('#fullBtn');
-  const isFull = () => document.body.classList.contains('full');
+  const isFull = () => !!realFull();
   const realFull = () => document.fullscreenElement || document.webkitFullscreenElement;
   function setFull(on) {
-    document.body.classList.toggle('full', on);
-    dock();
     fullBtn.setAttribute('aria-pressed', String(on));
     fullBtn.setAttribute('aria-label', on ? '全画面を終わる' : '全画面で表示');
     $('#fullLbl').textContent = on ? '元に戻す' : '全画面';
     window.dispatchEvent(new Event('resize'));
   }
   function toggleFull() {
-    const on = !isFull();
-    setFull(on);
+    if (fullBtn.hidden) return; const on = !isFull();
     try {
-      const p = on ? (root.requestFullscreen || root.webkitRequestFullscreen || (() => {})).call(root) : realFull() && (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      const p = on ? (root.requestFullscreen || root.webkitRequestFullscreen).call(root) : realFull() && (document.exitFullscreen || document.webkitExitFullscreen).call(document);
       if (p && p.catch) p.catch(() => {});
     } catch { /* 窓いっぱいの表示のまま続ける */ }
   }
   fullBtn.addEventListener('click', () => { toggleFull(); fullBtn.blur(); });
-  for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { if (!!realFull() !== isFull()) setFull(!!realFull()); });
+  for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => setFull(isFull()));
+  fullBtn.hidden = !(root.requestFullscreen || root.webkitRequestFullscreen);
+  if (Stage.usable) { document.body.classList.add('full'); $('#gameTabs').append(...$$('.prefs')); }
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target instanceof Element && e.target.closest('input, textarea, select'))) return;
     if (e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFull(); }
     else if (e.key === 'Escape' && document.body.classList.contains('list-open')) { openList(false); listBtn.focus(); }
-    else if (e.key === 'Escape' && isFull() && !realFull() && !document.pointerLockElement) toggleFull();
   });
 
   $('#addCoins').addEventListener('click', () => {                   // 自分で遊ぶためのコインを、すぐ増やせる（仮想コイン）
     if (Wallet.challenge) return;
     Wallet.add(10000, 'gift'); Sfx.win();
-    Toast.show('コイン +10,000');
+    Toast.show('コインを10,000枚もらった');
   });
 
   const vibBtn = $('#vib');

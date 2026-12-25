@@ -18,7 +18,7 @@ const Toss3D = (() => {
     x.lineWidth = 6; x.beginPath(); x.arc(0, 0, 226, 0, TAU); x.stroke();
     for (let i = 0; i < 64; i++) { const a = (i / 64) * TAU; x.beginPath(); x.arc(Math.cos(a) * 240, Math.sin(a) * 240, 4.4, 0, TAU); x.fill(); }
     const ring = (s, r, up) => { x.font = `900 32px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; [...s].forEach((c, i) => { const a = (i - (s.length - 1) / 2) * 0.19; x.save(); x.rotate(up ? a : -a); x.fillText(c, 0, up ? -r : r); x.restore(); }); };
-    ring('COIN PARK', 194, true); ring(back ? '氷山' : 'MEDAL CORNER', 194, false);
+    ring('COIN PARK', 194, true); ring(back ? '氷山' : 'メダルコーナー', 194, false);
     if (!back) {
       x.beginPath(); x.ellipse(0, 34, 84, 112, 0, 0, TAU); x.fill(); x.beginPath(); x.arc(0, -82, 60, 0, TAU); x.fill();
       for (const s of [-1, 1]) { x.save(); x.translate(s * 88, 14); x.rotate(s * -0.32); x.beginPath(); x.ellipse(0, 0, 18, 66, 0, 0, TAU); x.fill(); x.restore(); x.beginPath(); x.ellipse(s * 40, 146, 34, 11, 0, 0, TAU); x.fill(); }
