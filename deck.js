@@ -17,7 +17,7 @@ const Thrill = (() => {
   }
   return {
     on(n = 1, ms = 12000) {                                // ms: 止め忘れても、この時間で消える
-      const box = $('.game.active .canvas-box, .game.active .hy-stage'); if (!box) return;
+      const box = $('.dock-box > *') || $('.game.active .canvas-box, .game.active .hy-stage'); if (!box) return;
       clearTimeout(stop); stop = setTimeout(() => this.off(), ms);
       const was = lv; lv = n; el.classList.toggle('hot', n > 1);
       if (el.parentElement !== box) box.append(el);

@@ -284,7 +284,7 @@ const Stage = (() => {
     return o;
   }
   function frame(host, ar) {
-    const W = window.innerWidth, H = host.clientHeight || window.innerHeight, sec = host.closest('.game'), r = sec ? sec.getBoundingClientRect() : { left: W, top: H }, side = r.left > 1;
+    const W = window.innerWidth, H = host.clientHeight || window.innerHeight, sec = host.closest('.game') || $('.game.active'), r = sec ? sec.getBoundingClientRect() : { left: W, top: H }, side = r.left > 1;
     const x0 = 0, y0 = 56, x1 = side ? r.left : W, y1 = side ? H : r.top;
     if (sec) sec.style.setProperty('--dh', `${side ? r.bottom : H - r.top}px`);
     const w = Math.max(60, Math.min(x1 - x0 - 12, (y1 - y0 - 10) * ar)), h = w / ar;

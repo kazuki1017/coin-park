@@ -87,9 +87,18 @@
   $('#nextGame').addEventListener('click', next);
 
   // 全画面で台を開いている間は、台を画面いっぱいに映して、操作は上に重ねる（3Dが使えるときだけ）
+  // 3Dの枠は、その間だけ、操作パネル（section）の外へ出す。
+  // iPhone の Safari は、パネルの中身があふれてスクロールになると、中にある固定の枠まで、パネルの形に切り抜いてしまう
+  const outer = document.createElement('div'), mark = document.createComment(''); outer.className = 'dock-box'; document.body.prepend(outer);
+  function outside(box) {
+    const was = outer.firstElementChild; if (was) mark.replaceWith(was);
+    if (box) { box.replaceWith(mark); outer.append(box); }
+  }
   function dock() {
+    if (outer.firstElementChild) outside(null);
     const g = $('.game.active'), on = document.body.classList.contains('full') && current !== 'hall' && !!g && Stage.usable && !!$('.canvas-box, .hy-stage', g);
     document.body.classList.toggle('dock', on);
+    outside(on ? $('.canvas-box, .hy-stage', g) : null);
     if (g) g.scrollTop = 0;
   }
   const listBtn = $('#listBtn');

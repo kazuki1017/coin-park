@@ -906,7 +906,8 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .dock { overflow: hidden; }
 .dock .game.active { --dw: clamp(290px, 30vw, 400px); position: fixed; z-index: 20; top: 0; right: 0; width: var(--dw); max-height: 100%; padding: 66px 14px 16px; background: none; box-shadow: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .dock .game.active::after { content: ""; position: fixed; z-index: -1; top: 0; right: 0; width: var(--dw); height: var(--dh, 100%); background: rgba(27,15,9,.8); box-shadow: 0 0 0 2px #8d8778, 0 0 0 5px #1b0f09; pointer-events: none; }
-.dock .game.active .canvas-box, .dock .game.active .hy-stage { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; overflow: hidden; }
+.dock-box { display: none; } .dock > .dock-box { display: block; position: fixed; inset: 0; z-index: 19; text-align: center; }
+.dock > .dock-box > .canvas-box, .dock > .dock-box > .hy-stage { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; overflow: hidden; }
 .dock .canvas-box > .stage3d, .dock #pusherGl, .dock .hy-stage.gl #hyGl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto !important; border-radius: 0; }
 .dock .canvas-box > .over, .dock .canvas-box > .overlay, .dock .canvas-box #pusherCv.overlay, .dock .hy-stage.gl #hyCv { position: absolute; left: var(--fx); top: var(--fy); right: auto; bottom: auto; width: var(--fw); height: var(--fh); }
 .dock canvas.wide { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }
@@ -1297,3 +1298,5 @@ h1, h2, h3, .logo .word, .primary, .tab, .tab-h, .toast b, .pjp-win, .modal-card
 }
 @media (max-aspect-ratio: 1/1) and (max-height: 620px) { .gp-dots { gap: 3px 0; } .gp-dot { width: 27px; height: 27px; } .gp-low { gap: 4px; bottom: 5px; } .gp-info { gap: 0 16px; padding: 2px 9px 4px; } .gp-pos b { font-size: 2.7rem; } #gpBox .ar-board { display: none; } .gp-big.rank { left: 50%; top: 20%; } }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) { .gp-met { width: 98px; height: 72px; right: -26px; bottom: 2px; } }
+/* 幅のせまいスマホ：コインの枚数が増えても、上のボタンに重ならない */
+@media (max-aspect-ratio: 1/1) and (max-width: 430px) { .dock .floorbar { padding: 8px 5px; } .dock .floorbar .fb-r { gap: 5px; } .dock .floorbar .fb-r > button { min-width: 0; padding-inline: 6px; font-size: .78rem; } .dock .top { right: 4px; } .dock .top .wallet { padding-inline: 6px; gap: 4px; } .dock .top .wallet .count { font-size: .98rem; letter-spacing: 0; } .dock .top .wallet .coin-icon { width: 17px; height: 17px; } }
