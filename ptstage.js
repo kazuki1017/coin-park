@@ -2,9 +2,9 @@
 
 /*
  * お楽しみ会の会場（3D）。どの種目も、同じ体育館の中に、手作りの書き割りと道具を並べて遊ぶ。
- *   PartyStage.set(id, 種目の絵) : ptset1.js・ptset2.js が登録する。
+ *   PartyStage.set(id, 種目の絵) : ptset1.js〜ptset4.js が登録する。
  *     { one: ひとことの遊び方, how: [遊び方], ctl: 操作, icon(x), build(S) → { root, cam, fresh(R), ev(種類, …), draw(R, dt, t), top: 真上に近い所から見る } }
- *     ctl: { stick: スティックを使う, btn: [[k, 文字], …], pick: [文字, …] }
+ *     ctl: { stick: スティックを使う, btn: [[k, 文字], …], pick: [文字, …] }。役で変わるときは R から返す関数
  *   PartyStage.open(b) : 会場を作って、{ scene, camera, use(id), … } を返す（partyui.js が使う）
  */
 const PartyStage = (() => {

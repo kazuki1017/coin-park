@@ -106,7 +106,9 @@ const Progress = (() => {
     { id: 'floors', text: 'フロアめぐり', desc: '屋上・水族館・温泉・おばけ屋敷の、ぜんぶに行く', test: (s) => ['okujo', 'suizoku', 'onsen', 'obake'].every((g) => s.total['fl_' + g] >= 1) },
     { id: 'party1st', text: 'はじめのはんこ', desc: 'お楽しみ会の種目で1位になる', test: (s) => s.total.party1st >= 1 },
     { id: 'partycup', text: '金色の牛乳びん', desc: 'お楽しみ会の5番勝負で優勝する', test: (s) => s.total.partyCup >= 1 },
-    { id: 'partyall', text: '全種目制覇', desc: 'お楽しみ会の12種目で、はんこを全部そろえる', test: (s) => s.total.partyAll >= 1 },
+    { id: 'partyall', text: 'はんこ12個', desc: 'お楽しみ会のはんこを、12個集める', test: (s) => s.total.partyAll >= 1 },
+    { id: 'partyfull', text: '全種目制覇', desc: 'お楽しみ会の25種目で、はんこを全部そろえる', test: (s) => s.total.partyFull >= 1 },
+    { id: 'partyroad', text: '八つ抜け', desc: 'お楽しみ会の勝ち抜きで、8つの関門を全部抜ける', test: (s) => s.total.partyRoad >= 1 },
     { id: 'gpwin', text: 'チェッカーフラッグ', desc: 'ペンギンGPで1位になる', test: (s) => s.total.gpTop >= 1 },
     { id: 'gpcup', text: '優勝カップ', desc: 'ペンギンGPのグランプリで優勝する', test: (s) => s.total.gpCup >= 1 },
     { id: 'gpgold', text: '一番時計', desc: 'ペンギンGPのタイムアタックで金メダルを取る', test: (s) => s.total.gpGold >= 1 },
@@ -117,7 +119,7 @@ const Progress = (() => {
   ];
   const ACH_REWARD = 50;
 
-  const TOTAL_KEYS = ['partyPlay', 'party1st', 'partyCup', 'partyAll', 'gpPlay', 'gpTop', 'gpCup', 'gpGold', 'gpCut', 'drop', 'won', 'fever', 'jpEntry', 'jackpot', 'bigCoin', 'tossWin', 'catchPlay', 'catchPts', 'blizzard', 'hyoPlay', 'bingoPlay', 'bingoWin', 'racePlay', 'raceWin', 'pjpWin', 'gachaPull', 'slotPlay', 'slotWin', 'dicePlay', 'diceWin', 'sushiPlay', 'sushiWin', 'sealPlay', 'sealWin', 'cranePlay', 'craneWin', 'roulettePlay', 'rouletteWin', 'pokerPlay', 'pokerWin', 'smartPlay', 'smartWin', 'fishPlay', 'fishWin', 'hockeyPlay', 'hockeyWin', 'cavePlay', 'caveWin', 'jumpPlay', 'jumpWin', 'jumpGoal', 'scoreTop', 'iaiQuick', 'yukiOya', 'fusePlay', 'cupsPlay', 'cupsWin', 'armPlay', 'vipIn', 'jankenPlay', 'hajikiPlay', 'taikoPlay', 'kingyoPlay', 'hataPlay', 'korobuPlay', 'kanranPlay', 'shinjuPlay', 'takkyuPlay', 'hitodamaPlay', 'fl_okujo', 'fl_suizoku', 'fl_onsen', 'fl_obake', 'jankenWin'];
+  const TOTAL_KEYS = ['partyPlay', 'party1st', 'partyCup', 'partyAll', 'partyFull', 'partyRoad', 'gpPlay', 'gpTop', 'gpCup', 'gpGold', 'gpCut', 'drop', 'won', 'fever', 'jpEntry', 'jackpot', 'bigCoin', 'tossWin', 'catchPlay', 'catchPts', 'blizzard', 'hyoPlay', 'bingoPlay', 'bingoWin', 'racePlay', 'raceWin', 'pjpWin', 'gachaPull', 'slotPlay', 'slotWin', 'dicePlay', 'diceWin', 'sushiPlay', 'sushiWin', 'sealPlay', 'sealWin', 'cranePlay', 'craneWin', 'roulettePlay', 'rouletteWin', 'pokerPlay', 'pokerWin', 'smartPlay', 'smartWin', 'fishPlay', 'fishWin', 'hockeyPlay', 'hockeyWin', 'cavePlay', 'caveWin', 'jumpPlay', 'jumpWin', 'jumpGoal', 'scoreTop', 'iaiQuick', 'yukiOya', 'fusePlay', 'cupsPlay', 'cupsWin', 'armPlay', 'vipIn', 'jankenPlay', 'hajikiPlay', 'taikoPlay', 'kingyoPlay', 'hataPlay', 'korobuPlay', 'kanranPlay', 'shinjuPlay', 'takkyuPlay', 'hitodamaPlay', 'fl_okujo', 'fl_suizoku', 'fl_onsen', 'fl_obake', 'jankenWin'];
   const REC_KEYS = ['combo', 'streak', 'catch', 'payout', 'rush', 'bingoLines', 'longshot'];
 
   const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);

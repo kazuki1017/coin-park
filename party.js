@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * お楽しみ会（4階）。4羽で競う、12の小さな種目の、ルールと相手の動き。
+ * お楽しみ会（4階）。はじめの12種目のルールと相手の動き（あとの13種目は party2.js）。
  * 遊びの形は、Wii Party のミニゲームを参考にしている（非公式。絵・名前・音は、この店のもの）。
  * ここは絵を持たない。画面なしでも、最後まで進められる（Party.sim）。絵は ptset*.js、進行は partyui.js。
  *
@@ -231,13 +231,13 @@ const Party = (() => {
 
   /* ───── 11. トロッコ：3つのトンネルから選ぶ。はずれは行き止まり ───── */
   add({
-    id: 'toro', name: 'トロッコ', kind: 'luck', pay: [2.4, 0.8, 0, 0], SEC: 6,
+    id: 'toro', name: 'トロッコ', kind: 'luck', pay: [2.2, 0.6, 0, 0], SEC: 6,
     make(R) { R.p = N.map((i) => ({ out: 0, pick: -1, i })); R.r = 1; R.ph = 'pick'; R.pt = 0; this.deal(R); },
-    deal(R) { const n = R.p.filter((p) => !p.out).length, bad = R.r < 3 && n > 2 ? 1 : 2; const l = shuffle([0, 1, 2], R.rnd); R.bad = l.slice(0, bad); },
-    ai(R, i) { const p = R.p[i], o = none(); if (R.ph !== 'pick' || p.out || p.pick >= 0) return o; if (p.want === undefined || p.key !== R.r) { p.key = R.r; p.want = 0.8 + R.rnd() * 2.6; } if (R.pt > p.want || (R.p[0].pick >= 0 && R.pt > 0.8)) o.pick = Math.floor(R.rnd() * 3); return o; },
+    deal(R) { const n = R.p.filter((p) => !p.out).length, bad = R.r < 3 && n > 2 ? 1 : 2; const l = shuffle([0, 1, 2], R.rnd); R.bad = l.slice(0, bad); R.bat = R.bad[0]; R.flew = false; },      // 行き止まりの1つから、コウモリが飛び出す（見ていれば、よけられる）
+    ai(R, i) { const p = R.p[i], o = none(); if (R.ph !== 'pick' || p.out || p.pick >= 0) return o; if (p.want === undefined || p.key !== R.r) { p.key = R.r; p.want = 0.8 + R.rnd() * 2.6; } if (R.pt > p.want || (R.p[0].pick >= 0 && R.pt > 0.8)) { if (p.sr !== R.r) { p.sr = R.r; p.saw = R.rnd() < 0.42 + R.sk[i] * 0.52; } const c = p.saw ? [0, 1, 2].filter((q) => q !== R.bat) : [0, 1, 2]; o.pick = c[Math.floor(R.rnd() * c.length)]; } return o; },
     tick(R, dt, I) {
-      R.pt += dt; const liv = R.p.filter((p) => !p.out);
-      if (R.ph === 'pick') { for (const p of liv) if (p.pick < 0 && (I[p.i].pick >= 0 || R.pt > this.SEC)) { p.pick = I[p.i].pick >= 0 ? I[p.i].pick : Math.floor(R.rnd() * 3); R.ev.push(['pick', p.i]); } if (liv.every((p) => p.pick >= 0) && R.pt > 0.9) { while (liv.every((p) => R.bad.includes(p.pick))) this.deal(R); R.ph = 'run'; R.pt = 0; R.ev.push(['run']); } }
+      R.pt += dt; const liv = R.p.filter((p) => !p.out); if (R.ph === 'pick' && !R.flew && R.pt > 0.45) { R.flew = true; R.ev.push(['bat', R.bat]); }
+      if (R.ph === 'pick') { for (const p of liv) if (p.pick < 0 && (I[p.i].pick >= 0 || R.pt > this.SEC)) { p.pick = I[p.i].pick >= 0 ? I[p.i].pick : Math.floor(R.rnd() * 3); R.ev.push(['pick', p.i]); } if (liv.every((p) => p.pick >= 0) && R.pt > 0.9) { if (liv.every((p) => R.bad.includes(p.pick))) { const w = liv.find((p) => p.pick !== R.bat); if (w) R.bad = [R.bat, [0, 1, 2].find((c) => c !== R.bat && c !== w.pick)]; } R.ph = 'run'; R.pt = 0; R.ev.push(['run']); } }
       else if (R.ph === 'run') { if (R.pt > 2.5) { R.ph = 'show'; R.pt = 0; let n = 0; for (const p of liv) if (R.bad.includes(p.pick)) { p.out = R.r; n++; R.ev.push(['out', p.i]); } R.ev.push(['show', n]); } }
       else if (R.pt > 1.9) { if (R.p.filter((p) => !p.out).length < 2) R.over = true; else { R.r++; for (const p of R.p) p.pick = -1; this.deal(R); R.ph = 'pick'; R.pt = 0; R.ev.push(['next']); } }
     },
@@ -264,9 +264,9 @@ const Party = (() => {
 
   /* ───── 配当 ───── */
   const LV = ['のんびり', 'ふつう', 'てごわい'], PAY = [[1.5, 0.7, 0, 0], [2.4, 1.1, 0, 0], [4, 1.6, 0.5, 0]], DUEL = [1.85, 0, 0, 0], FIVE = [[1.4, 0.7, 0, 0], [3, 1.2, 0, 0], [5, 2, 0.6, 0]], PTS = [5, 3, 2, 1];
-  const pay = (g, lv) => (g.duel ? DUEL : g.pay || PAY[lv]);
+  const pay = (g, lv) => { const p = g.pay ? (Array.isArray(g.pay[0]) ? g.pay[lv] : g.pay) : g.duel ? DUEL : PAY[lv]; return [0, 1, 2, 3].map((i) => p[i] || 0); };
   // 5種目：運の種目は2つまで。1対3は出さない
-  function draw(rnd = Math.random) { const l = shuffle(LIST.filter((g) => !g.duel), rnd), o = []; let luck = 0; for (const g of l) { if (o.length >= 5) break; if (g.kind === 'luck' && ++luck > 1) continue; o.push(g.id); } return o; }
+  function draw(rnd = Math.random) { const l = shuffle(LIST.filter((g) => !g.duel && !g.pair), rnd), o = []; let luck = 0; for (const g of l) { if (o.length >= 5) break; if (g.kind === 'luck' && ++luck > 1) continue; o.push(g.id); } return o; }
 
   // 画面なしで n 回。me: 自分の腕前 → { 順位の割合, 戻る割合, 平均の秒 }
   function sim(id, lv, me, n = 400, rnd = Math.random) {
@@ -274,5 +274,5 @@ const Party = (() => {
     for (let k = 0; k < n; k++) { if (id === 'five') { const s = [0, 0, 0, 0]; for (const q of draw(rnd)) { const g = by[q], R = fresh(g, lv, rnd, me); while (!R.over && R.t < 200) { step(g, R, 1 / 40); R.ev.length = 0; } sec += R.t; g.rank(R).forEach((p, i) => { s[i] += PTS[p - 1]; }); } const p = places(s)[0]; c[p - 1]++; back += FIVE[lv][p - 1]; continue; } const g = by[id], R = fresh(g, lv, rnd, me); while (!R.over && R.t < 200) { step(g, R, 1 / 40); R.ev.length = 0; } sec += R.t; max = Math.max(max, R.t); const p = g.rank(R)[0]; c[p - 1]++; back += pay(g, lv)[p - 1]; }
     return { p: c.map((v) => Math.round((v / n) * 100)), back: Math.round((back / n) * 100), sec: Math.round((sec / n) * 10) / 10, max: Math.round(max) };
   }
-  return { LIST, by, WHO, CSS, LV, PAY, DUEL, FIVE, PTS, SKILL, pay, draw, places, none, fresh, step, sim, clamp };
+  return { add, gs, shuffle, N, LIST, by, WHO, CSS, LV, PAY, DUEL, FIVE, PTS, SKILL, pay, draw, places, none, fresh, step, sim, clamp };
 })();
