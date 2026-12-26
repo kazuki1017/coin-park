@@ -971,7 +971,7 @@ const Pusher3D = (() => {
     renderer.debug.checkShaderErrors = false;                 // 調べると、完成を待ってしまう
     renderer.compile(scene, camera);
     let ok = !px;
-    return () => ok || (ok = performance.now() - t0 > 20000 || renderer.info.programs.every((p) => gl.getProgramParameter(p.program, px.COMPLETION_STATUS_KHR) !== false));
+    return () => ok || (ok = performance.now() - t0 > 20000 || renderer.info.programs.every((p) => p.made || (p.made = gl.getProgramParameter(p.program, px.COMPLETION_STATUS_KHR) !== false)));      // できた物は、もう聞かない（聞くだけでも待たされる）
   }
 
   // ほかの台（stage3d.js）でも、同じ素材を使う

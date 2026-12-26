@@ -23,24 +23,24 @@ const Hall3D = (() => {
     { id: 'roulette', name: 'オーロラルーレット', x: -6.2, z: -4.9, ry: 0, w: 3.4, d: 2.8, h: 2.9 },
     { id: 'poker', name: 'ペンギンポーカー', x: 0, z: -4.9, ry: 0, w: 3.2, d: 2.4, h: 2.8 },
     { id: 'hockey', name: 'エアホッケー', x: 6.2, z: -4.9, ry: 0, w: 2.2, d: 3.4, h: 2.8 },
-    { id: 'gp', name: 'ペンギンGP', x: 10.0, z: -1.7, ry: 0, w: 2.6, d: 3.6, h: 3.0 },
     { id: 'toss', name: 'コイントス', x: -6.0, z: 1.4, ry: 0, w: 1.6, d: 1.6, h: 2.7 },
     { id: 'crane', name: '氷上クレーン', x: 6.0, z: 1.4, ry: 0, w: 2.2, d: 1.8, h: 2.9 },
     { id: 'rank', name: 'ランキング', x: -6.4, z: 8.7, ry: Math.PI, w: 3.4, d: 0.5, h: 2.6 },
     { id: 'quest', name: 'ミッション受付', x: 6.4, z: 8.0, ry: Math.PI, w: 3.4, d: 1.7, h: 2.6 },
     { id: 'lift1', name: 'エレベーター', x: -11.0, z: -12.6, ry: 0, w: 2.6, d: 0.8, h: 3.0, door: 'lift', verb: '乗る', floor: '1階' },
     { id: 'down', name: '地下メダル場', x: 10.6, z: -12.6, ry: 0, w: 2.4, d: 0.8, h: 3.0, door: 'under', at: 'up', verb: '降りる' },
+    { id: 'pitin', name: 'レース場', x: -12.9, z: 8.78, ry: Math.PI, w: 2.4, d: 0.4, h: 3.0, door: 'circuit', at: 'pitout', verb: '入る' },
     { id: 'deguchi', name: '縁日', x: 0, z: 8.78, ry: Math.PI, w: 2.7, d: 0.4, h: 3.0, door: 'ennichi', at: 'modoru', verb: '出かける' },
   ];
   const front = (s, m = 1.6, side = 0) => { const f = [Math.sin(s.ry), Math.cos(s.ry)], k = s.d / 2 + m; return [s.x + f[0] * k + f[1] * side, s.z + f[1] * k - f[0] * side]; };
 
   /* ───── ぶつかる所と、道さがし（0.5m のます目） ───── */
-  const PROPS = [[13.8, -12.2, 1.6, 0.75], [-10.4, 7.9, 1.0, 0.45], [10.4, 7.9, 1.0, 0.45], [-2.9, 8.5, 0.3, 0.3], [2.9, 8.5, 0.3, 0.3]];       // 自動販売機・ベンチ・植木（中心と、半分の大きさ）
+  const PROPS = [[13.8, -12.2, 1.6, 0.75], [-10.4, 7.9, 1.0, 0.45], [10.4, 7.9, 1.0, 0.45], [-2.9, 8.5, 0.3, 0.3], [2.9, 8.5, 0.3, 0.3], [10.0, -1.7, 1.8, 1.8]];       // 自動販売機・ベンチ・植木・見本の車（中心と、半分の大きさ）
 
-  /* フロアは8つ（hall: 1階 / under: 地下メダル場 / vip: VIPルーム / ennichi: 縁日 / okujo: 屋上 / suizoku: 水族館 / onsen: 温泉 / obake: おばけ屋敷）。
-     地下とVIPは under3d.js、縁日は matsuri.js、あとの4つは floors3d.js。
+  /* フロアは9つ（hall: 1階 / under: 地下メダル場 / vip: VIPルーム / ennichi: 縁日 / okujo: 屋上 / suizoku: 水族館 / onsen: 温泉 / obake: おばけ屋敷 / circuit: レース場）。
+     地下とVIPは under3d.js、縁日は matsuri.js、レース場は gproom.js、あとの4つは floors3d.js。
      A: いま居るフロア。台の id は、全部のフロアで重ならない */
-  const AREAS = { hall: { id: 'hall', name: 'フロア', x0: -ROOM.x, x1: ROOM.x, z0: ROOM.z0, z1: ROOM.z1, spots: SPOTS, props: PROPS }, ...Under3D.areas, ...Matsuri.area, ...Floors3D.areas };
+  const AREAS = { hall: { id: 'hall', name: 'フロア', x0: -ROOM.x, x1: ROOM.x, z0: ROOM.z0, z1: ROOM.z1, spots: SPOTS, props: PROPS }, ...Under3D.areas, ...Matsuri.area, ...Floors3D.areas, ...GPRoom.area };
   let A = AREAS.hall;
   const by = {}, G = 0.5;
   const free = (x, z, r = R) => x > A.x0 + r && x < A.x1 - r && z > A.z0 + r && z < A.z1 - r && !A.boxes.some((b) => Math.abs(x - b[0]) < b[2] + r && Math.abs(z - b[1]) < b[3] + r);
@@ -351,6 +351,7 @@ const Hall3D = (() => {
       for (const s of [-1, 1]) { b.add(slab(1.9, 0.12, 0.55, 0.05, 0.03), TL, s * 10.4, 0.46, 7.9); b.add(slab(1.9, 0.5, 0.1, 0.05, 0.03), TL, s * 10.4, 0.82, 8.2, -0.12); for (const q of [-1, 1]) b.add(box(0.08, 0.42, 0.5), DK, s * 10.4 + q * 0.75, 0.21, 7.9); b.add(cyl(0.26, 0.46, 20, 0.19), RD, s * 2.9, 0.23, 8.5); for (let i = 0; i < 13; i++) { const a = i * 2.4; b.add(ball(0.12, 8, 6), i % 2 ? lin(0x2f6e4c) : lin(0x3f8a5c), s * 2.9 + Math.cos(a) * 0.17, 0.62 + i * 0.055, 8.5 + Math.sin(a) * 0.17, 0.5, a, 0.4, [0.5, 2.1, 0.9]); } }
       b.mesh(plasM, scene);
     }
+    GPRoom.show(scene, ticks, 10.0, -1.7);
     let jpT = 0; ticks.push((t) => { if (t > jpT) { jpT = t + 0.5; jp.set($('#pjpAmt').textContent.replace(/\D/g, '')); } });
     const people = [[0x22304e, 0xc4391f], [0x3a2f4e, 0xe0a93a], [0x22304e, 0x2f7f86], [0x4a3428, 0x3f8a5c], [0x2f4a5a, 0xe8872e], [0x3a3f4e, 0x7a5a92]].slice(0, Stage.small ? 3 : 6).map(([body, color]) => ({ body, color }));
     return finish({ scene, camera, K, MODEL: { ...K.MODEL, down: Under3D.down(K, ticks), deguchi: Matsuri.deguchi(K) }, ticks, people });
@@ -358,12 +359,12 @@ const Hall3D = (() => {
   // 1階のほかのフロア
   function buildUnder() {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, def.w / def.h, 0.05, 60), ticks = [], K = kit(ticks, seeded(41)); camera.rotation.order = 'YXZ';
-    return finish({ scene, camera, K, ticks, ...(A.id === 'ennichi' ? Matsuri : Floors3D.areas[A.id] ? Floors3D : Under3D).build(A, scene, K, ticks) });
+    return finish({ scene, camera, K, ticks, ...(A.id === 'ennichi' ? Matsuri : A.id === 'circuit' ? GPRoom : Floors3D.areas[A.id] ? Floors3D : Under3D).build(A, scene, K, ticks) });
   }
 
   // 台・床・お客を置いて、カメラを動かす。どのフロアも同じ
   function finish({ scene, camera, K, MODEL, ticks, people, exposure = 1.1, rides = {} }) {
-    const DOOR = Floors3D.doors(K, ticks);
+    const DOOR = { ...Floors3D.doors(K, ticks), ...GPRoom.doors(K, ticks) };
     const hits = A.spots.map((s) => {
       const g = new THREE.Group(), b = Stage.bin(), m = Stage.bin(); g.position.set(s.x, 0, s.z); g.rotation.y = s.ry; scene.add(g);
       m.add(Stage.box(0.01, 0.01, 0.01), K.ST); b.add(Stage.box(0.01, 0.01, 0.01), K.ST); (DOOR[s.id] || MODEL[s.id] || MODEL[s.like])(g, b, m); b.mesh(K.plasM, g); m.mesh(K.metM, g);

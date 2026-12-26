@@ -66,6 +66,21 @@ const Stage = (() => {
     return envs[name];
   }
 
+  // 1枚の絵を GPU で描いて、とっておく（空など）
+  function* bake(material, w, h, cut = 1) {      // cut: 横にいくつに分けて描くか（1コマに1つずつ描けば、止まらない）
+    const t = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), s = new THREE.Scene(); q.frustumCulled = false; s.add(q); t.texture.wrapS = THREE.RepeatWrapping;
+    const cam = new THREE.Camera(), ac = R.autoClear; let ok = false; t.scissorTest = true; try { for (let i = 0; i < cut; i++) { t.scissor.set((w / cut) * i, 0, w / cut, h); const o = R.getRenderTarget(); R.autoClear = false; R.setRenderTarget(t); R.render(s, cam); R.setRenderTarget(o); R.autoClear = ac; if (i < cut - 1) yield 'gpu'; } ok = true; } finally { q.geometry.dispose(); if (!ok) t.dispose(); } return t;
+  }
+  // 形のデータを、少しずつ GPU に送る（小さい絵に、安い材料で描いてみる）。返す関数は、1回に n 個ぶん送り、終わったら true
+  let feedKit = null;
+  function feed(root) {
+    feedKit = feedKit || { t: new THREE.WebGLRenderTarget(4, 4), s: new THREE.Scene(), c: new THREE.OrthographicCamera(-9000, 9000, 9000, -9000, -9000, 9000) }; const { t, s, c } = feedKit; s.overrideMaterial = s.overrideMaterial || new THREE.MeshBasicMaterial();
+    const l = []; root.traverse((o) => { if (o.isMesh && o.visible) l.push(o); }); let k = 0;
+    return (n) => { const e = R.shadowMap.enabled, o = R.getRenderTarget(), was = l.slice(k, k + n); R.shadowMap.enabled = false; for (const m of l) m.visible = false; for (const m of was) m.visible = true; s.add(root); R.setRenderTarget(t); R.render(s, c); R.setRenderTarget(o); s.remove(root); for (const m of l) m.visible = true; R.shadowMap.enabled = e; k += n; return k >= l.length; };
+  }
+  // 描いた景色から、映り込みの絵を作る
+  let pmrem = null; const envFrom = (scene) => { const e = R.shadowMap.enabled; R.shadowMap.enabled = false; pmrem = pmrem || new THREE.PMREMGenerator(R); const t = pmrem.fromScene(scene, 0.012, 1, 2000); R.shadowMap.enabled = e; return t; };
+
   /* ───── 形の部品 ───── */
   let dummy = null;
   const D = () => dummy || (dummy = new THREE.Object3D());
@@ -349,6 +364,7 @@ const Stage = (() => {
   function paintOnce(st, dt) {
     const n = Math.max(1, Math.ceil(dt / 0.05));       // 描画が遅い端末でも、動きは実時間どおり（細かく刻んで計算）
     for (let i = 0; i < n; i++) { st.t += dt / n; st.view.update(dt / n, st.t); }
+    if (st.view.still) return;                         // 幕の裏で準備しているあいだは、描かない（前の絵が残る）
     R.toneMappingExposure = st.view.exposure || 0.9;
     fin.render(st.view);
   }
@@ -482,7 +498,7 @@ const Stage = (() => {
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
   return {
-    room, docked, overlay, frame, aim, inFrame, get F() { return cur && cur.F; },
+    bake, feed, envFrom, ready: (s, c) => K.brew(R, s, c), ahead: (s) => { const t = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), o = R.getRenderTarget(); R.setRenderTarget(t); K.brew(R, s, new THREE.Camera()); R.setRenderTarget(o); t.dispose(); }, upload: (t) => R.initTexture(t), room, docked, overlay, frame, aim, inFrame, get F() { return cur && cur.F; },
     ...K, calm, small, define, env, bin, slab, box, cyl, ball, lathe, tube, mat, plane, sun, lamp, bulbs, frameSpots,
     medalGeo, medalMat, medalShower, paperShower, snapshot, prepare, seg, screen, ease, clamp01,
     get usable() { return !dead && !!renderer(); },
