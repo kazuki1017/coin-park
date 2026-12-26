@@ -11,7 +11,7 @@ const Booth = (() => {
   const btn = (cls, text) => { const e = mk('button', cls, text); e.type = 'button'; return e; };
   const row = (cls, label, ...kids) => { const e = mk('div', 'row ' + cls); if (label) { e.setAttribute('role', 'group'); e.setAttribute('aria-label', label); } e.append(...kids); return e; };
 
-  // o: lead（はじめに出す、ひとことの遊び方）, w, h, bets, go, panel: 絵の下に置く部品, keys: スタートの横に置くボタン, rules: 遊び方, build(b): 3D, best: 最高記録の単位
+  // o: lead（はじめに出す、ひとことの遊び方）, w, h, bets, go, panel: 絵の下に置く部品, keys: スタートの横に置くボタン, free(): 賭けずに始められるときは真, rules: 遊び方, build(b): 3D, best: 最高記録の単位
   function open(id, o) {
     const sec = mk('section', 'game'), box = mk('div', 'canvas-box bt-box'), hud = mk('div', 'over bt-hud'), msg = mk('p', 'msg', o.lead), go = btn('primary');
     go.dataset.key = ''; if (o.swap) { o.swap.dataset.key = ''; o.swap.hidden = true; }                 // o.swap: 勝負中に、大きいボタンと入れかわるボタン
@@ -44,8 +44,8 @@ const Booth = (() => {
       for (const [n, c] of chips) { c.classList.toggle('active', n === b.bet); c.setAttribute('aria-pressed', String(n === b.bet)); c.disabled = busy; }
       go.textContent = busy && b.label ? b.label : o.text ? o.text(b) : `${o.go}（${num(cost())}）`;
       if (o.swap) { go.hidden = busy; o.swap.hidden = !busy; }
-      const poor = !off && broke(); go.classList.toggle('gift', poor); if (poor) go.textContent = 'コインをもらう';
-      go.disabled = !poor && (off || (busy ? !b.live : cost() < 1 || Wallet.get() < cost()));
+      const free = !!o.free && o.free(), poor = !off && !free && broke(); go.classList.toggle('gift', poor); if (poor) go.textContent = 'コインをもらう';
+      go.disabled = !poor && (off || (busy ? !b.live : !free && (cost() < 1 || Wallet.get() < cost())));
       for (const k of ['in', 'won', 'best']) out[k].textContent = num(st[k]);
       out.net.textContent = num(st.won - st.in);
     }
@@ -105,7 +105,7 @@ const Booth = (() => {
       },
     };
     window.addEventListener('blur', () => { if (o.release) o.release(); });
-    const start = () => { if (broke()) $('#addCoins').click(); else o.start(); };
+    const start = () => { if (broke() && !(o.free && o.free())) $('#addCoins').click(); else o.start(); };
     want = b.bet;
     go.addEventListener('click', () => { if (!off) start(); });
     if (o.space !== false) b.key('Space', () => { if (!go.disabled) start(); });

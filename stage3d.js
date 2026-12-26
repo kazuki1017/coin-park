@@ -389,7 +389,7 @@ const Stage = (() => {
     if (Finish3D.early(now, last)) return;
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    if (!dead) { paintOnce(cur, dt); fin.pace(); }
+    if (!dead) { fin.pace(); paintOnce(cur, dt); }      // 画質を変えると絵が消えるので、描く前に決める
   }
 
   /* 台が多いので、GPU に置くのは最近の数台だけ。ほかの台は、絵と形のデータを GPU から外す。
