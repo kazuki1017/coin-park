@@ -2,7 +2,6 @@
 
 /*
  * お楽しみ会（4階）。はじめの12種目のルールと相手の動き（あとの13種目は party2.js）。
- * 遊びの形は、Wii Party のミニゲームを参考にしている（非公式。絵・名前・音は、この店のもの）。
  * ここは絵を持たない。画面なしでも、最後まで進められる（Party.sim）。絵は ptset*.js、進行は partyui.js。
  *
  * 種目 g: { id, name, kind: 'skill' | 'luck', make(R), ai(R, i, dt) → 操作, tick(R, dt, I), rank(R) → 順位4つ, text(R, i) → 成績 }
