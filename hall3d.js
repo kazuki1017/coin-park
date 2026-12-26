@@ -37,10 +37,10 @@ const Hall3D = (() => {
   /* ───── ぶつかる所と、道さがし（0.5m のます目） ───── */
   const PROPS = [[13.8, -12.2, 1.6, 0.75], [-10.4, 7.9, 1.0, 0.45], [10.4, 7.9, 1.0, 0.45], [-2.9, 8.5, 0.3, 0.3], [2.9, 8.5, 0.3, 0.3], [10.0, -1.7, 1.8, 1.8]];       // 自動販売機・ベンチ・植木・見本の車（中心と、半分の大きさ）
 
-  /* フロアは9つ（hall: 1階 / under: 地下メダル場 / vip: VIPルーム / ennichi: 縁日 / okujo: 屋上 / suizoku: 水族館 / onsen: 温泉 / obake: おばけ屋敷 / circuit: レース場）。
-     地下とVIPは under3d.js、縁日は matsuri.js、レース場は gproom.js、あとの4つは floors3d.js。
+  /* フロアは10（hall: 1階 / under: 地下メダル場 / vip: VIPルーム / ennichi: 縁日 / okujo: 屋上 / suizoku: 水族館 / onsen: 温泉 / obake: おばけ屋敷 / circuit: レース場 / okai: お楽しみ会）。
+     地下とVIPは under3d.js、縁日は matsuri.js、レース場は gproom.js、お楽しみ会は partyroom.js、あとの4つは floors3d.js。
      A: いま居るフロア。台の id は、全部のフロアで重ならない */
-  const AREAS = { hall: { id: 'hall', name: 'フロア', x0: -ROOM.x, x1: ROOM.x, z0: ROOM.z0, z1: ROOM.z1, spots: SPOTS, props: PROPS }, ...Under3D.areas, ...Matsuri.area, ...Floors3D.areas, ...GPRoom.area };
+  const AREAS = { hall: { id: 'hall', name: 'フロア', x0: -ROOM.x, x1: ROOM.x, z0: ROOM.z0, z1: ROOM.z1, spots: SPOTS, props: PROPS }, ...Under3D.areas, ...Matsuri.area, ...Floors3D.areas, ...GPRoom.area, ...PartyRoom.area };
   let A = AREAS.hall;
   const by = {}, G = 0.5;
   const free = (x, z, r = R) => x > A.x0 + r && x < A.x1 - r && z > A.z0 + r && z < A.z1 - r && !A.boxes.some((b) => Math.abs(x - b[0]) < b[2] + r && Math.abs(z - b[1]) < b[3] + r);
@@ -359,7 +359,7 @@ const Hall3D = (() => {
   // 1階のほかのフロア
   function buildUnder() {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, def.w / def.h, 0.05, 60), ticks = [], K = kit(ticks, seeded(41)); camera.rotation.order = 'YXZ';
-    return finish({ scene, camera, K, ticks, ...(A.id === 'ennichi' ? Matsuri : A.id === 'circuit' ? GPRoom : Floors3D.areas[A.id] ? Floors3D : Under3D).build(A, scene, K, ticks) });
+    return finish({ scene, camera, K, ticks, ...(A.id === 'ennichi' ? Matsuri : A.id === 'circuit' ? GPRoom : A.id === 'okai' ? PartyRoom : Floors3D.areas[A.id] ? Floors3D : Under3D).build(A, scene, K, ticks) });
   }
 
   // 台・床・お客を置いて、カメラを動かす。どのフロアも同じ
@@ -410,7 +410,7 @@ const Hall3D = (() => {
         if (zoom || back > 0) {                               // 台へ寄る・台から離れる
           const s = by[zoom ? zoom.id : back.id || me.last], k = zoom ? Stage.ease.inOut(Math.min(1, (zoom.t += dt / 0.75))) : Stage.ease.inOut(Math.max(0, (back -= dt / 0.6)));
           if (s) { const c = front(s, 0.22); x += (c[0] - x) * k; z += (c[1] - z) * k; y += (1.42 - y) * k; yaw += Math.atan2(Math.sin(s.ry - yaw), Math.cos(s.ry - yaw)) * k; pitch *= 1 - k; }
-          if (zoom && zoom.t >= 1) { const s2 = by[zoom.id], id = s2.like || s2.id; me.via = s2.id; zoom = null; setTimeout(() => (s2.door ? onDoor(s2) : s2.ride ? onRide(s2) : onEnter(id, !!s2.vip)), 0); }
+          if (zoom && zoom.t >= 1) { const s2 = by[zoom.id], id = s2.like || s2.id; me.via = s2.id; zoom = null; setTimeout(() => (s2.door ? onDoor(s2) : s2.ride ? onRide(s2) : onEnter(id, !!s2.vip, s2.mini)), 0); }
         }
         if (ride) { ride.t += dt; const [a, b, c, d, e] = ride.d.at(Math.min(1, ride.t / ride.d.sec), dt); camera.position.set(a, b, c); camera.rotation.set(e + ride.ly, d + ride.lx, 0); mark.visible = false; if (ride.t >= ride.d.sec && ride.end) { const f = ride.end; ride.end = null; setTimeout(f, 0); } return; }
         camera.position.set(x, y, z); camera.rotation.set(pitch, yaw, 0);

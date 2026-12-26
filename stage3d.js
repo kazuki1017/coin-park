@@ -395,9 +395,9 @@ const Stage = (() => {
   /* 台が多いので、GPU に置くのは最近の数台だけ。ほかの台は、絵と形のデータを GPU から外す。
      元のデータは残っているので、次に描くときに Three.js が自動で送り直す（環境マップは送り直せないので、外さない） */
   const warm = [], KEEP = small ? 2 : 4;
-  function cool(st) {
+  function chill(root) {
     const tex = (v) => { if (v && v.isTexture && !v.isRenderTargetTexture) v.dispose(); };
-    st.view.scene.traverse((o) => {
+    root.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.isInstancedMesh) o.dispose();
       if (o.material) [].concat(o.material).forEach((m) => Object.values(m).forEach(tex));
@@ -407,7 +407,7 @@ const Stage = (() => {
   function touch(st) {
     const i = warm.indexOf(st); if (i >= 0) warm.splice(i, 1);
     warm.push(st);
-    while (warm.length > KEEP) cool(warm.shift());
+    while (warm.length > KEEP) chill(warm.shift().view.scene);
   }
 
   // o: { host: 枠, w, h: 縦横の比, build(): { scene, camera, update(dt, t), exposure } }
@@ -498,7 +498,7 @@ const Stage = (() => {
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
   return {
-    bake, feed, envFrom, ready: (s, c) => K.brew(R, s, c), ahead: (s) => { const t = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), o = R.getRenderTarget(); R.setRenderTarget(t); K.brew(R, s, new THREE.Camera()); R.setRenderTarget(o); t.dispose(); }, upload: (t) => R.initTexture(t), room, docked, overlay, frame, aim, inFrame, get F() { return cur && cur.F; },
+    bake, feed, chill, envFrom, ready: (s, c) => K.brew(R, s, c), ahead: (s) => { const t = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), o = R.getRenderTarget(); R.setRenderTarget(t); K.brew(R, s, new THREE.Camera()); R.setRenderTarget(o); t.dispose(); }, upload: (t) => R.initTexture(t), room, docked, overlay, frame, aim, inFrame, get F() { return cur && cur.F; },
     ...K, calm, small, define, env, bin, slab, box, cyl, ball, lathe, tube, mat, plane, sun, lamp, bulbs, frameSpots,
     medalGeo, medalMat, medalShower, paperShower, snapshot, prepare, seg, screen, ease, clamp01,
     get usable() { return !dead && !!renderer(); },

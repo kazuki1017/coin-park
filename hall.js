@@ -12,7 +12,7 @@
   const shape = () => (full() ? [box.clientWidth, box.clientHeight] : portrait() ? [360, 450] : [960, 540]);
   let shown = false, timer = 0, last = null, amb = 0;
 
-  Hall3D.init({ w: shape()[0], h: shape()[1], enter: (id, high) => { if (window.App && App.current === 'hall') { App.select(id); if (high && App.current === id) { Booth.high = id; Games[id].hide(); Games[id].show(); } } }, talk: (n) => talkTo(n), leave: () => Talk.close(), door: (s) => (s.door === 'lift' ? openLift(s) : go(s)), ride: board });
+  Hall3D.init({ w: shape()[0], h: shape()[1], enter: (id, high, mini) => { if (window.App && App.current === 'hall') { if (mini && Games[id].preset) Games[id].preset(mini); App.select(id); if (high && App.current === id) { Booth.high = id; Games[id].hide(); Games[id].show(); } } }, talk: (n) => talkTo(n), leave: () => Talk.close(), door: (s) => (s.door === 'lift' ? openLift(s) : go(s)), ride: board });
 
   /* ───── 別のフロアへ。VIPルームは、持ち金が足りないと、用心棒に止められる ───── */
   const fade = Booth.mk('div', 'hall-fade'); box.append(fade);
@@ -212,6 +212,7 @@
     if (d === 'under') { if (r < 0.1) Sfx.wood(0.12, 0.6 + Math.random() * 0.5); } else if (d === 'vip') { if (r < 0.16) Sfx.clink(0.1, 1.2, 0, true); } else if (d === 'ennichi') hayashi();
     else if (d === 'okujo') { const n = beat % 24, k = [784, 0, 659, 659, 0, 0, 698.5, 0, 587.3, 587.3, 0, 0, 523.3, 587.3, 659.3, 698.5, 784, 784, 880, 0, 784, 0, 0, 0][n]; if (k) Sfx.fue(k, 0.42, 0.09); if (r < 0.05) { Sfx.chirp(1900); setTimeout(() => Sfx.chirp(2200), 130); } }      // 手まわしオルガンと、小鳥
     else if (d === 'suizoku') { if (r < 0.34) Sfx.plip(0.05 + Math.random() * 0.06); if (r > 0.965) Sfx.wind(2.2); } else if (d === 'onsen') { if (beat % 9 === 0) { Sfx.wood(0.34, 0.92); setTimeout(() => Sfx.wood(0.13, 0.9), 210); } if (r < 0.28) Sfx.plip(0.05); }      // かぽーん
+    else if (d === 'okai') { const n = beat % 32, k = [523, 0, 659, 0, 784, 0, 659, 0, 698, 0, 587, 0, 784, 0, 0, 0, 523, 0, 659, 0, 1047, 0, 880, 0, 784, 0, 698, 0, 523, 0, 0, 0][n]; if (k) Sfx.fue(k, 0.3, 0.07); if (r < 0.03) Sfx.wood(0.14, 0.7); }      // 運動会の、遠い笛
     else if (d === 'circuit') { if (r < 0.05) Sfx.wind(1.4); else if (r < 0.12) Sfx.clink(0.07, 0.7, 0, true); }      // 走りぬける風と、工具の音
     else if (d === 'obake') { if (r < 0.05) Sfx.wind(2.4); else if (r < 0.1) Sfx.fue(330 + Math.random() * 60, 1.1, 0.09); else if (r < 0.15) Sfx.wood(0.13, 0.42); }
   }
@@ -243,6 +244,6 @@
     hide() { shown = false; liftBox.hidden = rideBar.hidden = true; box.classList.remove('riding'); from = null; hideTip(); Talk.close(); unlock(); held.clear(); drop(); drag = null; clearInterval(timer); Hall3D.hide(); },
     from: (id) => Hall3D.from(id),
     // 一覧の「行き先」から、そのフロアへ
-    visit(id) { const s = { hall: { door: 'hall', at: 'deguchi' }, ennichi: { door: 'ennichi', at: 'modoru' }, under: { door: 'under', at: 'up' }, okujo: { door: 'okujo', at: 'liftR' }, suizoku: { door: 'suizoku', at: 'lift3' }, onsen: { door: 'onsen', at: 'lift2' }, obake: { door: 'obake', at: 'deru' }, circuit: { door: 'circuit', at: 'pitout' } }[id]; if (s) go(s); },
+    visit(id) { const s = { hall: { door: 'hall', at: 'deguchi' }, ennichi: { door: 'ennichi', at: 'modoru' }, under: { door: 'under', at: 'up' }, okujo: { door: 'okujo', at: 'liftR' }, suizoku: { door: 'suizoku', at: 'lift3' }, onsen: { door: 'onsen', at: 'lift2' }, obake: { door: 'obake', at: 'deru' }, circuit: { door: 'circuit', at: 'pitout' }, okai: { door: 'okai', at: 'lift4' } }[id]; if (s) go(s); },
   });
 })();

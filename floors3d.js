@@ -60,7 +60,7 @@ const Floors3D = (() => {
     },
   };
   // エレベーターで行ける階。at: 着いたときに出てくる扉
-  const LIFT = [['okujo', 'liftR', '屋上', '遊園地'], ['suizoku', 'lift3', '3', '水族館'], ['onsen', 'lift2', '2', '温泉'], ['hall', 'lift1', '1', 'お店'], ['under', 'up', '地下', 'メダル場']];
+  const LIFT = [['okujo', 'liftR', '屋上', '遊園地'], ['okai', 'lift4', '4', 'お楽しみ会'], ['suizoku', 'lift3', '3', '水族館'], ['onsen', 'lift2', '2', '温泉'], ['hall', 'lift1', '1', 'お店'], ['under', 'up', '地下', 'メダル場']];
 
   /* ───── どのフロアでも使う扉 ───── */
   const liftDoor = (K, floor) => (g, b, m) => {
@@ -68,8 +68,8 @@ const Floors3D = (() => {
     for (const s of [-1, 1]) { m.add(slab(0.82, 2.2, 0.08, 0.02, 0.01), lin(0xa98a55), s * 0.42, 1.12, -0.05); for (let i = 0; i < 5; i++) m.add(new THREE.TorusGeometry(0.3, 0.012, 6, 28, PI), K.GD, s * 0.42, 0.24 + i * 0.4, 0.0, 0, 0, i % 2 ? PI : 0); }
     b.add(slab(0.2, 0.42, 0.05, 0.04, 0.02), K.DK, 1.12, 1.25, -0.08); for (const s of [-1, 1]) m.add(cyl(0.045, 0.04, 14), K.GD, 1.12, 1.25 + s * 0.09, -0.04, PI / 2);
     // 半円の針。階の数字がならぶ
-    const dial = paint(480, 250, (x, w, h) => { const q = seeded(3); wash(x, 0, 0, w, h, ['#e9dcbc', '#efe3c6'], q, 30); x.strokeStyle = '#8a5f2a'; x.lineWidth = 8; x.beginPath(); x.arc(w / 2, h - 16, 196, PI, TAU); x.stroke(); ['地下', '1', '2', '3', '屋上'].forEach((s, i) => { const a = PI + ((i + 0.5) / 5) * PI; kanban(x, s, w / 2 + Math.cos(a) * 152, h - 20 + Math.sin(a) * 152, s.length > 1 ? 40 : 62, '#5a2b1a', '#e9dcbc', q); }); tooth(x, w, h, q); });
-    K.lit(g, dial, 1.1, 0.57, 0, 2.7, -0.1, 0.55); const n = ['地下', '1階', '2階', '3階', '屋上'].indexOf(floor), hand = new THREE.Group(); Stage.bin().add(box(0.03, 0.34, 0.02), 0xa83a26, 0, 0.17, 0).mesh(mat('paint'), hand); hand.position.set(0, 2.45, -0.07); hand.rotation.z = PI / 2 - ((n + 0.5) / 5) * PI; g.add(hand);
+    const dial = paint(480, 250, (x, w, h) => { const q = seeded(3); wash(x, 0, 0, w, h, ['#e9dcbc', '#efe3c6'], q, 30); x.strokeStyle = '#8a5f2a'; x.lineWidth = 8; x.beginPath(); x.arc(w / 2, h - 16, 196, PI, TAU); x.stroke(); ['地下', '1', '2', '3', '4', '屋上'].forEach((s, i) => { const a = PI + ((i + 0.5) / 6) * PI; kanban(x, s, w / 2 + Math.cos(a) * 152, h - 20 + Math.sin(a) * 152, s.length > 1 ? 38 : 56, '#5a2b1a', '#e9dcbc', q); }); tooth(x, w, h, q); });
+    K.lit(g, dial, 1.1, 0.57, 0, 2.7, -0.1, 0.55); const n = ['地下', '1階', '2階', '3階', '4階', '屋上'].indexOf(floor), hand = new THREE.Group(); Stage.bin().add(box(0.03, 0.34, 0.02), 0xa83a26, 0, 0.17, 0).mesh(mat('paint'), hand); hand.position.set(0, 2.45, -0.07); hand.rotation.z = PI / 2 - ((n + 0.5) / 6) * PI; g.add(hand);
     b.add(box(1.8, 0.03, 0.5), lin(0x8f2430), 0, 0.02, 0.3);
   };
   const obakein = (K, ticks) => (g) => {                    // 縁日のすみの、見世物小屋
@@ -80,7 +80,7 @@ const Floors3D = (() => {
     const c = chochin(g, 0.24); c.root.position.set(1.42, 2.1, 0.5); ticks.push((t) => c.pose(Math.sin(t * 0.9) > 0.55 ? 1 : 0, t));
   };
   const deru = (K) => (g) => { const W = Stage.bin(); W.add(Stage.box(2.6, 3.0, 0.2), 0x2f2528, 0, 1.5, -0.25); W.mesh(mat('wood', { axis: 'y' }), g); K.lit(g, paint(300, 380, (x, w, h) => { const q = seeded(5); Matsuri.dusk(x, w, h, q, 0.8); for (let i = 0; i < 6; i++) { x.fillStyle = i % 2 ? '#f3dca8' : '#e0482a'; x.beginPath(); x.ellipse(30 + i * 48, 90 + (i % 2) * 14, 15, 19, 0, 0, TAU); x.fill(); } wash(x, 0, h * 0.8, w, h, ['#8a7058', '#7d644e'], q, 20); }), 1.7, 2.3, 0, 1.18, -0.12, 0.9); K.lit(g, board('出口', 300, 130, ['#1f5c48', '#246650'], '#f4ecda', 88), 0.9, 0.39, 0, 2.62, -0.1, 0.9); };
-  const doors = (K, ticks) => ({ lift1: liftDoor(K, '1階'), lift2: liftDoor(K, '2階'), lift3: liftDoor(K, '3階'), liftR: liftDoor(K, '屋上'), obakein: obakein(K, ticks), deru: deru(K) });
+  const doors = (K, ticks) => ({ lift1: liftDoor(K, '1階'), lift2: liftDoor(K, '2階'), lift3: liftDoor(K, '3階'), lift4: liftDoor(K, '4階'), liftR: liftDoor(K, '屋上'), obakein: obakein(K, ticks), deru: deru(K) });
 
   /* ───── 絵 ───── */
   // 昼の空と、入道雲と、町
@@ -291,5 +291,5 @@ const Floors3D = (() => {
   }
 
   const build = (A, ...a) => ({ okujo, suizoku, onsen, obake }[A.id])(A, ...a);
-  return { areas, LIFT, doors, build, sora, machi, umi, fuji, chochin, karakasa, school, kurage, steam };
+  return { lift, areas, LIFT, doors, build, sora, machi, umi, fuji, chochin, karakasa, school, kurage, steam };
 })();
