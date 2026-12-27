@@ -164,5 +164,5 @@ const Matsuri = (() => {
       tooth(x, w, w, q);
     }));
   }
-  return { dusk, town, maku, back, board, lanterns, string, yatai, scene, pen, pads, drum, fish, flag, hand, area, deguchi, build, paper };
+  return { dusk, town, maku, back, board, lanterns, string, yatai, scene, pen, pads, drum, fish, flag, hand, area, deguchi, build, paper, MODELS };
 })();

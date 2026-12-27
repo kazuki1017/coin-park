@@ -15,7 +15,7 @@ const Ranking = (() => {
   const LABEL = {
     pusher: 'コインプッシャー', hyozan: '氷山クルーン', bingo: 'ボール抽選', horse: 'ペンギンダービー',
     slot: 'ペンギンスロット', dice: 'チンチロ', party: 'お楽しみ会', sushi: '流氷亭', toss: 'コイントス', catch: 'コインキャッチ',
-    seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走', stack: 'つみ氷', daruma: 'だるま落とし', shoot: '射的', curl: 'やかんカーリング', mochi: 'もちつき', iai: '居合斬り', yuki: '雪合戦', fuse: '導火線', cups: 'カップ当て', arm: '腕ずもう', baccarat: 'バカラ', janken: 'じゃんけん', hajiki: 'メダルはじき', taiko: '太鼓', kingyo: '金魚すくい', hata: '旗あげ', korobu: 'だるまさんがころんだ', kanran: '観覧車くじ', shinju: '真珠とり', takkyu: '温泉卓球', hitodama: 'ひとだま数え', gp: 'ペンギンGP',
+    seal: 'アザラシたたき', crane: '氷上クレーン', roulette: 'オーロラルーレット', poker: 'ペンギンポーカー', smart: 'スマートボール', fish: '氷穴つり', hockey: 'エアホッケー', cave: '氷の洞くつ', jump: '流氷ジャンプ走', stack: 'つみ氷', daruma: 'だるま落とし', shoot: '射的', curl: 'やかんカーリング', mochi: 'もちつき', iai: '居合斬り', yuki: '雪合戦', fuse: '導火線', cups: 'カップ当て', arm: '腕ずもう', baccarat: 'バカラ', janken: 'じゃんけん', hajiki: 'メダルはじき', taiko: '太鼓', kingyo: '金魚すくい', hata: '旗あげ', korobu: 'だるまさんがころんだ', kanran: '観覧車くじ', shinju: '真珠とり', takkyu: '温泉卓球', hitodama: 'ひとだま数え', rkori: '氷くずし', rkurage: 'くらげ来襲', rmoon: '月面着陸', rmaze: 'さかな迷路', rcross: 'ペンギン横断', rroad: '夜の国道', denko: '電光サーカス', rtrio: '海のならべっこ', rcloud: '雲のぼり', rhina: 'つらら屋根', beigoma: 'ベーゴマ', menko: 'めんこ', gp: 'ペンギンGP',
   };
 
   const num = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);

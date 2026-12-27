@@ -710,6 +710,8 @@ const Sfx = (() => {
       eng.at = performance.now(); const t = ctx.currentTime, set = (p, v, k = 0.05) => p.setTargetAtTime(v, t, k), f = 26 + m.rpm * 21; [1, 2.01, 3, 0.5].forEach((k, i) => set(eng.os[i][0].frequency, f * k, 0.03));
       set(eng.bus.gain, m.vol, 0.1); set(eng.lp.frequency, 260 + m.rpm * (m.load > 0.5 ? 330 : 150) + m.boost * 1300); set(eng.eg.gain, 0.055 + m.rpm * 0.0075 * m.load + m.boost * 0.03); set(eng.wd[1].gain, m.wind * m.wind * 0.17 + m.near * 0.16); set(eng.wd[0].frequency, 380 + m.wind * 900 + m.near * 700); set(eng.sk[1].gain, m.skid * 0.2, 0.06); set(eng.sk[0].frequency, 1250 + m.skid * 420 + Math.sin(t * 31) * 90, 0.02); set(eng.ru[1].gain, m.rough * 0.42); set(eng.bo[1].gain, m.boost * 0.14, 0.09); set(eng.dg.gain, m.tunnel * 0.46, 0.08);
     },
+    // 昔のゲーム機の、矩形波の音。k: 'square' | 'triangle' | 'sawtooth' | 'noise'
+    chip(k, f0, f1, dur = 0.1, vol = 0.05, at = 0) { if (!ac()) return; if (k === 'noise') hiss('bandpass', f0, f1, at, dur, vol * 2.2, { q: 0.6 }); else osc(k, f0, f1, at, dur, vol, { lp: 5200, atk: 0.002 }); },
     shift() { if (!ac()) return; burst(ctx.currentTime, 'bandpass', 900, 0.12, 0.05); hiss('bandpass', 2600, 700, 0.02, 0.16, 0.07, { q: 1.2 }); },
     beep(go) { if (!ac()) return; const f = go ? 1320 : 660; osc('square', f, f, 0, go ? 0.75 : 0.2, 0.07, { lp: 3600 }); osc('sine', f, f, 0, go ? 0.8 : 0.24, 0.16); if (go) crash(0, 0.4); },
     boost() { if (!ac()) return; hiss('bandpass', 400, 5200, 0, 0.7, 0.3, { q: 1.1, atk: 0.12, wet: 0.2 }); osc('sawtooth', 120, 620, 0, 0.55, 0.1, { lp: 2400, atk: 0.1 }); kick(0, 0.9); },

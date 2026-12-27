@@ -37,10 +37,10 @@ const Hall3D = (() => {
   /* ───── ぶつかる所と、道さがし（0.5m のます目） ───── */
   const PROPS = [[13.8, -12.2, 1.6, 0.75], [-10.4, 7.9, 1.0, 0.45], [10.4, 7.9, 1.0, 0.45], [-2.9, 8.5, 0.3, 0.3], [2.9, 8.5, 0.3, 0.3], [10.0, -1.7, 1.8, 1.8]];       // 自動販売機・ベンチ・植木・見本の車（中心と、半分の大きさ）
 
-  /* フロアは10（hall: 1階 / under: 地下メダル場 / vip: VIPルーム / ennichi: 縁日 / okujo: 屋上 / suizoku: 水族館 / onsen: 温泉 / obake: おばけ屋敷 / circuit: レース場 / okai: お楽しみ会）。
-     地下とVIPは under3d.js、縁日は matsuri.js、レース場は gproom.js、お楽しみ会は partyroom.js、あとの4つは floors3d.js。
+  /* フロアは14（hall: 1階 / under: 地下メダル場 / vip: VIPルーム / ennichi: 縁日 / okujo: 屋上 / suizoku: 水族館 / onsen: 温泉 / obake: おばけ屋敷 / circuit: レース場 / okai: お楽しみ会 / yokocho: 駄菓子屋横丁 / kissa: ゲーム喫茶 / gesen: ゲームセンター / kodomo: 子ども部屋）。
+     地下とVIPは under3d.js、縁日は matsuri.js、レース場は gproom.js、お楽しみ会は partyroom.js、5〜8階は retrorooms.js、あとの4つは floors3d.js。
      A: いま居るフロア。台の id は、全部のフロアで重ならない */
-  const AREAS = { hall: { id: 'hall', name: 'フロア', x0: -ROOM.x, x1: ROOM.x, z0: ROOM.z0, z1: ROOM.z1, spots: SPOTS, props: PROPS }, ...Under3D.areas, ...Matsuri.area, ...Floors3D.areas, ...GPRoom.area, ...PartyRoom.area };
+  const AREAS = { hall: { id: 'hall', name: 'フロア', x0: -ROOM.x, x1: ROOM.x, z0: ROOM.z0, z1: ROOM.z1, spots: SPOTS, props: PROPS }, ...Under3D.areas, ...Matsuri.area, ...Floors3D.areas, ...GPRoom.area, ...PartyRoom.area, ...RetroRooms.area };
   let A = AREAS.hall;
   const by = {}, G = 0.5;
   const free = (x, z, r = R) => x > A.x0 + r && x < A.x1 - r && z > A.z0 + r && z < A.z1 - r && !A.boxes.some((b) => Math.abs(x - b[0]) < b[2] + r && Math.abs(z - b[1]) < b[3] + r);
@@ -359,7 +359,7 @@ const Hall3D = (() => {
   // 1階のほかのフロア
   function buildUnder() {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, def.w / def.h, 0.05, 60), ticks = [], K = kit(ticks, seeded(41)); camera.rotation.order = 'YXZ';
-    return finish({ scene, camera, K, ticks, ...(A.id === 'ennichi' ? Matsuri : A.id === 'circuit' ? GPRoom : A.id === 'okai' ? PartyRoom : Floors3D.areas[A.id] ? Floors3D : Under3D).build(A, scene, K, ticks) });
+    return finish({ scene, camera, K, ticks, ...(A.id === 'ennichi' ? Matsuri : A.id === 'circuit' ? GPRoom : A.id === 'okai' ? PartyRoom : RetroRooms.area[A.id] ? RetroRooms : Floors3D.areas[A.id] ? Floors3D : Under3D).build(A, scene, K, ticks) });
   }
 
   // 台・床・お客を置いて、カメラを動かす。どのフロアも同じ

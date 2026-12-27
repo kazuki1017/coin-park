@@ -123,7 +123,7 @@
     if (!shown || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     const k = e.key.toLowerCase();
     K.run = e.shiftKey;
-    if (!liftBox.hidden) { if (k === 'enter' || k === 'tab' || k === ' ') return; const i = { r: 0, 3: 1, 2: 2, 1: 3, b: 4 }[k]; e.preventDefault(); if (i !== undefined) { const v = liftBox.querySelectorAll('button')[i]; if (!v.disabled) v.click(); } else closeLift(); return; }
+    if (!liftBox.hidden) { if (k === 'enter' || k === 'tab' || k === ' ') return; const i = { r: 0, 8: 1, 7: 2, 6: 3, 5: 4, 4: 5, 3: 6, 2: 7, 1: 8, b: 9 }[k]; e.preventDefault(); if (i !== undefined) { const v = liftBox.querySelectorAll('button')[i]; if (!v.disabled) v.click(); } else closeLift(); return; }
     if (Hall3D.riding) { if (k === 'escape' || k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); leaveRide(); } return; }
     if (Talk.on) { if (k === 'escape') { e.preventDefault(); Talk.close(); return; } if (/^[1-3]$/.test(k)) { e.preventDefault(); Talk.answer(k - 1); return; } if ((k === 'e' || k === ' ' || k === 't') && !e.repeat) { e.preventDefault(); Talk.next(); return; } if (k === 'enter') return; if (MAP[k]) Talk.close(); }
     if (MAP[k]) { e.preventDefault(); held.add(MAP[k]); sync(); return; }
@@ -213,6 +213,10 @@
     else if (d === 'okujo') { const n = beat % 24, k = [784, 0, 659, 659, 0, 0, 698.5, 0, 587.3, 587.3, 0, 0, 523.3, 587.3, 659.3, 698.5, 784, 784, 880, 0, 784, 0, 0, 0][n]; if (k) Sfx.fue(k, 0.42, 0.09); if (r < 0.05) { Sfx.chirp(1900); setTimeout(() => Sfx.chirp(2200), 130); } }      // 手まわしオルガンと、小鳥
     else if (d === 'suizoku') { if (r < 0.34) Sfx.plip(0.05 + Math.random() * 0.06); if (r > 0.965) Sfx.wind(2.2); } else if (d === 'onsen') { if (beat % 9 === 0) { Sfx.wood(0.34, 0.92); setTimeout(() => Sfx.wood(0.13, 0.9), 210); } if (r < 0.28) Sfx.plip(0.05); }      // かぽーん
     else if (d === 'okai') { const n = beat % 32, k = [523, 0, 659, 0, 784, 0, 659, 0, 698, 0, 587, 0, 784, 0, 0, 0, 523, 0, 659, 0, 1047, 0, 880, 0, 784, 0, 698, 0, 523, 0, 0, 0][n]; if (k) Sfx.fue(k, 0.3, 0.07); if (r < 0.03) Sfx.wood(0.14, 0.7); }      // 運動会の、遠い笛
+    else if (d === 'yokocho') { const n = beat % 46, k = [659, 0, 659, 784, 0, 880, 784, 0, 659, 0, 523, 587, 659, 0, 0, 0][n]; if (k) Sfx.fue(k, 0.42, 0.05); if (n > 24 && r < 0.12) { Sfx.chirp(620); setTimeout(() => Sfx.chirp(520), 210); } if (r > 0.97) Sfx.wood(0.1, 1.2); }      // 夕方の笛と、からす
+    else if (d === 'kissa') { const n = beat % 16, k = [262, 0, 392, 330, 0, 392, 0, 440, 247, 0, 392, 294, 0, 392, 0, 349][n]; if (k) Sfx.chip('triangle', k, k, 0.24, 0.03); if (r < 0.07) Sfx.clink(0.07, 1.5); else if (r > 0.93) Sfx.chip('square', 130 - (beat % 4) * 12, 60, 0.07, 0.014); }      // ジュークボックスと、グラスの音
+    else if (d === 'gesen') { const n = beat % 24; if (n % 4 < 3) { const k = [523, 659, 784, 1047, 784, 659][(n * 5) % 6]; Sfx.chip('square', k, k, 0.06, 0.011); } if (r < 0.16) Sfx.chip('square', 900, 180, 0.14, 0.013); else if (r < 0.24) Sfx.chip('noise', 1600, 400, 0.16, 0.014); else if (r > 0.94) Sfx.clink(0.09, 1); }      // 台の音が、まざって聞こえる
+    else if (d === 'kodomo') { const n = beat % 32, k = [784, 0, 659, 0, 784, 0, 1047, 0, 880, 0, 784, 0, 659, 0, 0, 0, 698, 0, 587, 0, 698, 0, 880, 0, 784, 0, 659, 0, 523, 0, 0, 0][n]; if (k) Sfx.chip('triangle', k, k, 0.2, 0.026); if (r < 0.12) Sfx.wood(0.08, 1.5); }      // オルゴールと、きしゃの音
     else if (d === 'circuit') { if (r < 0.05) Sfx.wind(1.4); else if (r < 0.12) Sfx.clink(0.07, 0.7, 0, true); }      // 走りぬける風と、工具の音
     else if (d === 'obake') { if (r < 0.05) Sfx.wind(2.4); else if (r < 0.1) Sfx.fue(330 + Math.random() * 60, 1.1, 0.09); else if (r < 0.15) Sfx.wood(0.13, 0.42); }
   }
@@ -244,6 +248,6 @@
     hide() { shown = false; liftBox.hidden = rideBar.hidden = true; box.classList.remove('riding'); from = null; hideTip(); Talk.close(); unlock(); held.clear(); drop(); drag = null; clearInterval(timer); Hall3D.hide(); },
     from: (id) => Hall3D.from(id),
     // 一覧の「行き先」から、そのフロアへ
-    visit(id) { const s = { hall: { door: 'hall', at: 'deguchi' }, ennichi: { door: 'ennichi', at: 'modoru' }, under: { door: 'under', at: 'up' }, okujo: { door: 'okujo', at: 'liftR' }, suizoku: { door: 'suizoku', at: 'lift3' }, onsen: { door: 'onsen', at: 'lift2' }, obake: { door: 'obake', at: 'deru' }, circuit: { door: 'circuit', at: 'pitout' }, okai: { door: 'okai', at: 'lift4' } }[id]; if (s) go(s); },
+    visit(id) { const s = { hall: { door: 'hall', at: 'deguchi' }, ennichi: { door: 'ennichi', at: 'modoru' }, under: { door: 'under', at: 'up' }, okujo: { door: 'okujo', at: 'liftR' }, suizoku: { door: 'suizoku', at: 'lift3' }, onsen: { door: 'onsen', at: 'lift2' }, obake: { door: 'obake', at: 'deru' }, circuit: { door: 'circuit', at: 'pitout' }, okai: { door: 'okai', at: 'lift4' }, yokocho: { door: 'yokocho', at: 'lift5' }, kissa: { door: 'kissa', at: 'lift6' }, gesen: { door: 'gesen', at: 'lift7' }, kodomo: { door: 'kodomo', at: 'lift8' } }[id]; if (s) go(s); },
   });
 })();
