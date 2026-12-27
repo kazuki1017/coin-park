@@ -58,14 +58,14 @@ const GPGhost = (() => {
   const DT = 0.1, KEY = (id) => 'coinpark.gpghost.' + id, ch = (v, a) => String.fromCharCode(Math.max(0, Math.min(200, Math.round(v))) + a), WHO = [['てんちょう', 'tsurara', 1, 1], ['しろくま', 'riki', 0.9, 0.7], ['アザラシ', 'suberi', 0.7, 0.5], ['かかりのペン', 'kamome', 0.5, 0.3], ['みならい', 'mameta', 0.25, 0]];      // 常連の車・腕前・近道を通る割合
   /* ───── 記録。0.1秒ごとに3文字：進んだ距離、横の位置、近道か・車の向き ───── */
   const rec = (kind, color) => ({ kind, color, s: [], n: 0, p: null, p0: 0 });
-  function push(g, R) { const c = R.me; if (g.p === null) g.p = g.p0 = Math.round(c.p); while (R.t >= g.n * DT && g.n < 2600) { const d = Math.round((c.p - g.p) * 10); g.p += Math.max(-20, Math.min(160, d)) / 10; g.s.push(ch(d + 20, 40) + ch((c.x + 10) * 5, 40) + ch((c.br ? 20 : 0) + Math.max(0, Math.min(18, (c.slip + c.phi * 0.5) * 15 + 9)), 40)); g.n++; } }
+  function push(g, R) { const c = R.me; if (g.p === null) g.p = g.p0 = Math.round(c.p); while (R.t >= g.n * DT && g.n < 6000) { const d = Math.round((c.p - g.p) * 10); g.p += Math.max(-20, Math.min(160, d)) / 10; g.s.push(ch(d + 20, 40) + ch((c.x + 10) * 5, 40) + ch((c.br ? 20 : 0) + Math.max(0, Math.min(18, (c.slip + c.phi * 0.5) * 15 + 9)), 40)); g.n++; } }
   function read({ kind, color, s, p0 }) { const n = Math.floor(s.length / 3), g = { kind, color, n, P: new Float32Array(n), X: new Float32Array(n), B: new Uint8Array(n), S: new Float32Array(n), k: 1 }; let p = p0; for (let i = 0; i < n; i++) { p += (s.charCodeAt(i * 3) - 60) / 10; const b = s.charCodeAt(i * 3 + 2) - 40; g.P[i] = p; g.X[i] = (s.charCodeAt(i * 3 + 1) - 40) / 5 - 10; g.B[i] = b >= 20 ? 1 : 0; g.S[i] = ((b % 20) - 9) / 15; } return g; }
   // 時間 t の所。k: 時間ののびちぢみ
   function at(g, t, o) { const u = Math.max(0, Math.min(g.n - 1.001, t / DT / g.k)), i = Math.floor(u), f = g.B[i] === g.B[i + 1] ? u - i : 0, m = (a) => a[i] + (a[i + 1] - a[i]) * f; o.p = m(g.P); o.x = m(g.X); o.slip = m(g.S); o.br = g.B[i]; o.v = ((g.P[i + 1] - g.P[i]) / DT) / g.k; o.over = t / DT / g.k > g.n; return o; }
   // p を通った時間
   function when(g, p) { let i = g.c || 0; if (i >= g.n || g.P[i] > p) i = 0; while (i < g.n - 1 && g.P[i + 1] < p) i++; g.c = i; const d = g.P[i + 1] - g.P[i]; return (i + (d > 0.01 ? Math.max(0, Math.min(1, (p - g.P[i]) / d)) : 0)) * DT * g.k; }
   const save = (id, g) => store.set(KEY(id), { kind: g.kind, color: g.color, p0: g.p0, s: g.s.join('') });
-  function load(id) { const v = store.get(KEY(id), null); return v && typeof v.s === 'string' && Number.isFinite(v.p0) && v.s.length > 300 && v.s.length < 8000 && GP.KINDS.some((k) => k.id === v.kind) && /^#[0-9a-f]{6}$/i.test(v.color) ? read(v) : null; }
+  function load(id) { const v = store.get(KEY(id), null); return v && typeof v.s === 'string' && Number.isFinite(v.p0) && v.s.length > 300 && v.s.length < 19000 && GP.KINDS.some((k) => k.id === v.kind) && /^#[0-9a-f]{6}$/i.test(v.color) ? read(v) : null; }
   // 常連 i の走り。走らせてみて、表の時間に合わせる
   const made = {};
   function house(i) { const id = GP.C.id, k = id + i; if (made[k]) return made[k]; const [name, kind, skill, cut] = WHO[i], g = rec(kind, '#5cb8ff'), r = GP.sim(skill, kind, true, Stage.seeded(i * 7 + 3), { solo: true, cut, log: (R) => push(g, R) }), q = read({ ...g, s: g.s.join('') }); q.k = GP.C.house[i] / 100 / r.t; q.name = name; return (made[k] = q); }

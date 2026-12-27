@@ -1,6 +1,6 @@
 /* 書体：看板は太い筆文字、本文は手書きのPOP（fonts/make.py で、使う字だけに縮めてある） */
-@font-face { font-family: "CP Sign"; src: url("fonts/sign.woff2?v=10") format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: "CP Pop"; src: url("fonts/pop.woff2?v=10") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "CP Sign"; src: url("fonts/sign.woff2?v=11") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "CP Pop"; src: url("fonts/pop.woff2?v=11") format("woff2"); font-weight: 100 900; font-display: swap; }
 
 :root {
   --sign: "CP Sign", "CP Pop", "Hiragino Sans", Meiryo, sans-serif;
@@ -1417,3 +1417,11 @@ h1, h2, h3, .logo .word, .primary, .tab, .tab-h, .toast b, .pjp-win, .modal-card
 .deck > .dk-row > .dk-key.seg { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; min-height: 58px; padding: 3px 2px; opacity: .6; }
 .deck > .dk-row > .dk-key.seg.active { opacity: 1; outline: 3px solid #ffd24a; outline-offset: -3px; background: #6a3a22; color: #fff2c8; } .dk-ic { line-height: 0; } .dk-ic canvas { width: 34px; height: 34px; } .dk-key b { font-size: .95rem; line-height: 1.1; }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) { .dock .deck > .dk-row > .dk-key.seg { min-height: 44px; } .dk-ic canvas { width: 24px; height: 24px; } .dk-key b { font-size: .8rem; } }
+
+/* ペンギンGPの長いコース：横長の札と、季節の名前 */
+.gp-shelf[data-n="2"] { grid-template-columns: minmax(0, 1fr); } .gp-tile.long { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto; justify-items: start; align-items: center; column-gap: 14px; padding: 6px 10px; text-align: left; } .gp-tile.long[hidden] { display: none; } .gp-tile.long canvas { grid-row: 1 / 4; width: 116px; max-width: 116px; } .gp-tile.long b { font-size: 1.2rem; } .gp-tile.long span { font-size: .84rem; line-height: 1.3; color: #f4e6c4; }
+.gp-big.siki { top: 34%; font-size: 8rem; font-style: normal; } .gp-big.siki.on { animation: gpSeason .5s cubic-bezier(.2,1.3,.4,1); } .gp-big.siki0 { color: #ffc4d6; } .gp-big.siki1 { color: #ffe04a; } .gp-big.siki2 { color: #ff9a3c; } .gp-big.siki3 { color: #dcecff; } @keyframes gpSeason { 0% { transform: translate(-50%,-50%) scale(2.4) rotate(-8deg); opacity: 0; } }
+@media (max-width: 520px) { .gp-tile.long { column-gap: 10px; padding: 3px 8px; } .gp-tile.long canvas { width: 78px; max-width: 78px; } .gp-tile.long b { font-size: 1rem; } .gp-tile.long span { font-size: .72rem; line-height: 1.2; } .gp-big.siki { font-size: 6rem; } }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .gp-tile.long { column-gap: 8px; padding: 2px 6px; } .gp-tile.long canvas { width: 56px; max-width: 56px; } .gp-tile.long b { font-size: .84rem; } .gp-tile.long span { font-size: .64rem; line-height: 1.15; } .gp-big.siki { font-size: 5rem; } }
+@media (prefers-reduced-motion: reduce) { .gp-big.siki.on { animation: none; } }
+#game-gp .gp-kinds { display: grid; grid-template-columns: 1.25fr 1.1fr .8fr; gap: 5px; } #game-gp .gp-kinds .seg { min-width: 0; padding-left: 2px; padding-right: 2px; white-space: nowrap; font-size: .8rem; }

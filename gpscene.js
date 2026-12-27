@@ -50,11 +50,11 @@ const GPScene = (() => {
   function beacons(G, L, col = 0xff3020) { const l = L.map(([x, y, z, k = 5]) => { const s = new THREE.Sprite(glowMat(col, 0.9)); s.scale.setScalar(k); s.position.set(x, y, z); G.add(s); return s; }); return (t) => { const a = 0.35 + 0.6 * smooth(-0.2, 0.7, Math.sin(t * 2.4)); l.forEach((s) => { s.material.opacity = a; }); }; }
 
   /* ───── 空中を舞う物：カメラのまわりだけに出す ───── */
-  const AIR = { petal: [420, [1.5, -1.0, 0.7], 0.12, [0xffc4d2, 0xffe6ec], 0.95, 0], snow: [820, [1.0, -2.6, 0.5], 0.085, [0xffffff, 0xf0f6fc], 0.9, 0], ember: [300, [0.8, 1.5, 0.3], 0.085, [0xff8a2a, 0xffd070], 1, 1] };
+  const AIR = { petal: [420, [1.5, -1.0, 0.7], 0.12, [0xffc4d2, 0xffe6ec], 0.95, 0], snow: [820, [1.0, -2.6, 0.5], 0.085, [0xffffff, 0xf0f6fc], 0.9, 0], ember: [300, [0.8, 1.5, 0.3], 0.085, [0xff8a2a, 0xffd070], 1, 1], leaf: [340, [1.9, -1.5, 0.8], 0.2, [0xe2501c, 0xf6b02c], 0.96, 0, 1] };
   function air(G, kind) {
-    const [n0, vel, size, cols, op, add] = AIR[kind], n = small ? Math.round(n0 * 0.6) : n0, P = new Float32Array(n * 3), S = new Float32Array(n * 4), r = seeded(77), a = cols.map((c) => lin(c)); for (let i = 0; i < n; i++) { P.set([r(), r(), r()], i * 3); const c = a[i % 2]; S.set([c.r, c.g, c.b, r()], i * 4); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('s', new THREE.BufferAttribute(S, 4)); const u = { t: { value: 0 }, cam: { value: new V3() }, vel: { value: new V3(...vel) }, px: { value: 700 }, size: { value: size }, op: { value: op }, box: { value: new V3(56, 24, 56) } };
-    const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, vertexShader: 'attribute vec4 s; uniform float t, px, size; uniform vec3 cam, vel, box; varying vec3 k; varying float a; void main(){ vec3 p = position * box + vel * t * ( 0.7 + s.w * 0.6 ) + vec3( sin( t * 1.7 + s.w * 40.0 ), 0.0, cos( t * 1.3 + s.w * 60.0 ) ) * 0.7; p = mod( p - cam + box * 0.5, box ) - box * 0.5; vec4 q = viewMatrix * vec4( cam + p, 1.0 ); float d = -q.z; a = smoothstep( 1.2, 3.5, d ) * smoothstep( 30.0, 20.0, length( p ) ); k = s.rgb; gl_PointSize = clamp( size * ( 0.6 + s.w * 0.9 ) * px / max( d, 0.1 ), 1.0, 26.0 ); gl_Position = projectionMatrix * q; }', fragmentShader: 'uniform float op; varying vec3 k; varying float a; void main(){ float r = length( gl_PointCoord - 0.5 ); if ( r > 0.5 ) discard; gl_FragColor = vec4( k, a * op * smoothstep( 0.5, 0.2, r ) );\n#include <encodings_fragment>\n}' });
+    const [n0, vel, size, cols, op, add, leaf = 0] = AIR[kind], n = small ? Math.round(n0 * 0.6) : n0, P = new Float32Array(n * 3), S = new Float32Array(n * 4), r = seeded(77), a = cols.map((c) => lin(c)); for (let i = 0; i < n; i++) { P.set([r(), r(), r()], i * 3); const c = a[i % 2]; S.set([c.r, c.g, c.b, r()], i * 4); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('s', new THREE.BufferAttribute(S, 4)); const u = { t: { value: 0 }, cam: { value: new V3() }, vel: { value: new V3(...vel) }, px: { value: 700 }, size: { value: size }, op: { value: op }, leaf: { value: leaf }, box: { value: new V3(56, 24, 56) } };
+    const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, vertexShader: 'attribute vec4 s; uniform float t, px, size; uniform vec3 cam, vel, box; varying vec3 k; varying float a; void main(){ vec3 p = position * box + vel * t * ( 0.7 + s.w * 0.6 ) + vec3( sin( t * 1.7 + s.w * 40.0 ), 0.0, cos( t * 1.3 + s.w * 60.0 ) ) * 0.7; p = mod( p - cam + box * 0.5, box ) - box * 0.5; vec4 q = viewMatrix * vec4( cam + p, 1.0 ); float d = -q.z; a = smoothstep( 1.2, 3.5, d ) * smoothstep( 30.0, 20.0, length( p ) ); k = s.rgb; gl_PointSize = clamp( size * ( 0.6 + s.w * 0.9 ) * px / max( d, 0.1 ), 1.0, 26.0 ); gl_Position = projectionMatrix * q; }', fragmentShader: 'uniform float op, leaf; varying vec3 k; varying float a; void main(){ vec2 g = gl_PointCoord - 0.5; float r = length( g ); r /= 1.0 - leaf * 0.42 * ( 1.0 - abs( cos( atan( g.x, g.y ) * 2.5 ) ) ); if ( r > 0.5 ) discard; gl_FragColor = vec4( k, a * op * smoothstep( 0.5, 0.2 + leaf * 0.2, r ) );\n#include <encodings_fragment>\n}' });
     const q = new THREE.Points(g, m); q.frustumCulled = false; q.renderOrder = 5; G.add(q); return (dt, t, cam, px, tun) => { u.t.value += dt; u.cam.value.copy(cam.position); u.px.value = px; u.op.value = op * (1 - tun); q.visible = tun < 0.98; };
   }
 
@@ -65,7 +65,7 @@ const GPScene = (() => {
   function beam(c, night) { if (!c.lightPool && night) { const p = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 15), keep('beamM', () => new THREE.MeshBasicMaterial({ map: beamTex(), color: lin(0xffeec8), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 }))); p.rotation.set(-PI / 2, 0, PI); p.position.set(0, 0.09, 9.2); p.renderOrder = 2; c.root.add(p); c.lightPool = p; } if (c.lightPool) c.lightPool.visible = night > 0; }
   // 街灯。両がわに交互に立ち、道に光の輪を落とす
   function lamps(G, step, x0, col, night) {
-    const L = GP.T.len, o = {}, pole = [], head = [], pool = []; let e = 1; for (let s = 20; s < L - 8; s += step) { e = -e; if (R3.inTunnel(s, 4)) continue; face(s, x0 * e, 0, o); if (GP.onCut(o.x, o.z, 6.6)) continue; pole.push([o.x, o.y, o.z, e < 0 ? -o.a : -o.a + PI, 1]); if (night) { face(s, (x0 - 5.4) * e, 0.05, o); pool.push([o.x, o.y, o.z, -o.a, [15, 1, 11]]); } }
+    const [S0, L] = GP.span(), o = {}, pole = [], head = [], pool = []; let e = 1; for (let s = S0 + 20; s < L - 8; s += step) { e = -e; if (R3.inTunnel(s, 4)) continue; face(s, x0 * e, 0, o); if (GP.onCut(o.x, o.z, 6.6)) continue; pole.push([o.x, o.y, o.z, e < 0 ? -o.a : -o.a + PI, 1]); if (night) { face(s, (x0 - 5.4) * e, 0.05, o); pool.push([o.x, o.y, o.z, -o.a, [15, 1, 11]]); } }
     void head; inst(G, bin().add(cyl(0.09, 9, 8, 0.15), 0x9aa4a6, 0, 4.4, 0).add(Stage.tube([[0, 8.7, 0], [0, 9.3, 0.7], [0, 9.4, 3]], 0.075, 10, 6), 0x9aa4a6).geo(), trimMat(), pole); const hg = box(0.42, 0.13, 1.1).translate(0, 9.3, 3.2); inst(G, hg, night ? new THREE.MeshBasicMaterial({ color: lin(col).multiplyScalar(2.6), toneMapped: false }) : new THREE.MeshStandardMaterial({ color: lin(0xf0ece0), roughness: 0.4 }), pole);
     if (pool.length) { const pg = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2); inst(G, pg, new THREE.MeshBasicMaterial({ map: poolTex(), color: lin(col), transparent: true, opacity: 0.6 * Math.min(1, night), blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), pool); }
   }
@@ -158,7 +158,7 @@ const GPScene = (() => {
 
   const begin = () => { spots = []; };
   // 目印の場所を先に決めておく（木やビルを、そこに置かない）
-  function plan() { const C = GP.C; if (C.id === 'sakura') spots.push([170, 108, 34]); for (const [k, x, z] of C.spots || []) { const s = SPOT[C.id][k]; if (s) spots.push([...where(C.id, k, x, z), s[0], s[2] || 0]); } }
+  function plan() { const C = GP.C; if (C.id === 'sakura') spots.push([170, 108, 34]); for (const q of KEEPOUT[C.id] || []) spots.push(q); for (const [k, x, z] of C.spots || []) { const s = SPOT[C.id][k]; if (s) spots.push([...where(C.id, k, x, z), s[0], s[2] || 0]); } }
   // 本当の方角のまま、見える近さに寄せる
   const NEAR = { osaka: { castle: [330, -140], high: [140, 730], wheel: [-55, -440] } }, BY = { sapporo: { tower: 62 }, nagoya: { tower: 52 } }, where = (id, k, x, z) => {
     if (NEAR[id] && NEAR[id][k]) [x, z] = NEAR[id][k]; const T = GP.T, R = SPOT[id][k][0] + 13; let i = 0, m = 1e9; for (let j = 0; j < GP.N; j++) { const d = hyp(T.X[j] - x, T.Z[j] - z); if (d < m) { m = d; i = j; } } const by = BY[id] && BY[id][k]; if (by && m > by) { const q = by / m; return [T.X[i] + (x - T.X[i]) * q, T.Z[i] + (z - T.Z[i]) * q]; } if (m >= R) return [x, z];      // BY: 遠くて見えない目印は、道のほうへ寄せる
@@ -166,7 +166,7 @@ const GPScene = (() => {
   };
   function* build(G, hAt) {
     const C = GP.C, K = C.look, run = []; if (C.city) { yield* viaduct(G, hAt); yield; const b = yield* city(G, hAt); yield; if (b) run.push(b); for (const [k, x, z] of C.spots || []) { const s = SPOT[C.id][k]; if (!s) continue; const [a, b2] = where(C.id, k, x, z), f = s[1](G, a, hAt(a, b2), b2); if (typeof f === 'function') run.push(f); } } else run.push(...EXTRA[C.id](G, hAt));
-    const fly = K.air ? air(G, K.air) : null; return { tick(dt, t, cam, px, tun) { for (const f of run) f(t, dt); if (fly) fly(dt, t, cam, px, tun); } };
+    const fly = K.air ? air(G, K.air) : null; return { tick(dt, t, cam, px, tun) { for (const f of run) f(t, dt, cam, tun); if (fly) fly(dt, t, cam, px, tun); } };
   }
   /* ───── 材料の見本。道の下にならべて一度だけ描き、計算式を先に用意させる（コースを選んだとき、すぐ出るように） ───── */
   function swatch() {
@@ -176,5 +176,10 @@ const GPScene = (() => {
     one(B({})); one(B({ vertexColors: true }), v); one(B({ transparent: true })); many(B({ toneMapped: false })); many(B({ map: T, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); const s = new THREE.Sprite(glowMat(0xffffff, 0.01)); s.scale.setScalar(0.01); G.add(s); for (const k in AIR) air(G, k)(0, 0, { position: new V3() }, 1, 0);
     G.traverse((o) => { o.frustumCulled = false; }); G.position.y = -60; return G;
   }
-  return { swatch, land, taken, spots: () => spots, begin, plan, build, beam };
+  // 長いコースの区間の景色（gpseason.js）を足す。kit: 建物などの部品
+  const add = (id, l, e) => { LAND[id] = l; EXTRA[id] = e; };
+  const KEEPOUT = {}, reserve = (id, l) => { KEEPOUT[id] = l; };
+  // 木を植えない場所。海や名所が、道から見えるように
+  const OPEN = {}, open = (id, f) => { OPEN[id] = f; }, bare = (x, z) => !!OPEN[GP.C.id] && OPEN[GP.C.id](x, z);
+  return { add, reserve, open, bare, kit: { castle, lattice, grove, matte, lit, lamps, beacons, taken, far, noise, spot: (x, z, r) => spots.push([x, z, r]) }, swatch, land, taken, spots: () => spots, begin, plan, build, beam };
 })();
