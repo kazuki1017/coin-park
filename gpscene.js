@@ -158,7 +158,7 @@ const GPScene = (() => {
 
   const begin = () => { spots = []; };
   // 目印の場所を先に決めておく（木やビルを、そこに置かない）
-  function plan() { const C = GP.C; if (C.id === 'sakura') spots.push([170, 108, 34]); for (const q of KEEPOUT[C.id] || []) spots.push(q); for (const [k, x, z] of C.spots || []) { const s = SPOT[C.id][k]; if (s) spots.push([...where(C.id, k, x, z), s[0], s[2] || 0]); } }
+  function plan() { const C = GP.C; if (C.id === 'sakura') spots.push([170, 108, 34]); { const k = KEEPOUT[C.id] || []; for (const q of typeof k === 'function' ? k() : k) spots.push(q); } for (const [k, x, z] of C.spots || []) { const s = SPOT[C.id][k]; if (s) spots.push([...where(C.id, k, x, z), s[0], s[2] || 0]); } }
   // 本当の方角のまま、見える近さに寄せる
   const NEAR = { osaka: { castle: [330, -140], high: [140, 730], wheel: [-55, -440] } }, BY = { sapporo: { tower: 62 }, nagoya: { tower: 52 } }, where = (id, k, x, z) => {
     if (NEAR[id] && NEAR[id][k]) [x, z] = NEAR[id][k]; const T = GP.T, R = SPOT[id][k][0] + 13; let i = 0, m = 1e9; for (let j = 0; j < GP.N; j++) { const d = hyp(T.X[j] - x, T.Z[j] - z); if (d < m) { m = d; i = j; } } const by = BY[id] && BY[id][k]; if (by && m > by) { const q = by / m; return [T.X[i] + (x - T.X[i]) * q, T.Z[i] + (z - T.Z[i]) * q]; } if (m >= R) return [x, z];      // BY: 遠くて見えない目印は、道のほうへ寄せる
@@ -178,8 +178,10 @@ const GPScene = (() => {
   }
   // 長いコースの区間の景色（gpseason.js）を足す。kit: 建物などの部品
   const add = (id, l, e) => { LAND[id] = l; EXTRA[id] = e; };
+  // 橋の形と、木の形（gpkit.js）。span(G, a, b, look): 道の a〜b にかける / tree(name): [形, 材料]
+  const SPAN = {}, TREE = {}, span = (G, a, b, K) => SPAN[K.span](G, a, b, K), tree = (k) => TREE[k]();
   const KEEPOUT = {}, reserve = (id, l) => { KEEPOUT[id] = l; };
   // 木を植えない場所。海や名所が、道から見えるように
   const OPEN = {}, open = (id, f) => { OPEN[id] = f; }, bare = (x, z) => !!OPEN[GP.C.id] && OPEN[GP.C.id](x, z);
-  return { add, reserve, open, bare, kit: { castle, lattice, grove, matte, lit, lamps, beacons, taken, far, noise, spot: (x, z, r) => spots.push([x, z, r]) }, swatch, land, taken, spots: () => spots, begin, plan, build, beam };
+  return { add, SPAN, TREE, span, tree, reserve, open, bare, kit: { castle, lattice, grove, matte, lit, lamps, beacons, fireworks, dome, poolTex, taken, far, noise, spot: (x, z, r) => spots.push([x, z, r]) }, swatch, land, taken, spots: () => spots, begin, plan, build, beam };
 })();

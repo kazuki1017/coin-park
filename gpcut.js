@@ -15,7 +15,7 @@ const GPCut = (() => {
   }
   const at = (q, u, x, h, o) => { GP.pos(q.s0 + u * q.r, x, h, o, true); o.a = GP.at(q.s0 + u * q.r, at.q || (at.q = {}), true).a; return o; };
   /* ───── 路面 ───── */
-  const LOOK = { kamome: ['#a38a62', '70,52,30', '232,214,170', '#7d6844'], sakura: ['#c0a883', '96,72,46', '246,232,206', '#99815c'], yuki: ['#e6ebf0', '140,158,182', '255,255,255', '#c2ccd8'] };
+  const LOOK = { kamome: ['#a38a62', '70,52,30', '232,214,170', '#7d6844'], sakura: ['#c0a883', '96,72,46', '246,232,206', '#99815c'], suna: ['#dcbc86', '140,98,50', '255,240,206', '#b88f58'], yuki: ['#e6ebf0', '140,158,182', '255,255,255', '#c2ccd8'] };
   const soil = (id) => keep('cut' + id, () => rep(paint(512, 512, (x, w, h) => {
     const r = seeded(31), [bg, lo, hi, rut] = LOOK[id]; x.fillStyle = bg; x.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${r() < 0.5 ? lo : hi},${r() * 0.34})`; const s = 1 + r() * r() * 7; x.beginPath(); x.ellipse(r() * w, r() * h, s, s * 0.7, 0, 0, 7); x.fill(); }
     for (const c of [0.31, 0.69]) { const g = x.createLinearGradient(w * (c - 0.1), 0, w * (c + 0.1), 0); g.addColorStop(0, rut + '00'); g.addColorStop(0.5, rut + 'd0'); g.addColorStop(1, rut + '00'); x.fillStyle = g; x.fillRect(w * (c - 0.1), 0, w * 0.2, h); }

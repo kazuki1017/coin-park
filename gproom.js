@@ -46,10 +46,10 @@ const GPRoom = (() => {
     tooth(x, w, h, q);
   });
 
-  /* ───── コースの看板：11本の形 ───── */
+  /* ───── コースの看板：全部のコースの形 ───── */
   const courses = () => paint(1500, 700, (x, w, h) => {
     const q = seeded(8); wash(x, 0, 0, w, h, ['#23483f', '#1f4239', '#274e45'], q, 70); x.strokeStyle = '#a5713c'; x.lineWidth = 26; x.strokeRect(13, 13, w - 26, h - 26); x.lineJoin = 'round';
-    GPCourse.LIST.forEach((c, i) => { const T = GP.shape(c.id), cx = 150 + (i % 6) * 240, cy = 170 + Math.floor(i / 6) * 320, [a, b, d, e] = [Math.min(...T.X), Math.max(...T.X), Math.min(...T.Z), Math.max(...T.Z)], k = Math.min(190 / (b - a), 150 / (e - d)); for (const [l, s] of c.long ? [[9, 'rgba(0,0,0,.35)'], [5, '#f3ecd9']] : [[15, 'rgba(0,0,0,.35)'], [8, '#f3ecd9']]) { x.lineWidth = l; x.strokeStyle = s; x.beginPath(); for (let n = 0; n < T.n; n += Math.round(T.n / 180)) x.lineTo(cx + (T.X[n] - (a + b) / 2) * k, cy + (T.Z[n] - (d + e) / 2) * k); x.closePath(); x.stroke(); } x.fillStyle = '#e0482a'; x.beginPath(); x.arc(cx + (T.X[0] - (a + b) / 2) * k, cy + (T.Z[0] - (d + e) / 2) * k, 11, 0, TAU); x.fill(); x.font = `900 38px ${FONT}`; x.textAlign = 'center'; x.fillStyle = '#f4d488'; x.fillText(c.name, cx, cy + 128); });
+    GPCourse.LIST.forEach((c, i) => { const T = GP.shape(c.id), n7 = Math.ceil(GPCourse.LIST.length / 2), cx = w / 2 + ((i % n7) - (n7 - 1) / 2) * (1400 / n7), cy = 170 + Math.floor(i / n7) * 320, [a, b, d, e] = [Math.min(...T.X), Math.max(...T.X), Math.min(...T.Z), Math.max(...T.Z)], k = Math.min(164 / (b - a), 150 / (e - d)); for (const [l, s] of c.long ? [[9, 'rgba(0,0,0,.35)'], [5, '#f3ecd9']] : [[15, 'rgba(0,0,0,.35)'], [8, '#f3ecd9']]) { x.lineWidth = l; x.strokeStyle = s; x.beginPath(); for (let n = 0; n < T.n; n += Math.round(T.n / 180)) x.lineTo(cx + (T.X[n] - (a + b) / 2) * k, cy + (T.Z[n] - (d + e) / 2) * k); x.closePath(); x.stroke(); } x.fillStyle = '#e0482a'; x.beginPath(); x.arc(cx + (T.X[0] - (a + b) / 2) * k, cy + (T.Z[0] - (d + e) / 2) * k, 11, 0, TAU); x.fill(); x.font = `900 34px ${FONT}`; x.textAlign = 'center'; x.fillStyle = '#f4d488'; x.fillText(c.name, cx, cy + 128); });
   });
 
   /* ───── 1階に置く、見本の車 ───── */
