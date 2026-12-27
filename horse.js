@@ -109,7 +109,7 @@
     return order;
   }
 
-  const formMark = (f) => (f >= 1.15 ? '↑' : f >= 1.03 ? '↗' : f >= 0.93 ? '→' : f >= 0.83 ? '↘' : '↓');
+  const formMark = (f) => (f >= 1.15 ? '↑' : f >= 1.03 ? '↗\uFE0E' : f >= 0.93 ? '→' : f >= 0.83 ? '↘\uFE0E' : '↓');
 
   /* ───── 出走表 ───── */
   function renderList() {

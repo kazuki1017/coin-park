@@ -156,6 +156,9 @@ const Retro = (() => {
 
   /* ───── 操作 ───── */
   // ctl: 'drag' なぞって動かす / 'dir' はじいて向きを変える / [[字, 'l' | 'r' | 'u' | 'd' | 'a'], …] ボタン
+  // 矢印は図形で描く（文字の◀▶は、iPhone では青い絵文字に置きかわる）
+  const TRI = { '◀': ['l', '左'], '▶': ['r', '右'], '▼': ['d', '下'] };
+  function key(cls, s) { const q = TRI[s], e = Booth.btn(cls, q ? '' : s); if (q) { e.append(Booth.mk('i', 'rt-tri ' + q[0])); e.setAttribute('aria-label', q[1]); } return e; }
   function controls(u, live) {
     const g = u.g, I = u.I, held = new Set(), row = Booth.mk('div', 'mt-pads rt-pads'), sync = () => { I.x = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0); I.y = (held.has('d') ? 1 : 0) - (held.has('u') ? 1 : 0); I.hold = held.has('a'); };
     const press = (k) => { if (!live()) return; held.add(k); sync(); if (k === 'a') I.a = true; else I.dir = k; }, rel = (k) => { held.delete(k); sync(); }, D = new Map();
@@ -164,8 +167,8 @@ const Retro = (() => {
     const move = (e) => { const p = D.get(e.pointerId); if (!p || !live()) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; I.dx += dx * scale * 1.25; I.dy += dy * scale * 1.25; p.far = Math.max(p.far, Math.hypot(p.x - p.sx, p.y - p.sy)); if (g.flick || g.ctl === 'dir') { const ax = p.x - p.sx, ay = p.y - p.sy; if (Math.max(Math.abs(ax), Math.abs(ay)) > (g.flick ? 24 : 15)) { const k = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'r' : 'l') : ay > 0 ? 'd' : 'u'; if (!g.flick) I.dir = k; else if (k === 'd' && !p.sent) I.dir = 'D'; p.sent = k; p.sx = p.x; p.sy = p.y; } } };
     const up = (e) => { const p = D.get(e.pointerId); if (!p) return; D.delete(e.pointerId); if (g.ctl === 'drag') { held.delete('a'); sync(); } if (g.tap && !p.sent && p.far < 14 && now() - p.t < 350 && live()) { if (g.tap === 'a') I.a = true; else I.dir = g.tap; } };
     const bind = (el) => { el.addEventListener('pointerdown', (e) => { if (el !== e.currentTarget || (e.target.closest('button') && el === u.b.box)) return; down(e); }); el.addEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, up); el.addEventListener('contextmenu', (e) => e.preventDefault()); };
-    if (Array.isArray(g.ctl)) for (const [s, k, c] of g.ctl) { const e = Booth.btn('primary mt-pad rt-key' + (c ? ' ' + c : ''), s); e.addEventListener('pointerdown', (v) => { if (e.disabled) return; v.preventDefault(); try { e.setPointerCapture(v.pointerId); } catch { /* 合成した操作 */ } e.classList.add('on'); press(k); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(n, () => { e.classList.remove('on'); rel(k); }); e.addEventListener('contextmenu', (v) => v.preventDefault()); row.append(e); }
-    else { const s = Booth.mk('div', 'rt-strip'); s.append(Booth.mk('i', '', g.ctl === 'dir' ? '✥' : '◀'), Booth.mk('b', '', matchMedia('(hover: hover) and (pointer: fine)').matches ? (g.ctl === 'dir' ? '矢印キーで進む' : '←→キーか、ドラッグ') : g.hint || 'ここをなぞる'), Booth.mk('i', '', g.ctl === 'dir' ? '✥' : '▶')); row.append(s); row.strip = s; }
+    if (Array.isArray(g.ctl)) for (const [s, k, c] of g.ctl) { const e = key('primary mt-pad rt-key' + (c ? ' ' + c : ''), s); e.dataset.k = k; e.addEventListener('pointerdown', (v) => { if (e.disabled) return; v.preventDefault(); try { e.setPointerCapture(v.pointerId); } catch { /* 合成した操作 */ } e.classList.add('on'); press(k); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(n, () => { e.classList.remove('on'); rel(k); }); e.addEventListener('contextmenu', (v) => v.preventDefault()); row.append(e); }
+    else { const s = Booth.mk('div', 'rt-strip'); s.append(Booth.mk('i', g.ctl === 'dir' ? '' : 'rt-tri l', g.ctl === 'dir' ? '✥' : ''), Booth.mk('b', '', matchMedia('(hover: hover) and (pointer: fine)').matches ? (g.ctl === 'dir' ? '矢印キーで進む' : '←→キーか、ドラッグ') : g.hint || 'ここをなぞる'), Booth.mk('i', g.ctl === 'dir' ? '' : 'rt-tri r', g.ctl === 'dir' ? '✥' : '')); row.append(s); row.strip = s; }
     return { row, bind, press, rel, clear() { held.clear(); D.clear(); sync(); } };
   }
 
@@ -187,7 +190,7 @@ const Retro = (() => {
         v.tick(dt0, t, a.ph !== 'idle', u.I);
       } }; },
     }), b = a.b; u.b = b; u.hi = Math.max(u.hi, (Ranking.top(id, 1)[0] || { v: 0 }).v);
-    const panel = (x) => { if (a.end < 0.5) return; const k = Math.min(1, (a.end - 0.5) * 5); x.fillStyle = 'rgba(8,8,16,.88)'; x.fillRect(120 - 92 * k, 84, 184 * k, 96); x.strokeStyle = C.y; x.lineWidth = 2; x.strokeRect(120 - 92 * k, 84, 184 * k, 96); if (k < 1) return; const l = $('.bt-l', b.hud).textContent, m = $('.bt-r', b.hud).textContent; jp(x, 'おしまい', 120, 102, 17, C.w); if (a.end > a.gap) { txt(x, parseInt(l, 10) || 0, 120, 120, C.y, 3, 0.5); txt(x, m, 120, 154, C.w, 2, 0.5); } };
+    const panel = (x) => { if (a.end < 0.5) return; const k = Math.min(1, (a.end - 0.5) * 5); x.fillStyle = 'rgba(8,8,16,.88)'; x.fillRect(120 - 92 * k, 84, 184 * k, 96); x.strokeStyle = C.y; x.lineWidth = 2; x.strokeRect(120 - 92 * k, 84, 184 * k, 96); if (k < 1) return; const l = $('.bt-l', b.hud).textContent, m = $('.bt-r', b.hud).textContent; const why = u.R.over || 'おしまい'; jp(x, why, 120, 102, Math.min(17, 166 / why.length), C.w); if (a.end > a.gap) { txt(x, parseInt(l, 10) || 0, 120, 120, C.y, 3, 0.5); txt(x, m, 120, 154, C.w, 2, 0.5); } };
     b.sec.classList.add('rt'); b.hud.classList.add('rt-hud'); ct.bind(b.box); if (ct.row.strip) ct.bind(ct.row.strip);
     for (const [c, k] of [['ArrowLeft', 'l'], ['ArrowRight', 'r'], ['ArrowUp', 'u'], ['ArrowDown', 'd'], ['KeyA', 'l'], ['KeyD', 'r'], ['KeyW', 'u'], ['KeyS', 'd'], ['Space', 'a']]) a.keys(c, () => ct.press(k), () => ct.rel(k));
     Object.assign(Games[id], { a, u, run: () => u.R });

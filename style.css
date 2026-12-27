@@ -863,8 +863,8 @@ body:not(.list-open):not(.no-hall) .tabs { display: none; }
 .no-hall .floorbar { display: none; }
 .in-hall .top, .in-hall .pjp, .in-hall .floorbar, .in-hall .tabs, .in-hall main, .in-hall .bulbs, .in-hall .season { max-width: 1080px; }
 #game-hall { padding: 10px 12px 14px; }
-/* なぞった指で、まわりの文字が選択されないように（文字の入力欄は、のぞく） */
-body.in-hall, .canvas-box, .floorbar, button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* なぞった指や連打で、文字が選択されないように（文字の入力欄は、のぞく） */
+body, .canvas-box, .floorbar, button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 input, textarea { user-select: text; -webkit-user-select: text; }
 .canvas-box.hall-box, .canvas-box.hall-box.gl { max-width: min(1040px, calc((100vh - 130px) * 1.7778)); margin-bottom: 10px; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
 .hall-aim { display: none; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -5px 0 0 -5px; border: 1px solid #2b1a10; border-radius: 50%; background: #fff6dc; pointer-events: none; }
@@ -1399,12 +1399,16 @@ h1, h2, h3, .logo .word, .primary, .tab, .tab-h, .toast b, .pjp-win, .modal-card
 
 /* ───── レトロゲーム：画面の中に点数が出るので、重ねる文字は出さない ───── */
 .rt-hud > .ar-board, .rt-hud > .bt-l, .rt-hud > .bt-r { display: none; }
-@media (max-aspect-ratio: 1/1) { .deck.active.rt-on > .bets, .deck.active.rt-on > .howto { display: none; } .deck.active.rt-on > .msg { min-height: 34px; padding: 4px 10px; } }
+@media (max-aspect-ratio: 1/1) { .deck.active.rt-on > .bets, .deck.active.rt-on > .howto { display: none; } }
+/* 遊んでいる間の知らせは画面の中に出るので、帯は出さない */
+@media (max-aspect-ratio: 1/1) { .dock .deck.active.rt-on > .msg, .deck.active.rt-on > .msg { display: none; } }
+@media (min-aspect-ratio: 1/1) { .deck.active.rt-on > .msg { visibility: hidden; } }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) { .deck.active.rt-on > .bets, .deck.active.rt-on > .howto { display: none; } .deck.active.rt-on > .controls { margin-bottom: auto; } }
 .rt-pads { align-items: stretch; }
 .deck > .controls > .rt-pads, .rt-pads { flex: 1 1 100%; }
 .rt-strip { flex: 1; min-height: 84px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 18px; border-radius: 10px; background: #3a2a20 repeating-linear-gradient(90deg, rgba(255,236,200,.07) 0 2px, transparent 2px 16px); box-shadow: inset 0 3px 8px rgba(0,0,0,.5), inset 0 0 0 2px #6b4a30; color: #e8d6b0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
-.rt-strip b { font-size: 1.02rem; font-weight: 700; } .rt-strip i { font-style: normal; font-size: 1.3rem; opacity: .75; }
+.rt-strip b { font-size: 1.02rem; font-weight: 700; } .rt-tri { display: inline-block; width: 1em; height: 1em; background: currentColor; vertical-align: middle; clip-path: polygon(82% 6%, 82% 94%, 12% 50%); } .rt-tri.r { clip-path: polygon(18% 6%, 18% 94%, 88% 50%); } .rt-tri.d { clip-path: polygon(6% 18%, 94% 18%, 50% 88%); }
+.rt-strip i { font-style: normal; font-size: 1.3rem; opacity: .75; }
 .deck > .controls .rt-pads .primary.rt-key { min-height: 84px; font-size: 1.5rem; -webkit-touch-callout: none; } .rt-pads .rt-key.wide { flex: 1.7 1 0; } .rt-pads .rt-key.thin { flex: .62 1 0; }
 .rt-pads .rt-key.gold { background: #c8932c; color: #24160c; } .rt-pads .rt-key.on { transform: translateY(3px); filter: brightness(1.15); }
 .deck > .controls .rt-pads:has(.gold) .primary.rt-key { font-size: 1rem; white-space: nowrap; padding: 4px 2px; } .deck > .controls .rt-pads:has(.gold) .primary.rt-key:nth-child(-n+2) { font-size: 1.5rem; }
